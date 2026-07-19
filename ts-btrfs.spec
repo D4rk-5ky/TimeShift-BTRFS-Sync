@@ -2,10 +2,10 @@
 
 
 a = Analysis(
-    ['/home/example-user/Source/Timeshift-BTRFS-Sync/TimeShift-BTRFS-Sync/tools/pyinstaller_entry.py'],
-    pathex=['/home/example-user/Source/Timeshift-BTRFS-Sync/TimeShift-BTRFS-Sync'],
+    ['/home/example-user/Source/TimeShift-BTRFS-Sync/tools/pyinstaller_entry.py'],
+    pathex=['/home/example-user/Source/TimeShift-BTRFS-Sync'],
     binaries=[],
-    datas=[('/home/example-user/Source/Timeshift-BTRFS-Sync/TimeShift-BTRFS-Sync/timeshift_btrfs_sync/data/config.example.toml', 'timeshift_btrfs_sync/data')],
+    datas=[('/home/example-user/Source/TimeShift-BTRFS-Sync/timeshift_btrfs_sync/data/config.example.toml', 'timeshift_btrfs_sync/data')],
     hiddenimports=['paho.mqtt.client'],
     hookspath=[],
     hooksconfig={},
