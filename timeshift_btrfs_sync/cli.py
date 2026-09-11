@@ -17,6 +17,7 @@ from .lock import FileLock
 from .log import active_logger, create_run_logger
 from .mail import send_status as send_mail_status
 from .mqtt import publish_status
+from .models import SnapshotMeta
 from .notify import build_notification_payload
 from .retention import prune
 from .restore import restore_backups
@@ -271,13 +272,14 @@ def cmd_test_source(args) -> int:
 
 
 
-def _refresh_state_metadata_from_timeshift(config, state: dict, *, dry_run: bool) -> list[str]:
-    """Refresh mutable state metadata from one fast Timeshift list read."""
+def _refresh_state_metadata_from_timeshift(config, state: dict, *, dry_run: bool) -> dict[str, SnapshotMeta]:
+    """Refresh mutable state metadata and return the same current Timeshift index."""
 
     source = SourceRunner.from_config(config)
     print("Refreshing state metadata from source Timeshift --list...")
     source_by_name = source_snapshot_index(list_source_snapshots(config, source, include_btrfs_info=False))
-    return refresh_state_metadata_and_report(state, source_by_name.values(), config.state_file, dry_run=dry_run)
+    refresh_state_metadata_and_report(state, source_by_name.values(), config.state_file, dry_run=dry_run)
+    return source_by_name
 
 def cmd_list_source(args) -> int:
     """List snapshots on the source machine.
@@ -350,15 +352,27 @@ def cmd_prune(args) -> int:
         print("Run mode: dry-run")
         print("Strict dry-run: no lock file and no destination deletion will be performed.")
         state = _load_config_state(config)
-        _refresh_state_metadata_from_timeshift(config, state, dry_run=True)
-        prune(config, state, dry_run=True, yes_delete=False)
+        source_timeshift_index = _refresh_state_metadata_from_timeshift(config, state, dry_run=True)
+        prune(
+            config,
+            state,
+            dry_run=True,
+            yes_delete=False,
+            source_timeshift_index=source_timeshift_index,
+        )
         return 0
 
     def _run_locked() -> int:
         prepare_destination_helper_paths(config, dry_run=False)
         state = _load_config_state(config)
-        _refresh_state_metadata_from_timeshift(config, state, dry_run=False)
-        prune(config, state, dry_run=False, yes_delete=args.yes_delete)
+        source_timeshift_index = _refresh_state_metadata_from_timeshift(config, state, dry_run=False)
+        prune(
+            config,
+            state,
+            dry_run=False,
+            yes_delete=args.yes_delete,
+            source_timeshift_index=source_timeshift_index,
+        )
         return 0
 
     if dry_run:
@@ -534,7 +548,7 @@ Available commands:
   test-source    Test source command endpoint and required source sudo commands.
   list-source    List source Timeshift snapshots.
   sync           Pull missing snapshots and optionally prune.
-  prune          Apply destination retention rules only.
+  prune          Apply backup retention and guarded app-created source snapshot retention.
   restore        Restore one backup or a complete chain into the source Timeshift repository.
   create-manual  Create a source Timeshift on-demand snapshot.
   show-state         Show local state.json.
@@ -578,7 +592,9 @@ def build_parser() -> argparse.ArgumentParser:
         (
             "Write one of the packaged complete TOML profiles.\n"
             "The default sync profile supports local or SSH source backup.\n"
-            "The restore-pull profile is preconfigured for SSH backup -> local Timeshift restore."
+            "The restore-pull profile is preconfigured for SSH backup -> local Timeshift restore.\n"
+            "The remote-roundtrip profile is preconfigured for SSH Timeshift source -> local backup "
+            "-> push restore to the same SSH Timeshift host."
         ),
         cmd_init_config,
     )
@@ -628,15 +644,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, help="transfer at most this many subvolumes; useful for first live test")
     p.add_argument("--snapshot", help="sync only this Timeshift snapshot name, for example 2026-06-23_07-10-24")
     p.add_argument("--resend", action="store_true", help="attempt transfer even if state.json says the subvolume was already synced")
-    p.add_argument("--prune", action="store_true", help="run destination retention pruning after sync; real delete also needs --run --yes-delete")
+    p.add_argument("--prune", action="store_true", help="run retention pruning after sync; real delete also needs --run --yes-delete")
     add_yes_delete_arg(p, "allow real pruning deletes when used with --run and --prune or prune_after_sync=true")
 
     p = new_subparser(
         sub,
         "prune",
-        "apply destination retention rules",
+        "apply retention rules",
         (
-            "Apply retention rules to destination snapshots only.\n"
+            "Apply retention rules to destination backups and, for app-created on-demand snapshots, the matching source Timeshift snapshots.\n"
+            "Source deletion is limited to current tag O snapshots that still match manual_snapshot.marker and is performed through Timeshift itself.\n"
             "Use --dry-run first. Real deletion requires both --run and --yes-delete."
         ),
         cmd_prune,

@@ -12,6 +12,7 @@ from .source import SourceRunner
 
 SNAPSHOT_RE = re.compile(r"(?P<name>\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})")
 TAG_CHARS = set("HDWMBO")
+DELETE_VERIFY_MARKER = "TSBTRFS_TIMESHIFT_DELETE_VERIFY"
 
 
 def timeshift_cmd(sudo: str, timeshift_command: str, args: list[str]) -> str:
@@ -127,5 +128,58 @@ def create_source_manual_snapshot(source: SourceRunner, *, sudo: str, timeshift_
     """Create a source Timeshift on-demand snapshot through SSH or locally."""
 
     source.run(create_remote_manual_snapshot_cmd(sudo, timeshift_command, comment), mirror_stdout_on_failure=True)
+
+
+def delete_remote_manual_snapshot_cmd(
+    sudo: str,
+    timeshift_command: str,
+    snapshot_name: str,
+) -> str:
+    """Build one Timeshift delete command with an in-command verification list.
+
+    Source snapshot retention must never raw-delete paths below
+    ``source.snapshot_root``.  The app asks Timeshift to delete the exact
+    timestamp instead, then lists Timeshift again in the same source-shell/SSH
+    invocation.  This keeps the destructive operation inside Timeshift while
+    avoiding a second SSH round trip solely for verification.
+    """
+
+    delete_cmd = timeshift_cmd(
+        sudo,
+        timeshift_command,
+        ["--delete", "--snapshot", snapshot_name, "--scripted", "--yes"],
+    )
+    marker_cmd = quote_join(["printf", "%s\\n", DELETE_VERIFY_MARKER])
+    list_cmd = timeshift_cmd(sudo, timeshift_command, ["--list"])
+    return f"{delete_cmd} && {marker_cmd} && {list_cmd}"
+
+
+def delete_source_manual_snapshot(
+    source: SourceRunner,
+    *,
+    snapshot_root: str,
+    sudo: str,
+    timeshift_command: str,
+    snapshot_name: str,
+) -> None:
+    """Delete one app-created source snapshot through Timeshift and verify it is gone."""
+
+    result = source.run(
+        delete_remote_manual_snapshot_cmd(sudo, timeshift_command, snapshot_name),
+        mirror_stdout_on_failure=True,
+    )
+    _before, marker, post_delete_list = result.stdout.partition(DELETE_VERIFY_MARKER)
+    if not marker:
+        raise RuntimeError(
+            f"Timeshift delete verification marker was missing for source snapshot {snapshot_name}"
+        )
+    remaining = {
+        snapshot.name
+        for snapshot in parse_timeshift_list(post_delete_list, snapshot_root)
+    }
+    if snapshot_name in remaining:
+        raise RuntimeError(
+            f"Timeshift reported success but source snapshot is still listed: {snapshot_name}"
+        )
 
 

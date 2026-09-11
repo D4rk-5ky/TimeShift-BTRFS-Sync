@@ -20,6 +20,7 @@ class ActionKind(str, Enum):
     COPY_INFO_JSON = "copy-info-json"
     DELETE_CACHE_TREE = "delete-cache-tree"
     DELETE_DESTINATION_TREE = "delete-destination-tree"
+    DELETE_SOURCE_TIMESHIFT = "delete-source-timeshift"
     REMOVE_STATE = "remove-state"
     DESTROY_TREE = "destroy-tree"
 
@@ -86,11 +87,26 @@ def plan_snapshot_recovery(snapshot_name: str) -> WorkflowPlan:
     return plan
 
 
-def plan_prune_snapshot(snapshot_name: str, *, delete_cache: bool, delete_destination: bool) -> WorkflowPlan:
+def plan_prune_snapshot(
+    snapshot_name: str,
+    *,
+    delete_cache: bool,
+    delete_destination: bool,
+    delete_source_timeshift: bool = False,
+) -> WorkflowPlan:
+    """Plan one retention deletion in source/destination/cache/state order.
+
+    Source Timeshift deletion is a separate action because it is allowed only
+    for app-created on-demand snapshots and must be performed through Timeshift
+    itself, never by raw Btrfs tree deletion. Before this plan runs, retention
+    must already have proven a complete live backup for any current source
+    snapshot. Deleting the source first keeps that backup available when a
+    Timeshift deletion fails, so the next prune can safely re-prove and retry.
+    """
+
     plan = WorkflowPlan("prune")
-    # Use the required prune order: remove the received destination
-    # version first, then retire its source send-cache, and remove state only
-    # after both sides are confirmed gone.
+    if delete_source_timeshift:
+        plan.add(ActionKind.DELETE_SOURCE_TIMESHIFT, snapshot=snapshot_name)
     if delete_destination:
         plan.add(ActionKind.DELETE_DESTINATION_TREE, snapshot=snapshot_name)
     if delete_cache:

@@ -21,10 +21,21 @@ from . import log as runlog
 class CommandError(RuntimeError):
     """Raised when an external command exits with a non-zero status."""
 
-    def __init__(self, cmd: list[str] | str, returncode: int, stdout: str = "", stderr: str = ""):
+    def __init__(
+        self,
+        cmd: list[str] | str,
+        returncode: int,
+        stdout: str = "",
+        stderr: str = "",
+        *,
+        stage_returncodes: dict[str, int] | None = None,
+        stage_stderr: dict[str, str] | None = None,
+    ):
         self.returncode = returncode
         self.stdout = stdout
         self.stderr = stderr
+        self.stage_returncodes = dict(stage_returncodes or {})
+        self.stage_stderr = dict(stage_stderr or {})
         printable = cmd if isinstance(cmd, str) else shlex.join(cmd)
         details: list[str] = []
         if stdout.strip():
@@ -315,4 +326,19 @@ def stream_pipeline(
             logger.err("PIPELINE FAILED: " + pipe_text)
             _log_failed_streams(streams)
 
-        raise CommandError(pipe_text, returncode, stdout, stderr)
+        raise CommandError(
+            pipe_text,
+            returncode,
+            stdout,
+            stderr,
+            stage_returncodes={
+                "send": left_return,
+                "buffer": middle_return,
+                "receive": right_return,
+            },
+            stage_stderr={
+                "send": "".join(left_err_chunks),
+                "buffer": "".join(middle_err_chunks),
+                "receive": "".join(right_err_chunks),
+            },
+        )
