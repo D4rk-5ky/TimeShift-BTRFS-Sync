@@ -479,6 +479,9 @@ class NativeCacheTreeTests(TestCase):
         proof = tree_ops.NativeCacheDeletionProof(anchor, metas)
         ids = {256, 257, 258} | ({259} if added_id else set())
         ops = mock.Mock()
+        # A local endpoint: protected-root checks resolve these (absent) paths
+        # locally, which leaves them unchanged. A bare Mock would look remote.
+        ops.endpoint.source = None
         def meta(path, **kwargs):
             """Return stable live native metadata, with optional replacement refusal."""
             result = anchor if path == '/cache' else metas.get(path)

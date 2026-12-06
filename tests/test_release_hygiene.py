@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import os
 from pathlib import Path
 import re
 import tomllib
@@ -54,7 +55,7 @@ class ReleaseHygieneTests(unittest.TestCase):
         with (PROJECT_ROOT / "pyproject.toml").open("rb") as handle:
             pyproject = tomllib.load(handle)
         self.assertEqual(pyproject["project"]["version"], __version__)
-        self.assertEqual(__version__, "0.2.9")
+        self.assertEqual(__version__, "0.2.15")
 
     def test_readme_documents_every_cli_command(self) -> None:
         readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
@@ -114,8 +115,105 @@ class ReleaseHygieneTests(unittest.TestCase):
             elif path.is_file() and path.suffix in {".pyc", ".pyo"}:
                 offenders.append(rel.as_posix())
         self.assertEqual(offenders, [])
-        # dist/ts-btrfs is an original deliverable, not a disposable build cache.
-        self.assertEqual({p.name for p in (PROJECT_ROOT / "dist").iterdir()}, {"ts-btrfs"})
+        # Prebuilt executables are generated locally and are not distributed.
+        self.assertFalse((PROJECT_ROOT / "dist").exists())
+
+    def test_only_capitalized_versioning_and_code_map_exist(self) -> None:
+        # Compare exact directory entry names so this also works on case-insensitive filesystems.
+        names = set(os.listdir(PROJECT_ROOT))
+        self.assertIn("VERSIONING.md", names)
+        self.assertIn("COMMENTED_CODE_MAP.md", names)
+        self.assertNotIn("versioning.md", names)
+        self.assertNotIn("commented_code_map.md", names)
+
+
+TEXT_SUFFIXES = {".py", ".md", ".toml", ".yaml", ".yml", ".sh", ".txt", ".service", ".timer", ".json", ".example", ""}
+INTERNAL_REPORTS = (
+    "BTRFS_TIMESHIFT_AUDIT.md",
+    "CONFIG_AND_CLI_AUDIT.md",
+    "CONFIG_PROFILE_AUDIT.md",
+    "NESTED_DOCUMENT_AUDIT.md",
+    "PRIVACY_CLEANUP.md",
+    "RELEASE_MANIFEST.json",
+    "RELEASE_VERIFICATION.md",
+    "REMOVED_NESTED_SOURCES.md",
+)
+QUEUE_EXAMPLE = PROJECT_ROOT / "TimeShift-BTRFS-Sync - Sequential Backup Queue - With continue on failure"
+
+
+def _distributed_text_files() -> list[Path]:
+    files = []
+    for path in PROJECT_ROOT.rglob("*"):
+        rel = path.relative_to(PROJECT_ROOT)
+        if any(part.startswith(".") and part != ".gitignore" for part in rel.parts):
+            continue
+        if path.is_file() and path.suffix in TEXT_SUFFIXES:
+            files.append(path)
+    return files
+
+
+class PrivacyRegressionTests(unittest.TestCase):
+    """Guard against re-introducing environment-specific data into the release."""
+
+    def test_internal_reports_are_not_distributed_and_are_ignored(self) -> None:
+        gitignore = (PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8")
+        for name in INTERNAL_REPORTS:
+            with self.subTest(report=name):
+                self.assertFalse((PROJECT_ROOT / name).exists())
+        for pattern in ("*AUDIT*.md", "RELEASE_VERIFICATION.md", "RELEASE_MANIFEST.json", "*verification-report*"):
+            with self.subTest(pattern=pattern):
+                self.assertIn(pattern, gitignore.splitlines())
+
+    def test_gitignore_covers_secrets_runtime_and_build_outputs(self) -> None:
+        lines = set((PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines())
+        for pattern in (".env", "*.pem", "*.key", "id_ed25519*", "*.password", "state.json", "*.pid",
+                        "*.lock", "*.log", ".venv/", "dist/", "*.zip", ".idea/", ".vscode/"):
+            with self.subTest(pattern=pattern):
+                self.assertIn(pattern, lines)
+
+    def test_queue_example_contains_only_placeholders(self) -> None:
+        text = QUEUE_EXAMPLE.read_text(encoding="utf-8")
+        self.assertIsNone(re.search(r"\b[0-9a-f]{32}\b", text), "real HA registry ID present")
+        self.assertNotIn("homeassistant/", text)
+        for topic in re.findall(r"^\s*topic:\s*(?:>-\s*\n\s*)?(\S+)", text, flags=re.MULTILINE):
+            with self.subTest(topic=topic):
+                self.assertTrue(topic.startswith("example/"), topic)
+        for entity in re.findall(r"entity_id:\s*(\S+)", text):
+            with self.subTest(entity=entity):
+                self.assertTrue(
+                    entity.startswith(("switch.example_", "binary_sensor.example_", "REPLACE_WITH_")), entity
+                )
+        for device in re.findall(r"device_id:\s*(\S+)", text):
+            with self.subTest(device=device):
+                self.assertTrue(device.startswith("REPLACE_WITH_"), device)
+
+    def test_no_private_addresses_or_personal_paths_in_distributed_text(self) -> None:
+        private_ip = re.compile(
+            r"(?<![\d.])(?:10|127|192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2,3}(?![\d.])"
+        )
+        allowed_email_domain = re.compile(r"@(?:[\w-]+\.)*(?:example\.(?:com|org|net)|example|invalid|host\.example|openssh\.com)\b")
+        home_path = re.compile(r"/home/(?!example_user\b)[A-Za-z0-9._-]+")
+        offenders = []
+        for path in _distributed_text_files():
+            rel = path.relative_to(PROJECT_ROOT).as_posix()
+            if rel == "tests/test_release_hygiene.py":
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for match in private_ip.finditer(text):
+                # Loopback (the integration lab's localhost-only sshd and the
+                # standard Debian /etc/hosts entries) is not an infrastructure
+                # identifier; every other private address is.
+                if match.group(0) in {"127.0.0.1", "127.0.1.1"}:
+                    continue
+                offenders.append(f"{rel}: private IP {match.group(0)}")
+            for match in re.finditer(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text):
+                if not allowed_email_domain.search(match.group(0)):
+                    offenders.append(f"{rel}: non-example email")
+            for match in home_path.finditer(text):
+                offenders.append(f"{rel}: personal home path")
+            if re.search(r"(?i)kubuntu|/Backups/", text):
+                offenders.append(f"{rel}: environment-specific example name")
+        self.assertEqual(offenders, [])
 
 
 if __name__ == "__main__":

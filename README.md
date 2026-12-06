@@ -29,7 +29,7 @@ You are responsible for reviewing the code, testing it in a safe environment, ma
 
 ## Choose the current source application
 
-This source release is **0.2.9**. With Python **3.11 or newer**, run the normal Python script from the extracted project root:
+This source release is **0.2.15**. With Python **3.11 or newer**, run the normal Python script from the extracted project root:
 
 ```bash
 python3 timeshift_btrfs_sync.py --version
@@ -44,16 +44,16 @@ python3 timeshift_btrfs_sync.py sync --config ./config.toml --dry-run
 Keep [timeshift_btrfs_sync.py](timeshift_btrfs_sync.py) beside the complete `timeshift_btrfs_sync/` package directory; extract the full project ZIP rather than copying the launcher alone. Python imports the adjacent package even though the launcher has the same base name. You can run it from another directory using an absolute path:
 
 ```bash
-python3 /path/to/TimeShift-BTRFS-Sync-0.2.9/timeshift_btrfs_sync.py --help
+python3 /path/to/TimeShift-BTRFS-Sync/timeshift_btrfs_sync.py --help
 ```
 
-The launcher does not change your working directory. Relative CLI/config/output paths keep the existing CLI interpretation from the directory where you run it; existing maintenance guards still require absolute metadata paths. Use absolute configuration and data paths for scheduled jobs.
+The launcher does not change your working directory. Relative CLI/config/output paths keep the existing CLI interpretation from the directory where you run it; existing maintenance guards still require absolute metadata paths. The Btrfs roots `source.snapshot_root`, `source.cache_root` and `destination.target_root` must always be absolute. Use absolute configuration and data paths for scheduled jobs.
 
 The launcher has a Python shebang and executable permission, so `./timeshift_btrfs_sync.py --help` also works on Linux when your extractor preserves that permission. If needed, use `chmod +x timeshift_btrfs_sync.py`; explicit `python3 timeshift_btrfs_sync.py` does not need the executable bit.
 
 Optional MQTT notifications/live monitoring still need `paho-mqtt` available to the selected Python interpreter. Install it using your normal environment or distribution packages if those features are enabled; they are disabled in the examples by default. SMTP and local mailx mode need no extra Python package, while mailx mode still needs its external utility and configured MTA. Btrfs, Timeshift, SSH/sudo and optional mbuffer/sshpass remain external system tools. A launcher does not supply these dependencies or configure services. PyInstaller is needed only when building a binary. See [INSTALL.md](INSTALL.md) for both direct-source and optional venv/install/build workflows.
 
-The supplied `dist/ts-btrfs/ts-btrfs` artifact remains preserved unchanged. The original documentation labels it **0.1.84**, but the archive omits its required `_internal` runtime, so it cannot start as supplied. Use the Python script above, or rebuild with the required build dependencies. Its reported version could not be verified here.
+The project ZIP contains no prebuilt executable. Use the Python script above, install the package, or build your own `ts-btrfs` executable from this source as described in [INSTALL.md](INSTALL.md).
 
 All eight complete configuration examples are under `timeshift_btrfs_sync/data/`. `python3 -m timeshift_btrfs_sync` remains supported, and after installation `ts-btrfs` exposes the same commands. All other command examples in this README can use the script prefix above.
 
@@ -103,7 +103,7 @@ host = "the-timeshift-source.example.lan"
 
 This means: pull Timeshift snapshots from that SSH host into the local backup, then push the local backup back to that same SSH Timeshift host. For pull restore, use a separate `restore-pull` profile on the Timeshift machine; its SSH host is the backup machine.
 
-Eight complete commented profiles live in `timeshift_btrfs_sync/data/`. Each covers all **108 supported settings**, either as an active value or a commented optional example. Credentials and mutually exclusive alternatives stay commented; do not enable every example together. In particular, `config.example.toml` contains `[mail].use_mailx_util = false` and `to_addr = ""` in its `[mail]` section. See the [complete profile and option audit](CONFIG_PROFILE_AUDIT.md).
+Eight complete commented profiles live in `timeshift_btrfs_sync/data/`. Each covers all **108 supported settings**, either as an active value or a commented optional example. Credentials and mutually exclusive alternatives stay commented; do not enable every example together. In particular, `config.example.toml` contains `[mail].use_mailx_util = false` and `to_addr = ""` in its `[mail]` section. See [Configuration](#configuration) and [Config reference](#config-reference) for every option.
 
 | Profile for `init-config --profile` | Complete example | Run on | Intended workflow |
 |---|---|---|---|
@@ -148,7 +148,7 @@ name = "Desktop Timeshift backup"
 host = "homeassistant.local"
 port = 1883
 username = "mqtt-user"
-password_file = "/home/backup/.config/ts-btrfs-mqtt.password"
+password_file = "/home/example_user/.config/ts-btrfs-mqtt.password"
 qos = 1
 timeout = 10
 enabled = false  # Existing completion notifications; independent of live status.
@@ -641,6 +641,18 @@ Normal sync flow:
 
 Normal `sync` always bulk-loads source Btrfs metadata; it does not open one SSH connection per snapshot or subvolume. `source.verify_subvolumes_at_discovery` controls whether missing bulk-index entries are omitted immediately or represented as expected paths for later recovery handling. `list-source` remains a lightweight Timeshift-only command unless `--verify-btrfs` is requested.
 
+### Stopping a running job and source clock problems
+
+- **Stopping:** Ctrl+C (exit 130), `kill`/SIGTERM (exit 143) and SIGHUP (exit 129) all stop running `ssh`, `mbuffer` and `btrfs receive` children before the lock is released. The interrupted date is not recorded as backed up; the next run removes the incomplete copy and sends it again. `kill -9` cannot be handled by any program; with systemd the default `KillMode=control-group` still stops all children.
+- **Source clock skew:** snapshot names are timestamps from the source clock. If that clock was ahead when a snapshot was backed up (wrong RTC, dual-boot time offset before NTP, restored VM), later snapshots get older names and fall below the sync floor. The app detects this from Btrfs creation order, prints `WARNING: NEW SNAPSHOTS NOT BACKED UP (SOURCE CLOCK SKEW)` with the affected dates, and the real run ends with an error instead of reporting success. Fix the source clock, then back up each listed date with `sync --run --snapshot DATE`.
+- **Confirmations over SSH:** typed or piped confirmations always reach the app's prompts; SSH and other child commands never read the app's standard input.
+- **Interrupted restore:** Ctrl+C or SIGTERM during a restore removes the partly received hidden restore chain before the app exits, so the same restore can be run again.
+- **Stream buffer cannot start:** if the configured `mbuffer` command cannot be started, the already-started sender (for example `ssh … btrfs send`) is stopped before the error is reported.
+
+### Symlinks and protected paths
+
+Deletion is checked against the physical location, not only the path text. Before deleting any managed tree, the app resolves symlinks and `..` in the tree path and in each protected root (the Timeshift snapshots, and in local mode also the send cache) on the machine that owns them. On an SSH host this uses one unprivileged `realpath -m`, so no extra sudo rule is needed. A tree that is, is inside, or contains a protected root is refused. If the paths cannot be resolved, deletion is refused. With `source.mode = "local"`, the config check also compares the physical paths, so a symlinked `target_root` or `cache_root` that leads into, or contains, the Timeshift snapshots is rejected when the config is loaded.
+
 ## Sync path preflight
 
 Before automatic on-demand snapshot creation and before any send/receive work, `sync` verifies that the required configured roots are actually reachable:
@@ -943,6 +955,25 @@ ts-btrfs restore --config ./config.toml \
 ts-btrfs restore --config ./config.toml --all --dry-run
 ```
 
+## Project tests
+
+The project has two separate test levels.
+
+**Unit tests** need only Python 3.11+ and pytest: no root, Btrfs, Timeshift, SSH, sudo or network. They run in ordinary containers, including ChatGPT/Codex. They also contain the regression tests for every defect found against real Timeshift.
+
+```bash
+python3 -m pip install pytest
+python3 -m pytest -q
+```
+
+To prove that no unit test reaches a real system tool (no root needed):
+
+```bash
+tests/integration/check_unit_tests_portable.sh
+```
+
+**The real-Timeshift integration lab** in [`tests/integration/`](tests/integration/README.md) runs the app against real Timeshift on a virtual Ubuntu-on-Btrfs system over real SSH. It needs root, installs packages, creates zram and loop devices, mounts filesystems, adds a udev rule and starts two localhost-only sshd processes. So it runs only on a disposable VM or CI runner, and only with `TS_BTRFS_INTEGRATION=1`. Without that setting, a normal `pytest` run skips it, and its scripts refuse with exit code 2. Its README lists the requirements, every host change, the settings and the scenarios.
+
 ## Configuration
 
 Generate the complete normal sync/local-restore profile:
@@ -1024,7 +1055,7 @@ Each table shows dates, O/H/D/W/M/B tags, descriptions, Btrfs payload flags (`ro
 ts-btrfs list-snapshots --config ./config.toml
 # Explicitly inspect the hosts used by restore:
 ts-btrfs list-snapshots --config ./restore.toml --workflow restore
-# Source checkout, including when the preserved executable is older:
+# Source checkout without installation:
 python3 -m timeshift_btrfs_sync list-snapshots --config ./config.toml
 ```
 
@@ -1327,6 +1358,7 @@ Both modes reuse the same success/failure filters, subject, `.succes` body, JSON
 | `smtp_port` | SMTP server port, commonly `587` for STARTTLS or `465` for implicit SSL. | Must match your mail provider/server. |
 | `smtp_ssl` | Uses implicit SSL with `smtplib.SMTP_SSL`. | Use for port `465` style SMTP. |
 | `starttls` | Upgrades a plain SMTP connection with STARTTLS. | Use for port `587` style SMTP when `smtp_ssl = false`. |
+| `tls_ca_file` | Optional CA certificate file trusted for the SMTP server. | Implicit TLS and STARTTLS always verify the server certificate and host name. Set this only for a server signed by a private CA; the file must exist. Verification cannot be switched off. |
 | `timeout` | Positive seconds: SMTP connect/send timeout or mailx submission timeout; version detection separately uses at most five seconds. | Bounds notification operations; a timeout does not prove the mail was undelivered. |
 | `username` | Optional SMTP username. | Needed when the SMTP server requires login. |
 | `password` | Optional SMTP password directly in config. | Works, but `password_file` is safer. Use only one of `password` or `password_file`. |
@@ -1421,12 +1453,12 @@ Timeshift's native timestamp path remains an ordinary directory. Restore mode ch
 | `sudo` | Source sudo prefix, normally `sudo -n`. | Required for Timeshift/Btrfs commands without interactive prompts. |
 | `btrfs_command` | Source Btrfs command name/path. | Use an absolute path if the remote sudo PATH is restricted. |
 | `timeshift_command` | Source Timeshift command name/path. | Use an absolute path if needed by sudo or your distro. |
-| `snapshot_root` | Source Timeshift snapshot root. | Must already exist and may be an ordinary directory on Btrfs. The app never creates/destroys this root and never raw-deletes below it; guarded app-created `O` retention may retire a proven snapshot through Timeshift itself. In SSH mode this must be the path on the remote source. |
+| `snapshot_root` | Source Timeshift snapshot root. | Must be an absolute path, must already exist and may be an ordinary directory on Btrfs. The app never creates/destroys this root and never raw-deletes below it; guarded app-created `O` retention may retire a proven snapshot through Timeshift itself. In SSH mode this must be the path on the remote source. |
 | `subvolumes` | Subvolume names expected inside each Timeshift snapshot, usually `@` and `@home`. | Controls what gets sent for each Timeshift snapshot. |
 | `verify_subvolumes_at_discovery` | Verifies every listed snapshot/subvolume during discovery. | Slower but useful when validating a new layout. Keep false for fast normal dry-runs. |
 | `verify_incremental_parent_once_per_run` | Verifies parent paths from previous runs, then permits paths successfully sent and received by the current process to be reused without another targeted metadata read. | Reduces repeated SSH probes while preserving UUID confirmation for pre-existing parents. |
 | `source_change_retry_count` | Maximum automatic full-inventory rebuild/recovery attempts per snapshot/subvolume after a required source or parent path is exactly confirmed missing or changes UUID during preparation or send. `0` disables continuation. | Lets hourly Timeshift pruning be recovered safely without an infinite retry loop. Bulk-index omissions are exact-probed first, and definitive local receive/storage failures such as ENOSPC abort without consuming this retry budget. |
-| `cache_root` | Source-side root for read-only send-cache snapshots. | Needed when Timeshift snapshots are writable and cannot be sent directly. Must be outside `source.snapshot_root`; do not point it at the Timeshift snapshots directory. If missing, real preflight creates it as a Btrfs subvolume when `create_readonly_cache = true`; its parent must already exist and be Btrfs-accessible. `destroy-leftovers --delete-source` checks this path with configured sudo+Btrfs before falling back to source-shell visibility. |
+| `cache_root` | Source-side root for read-only send-cache snapshots. | Needed when Timeshift snapshots are writable and cannot be sent directly. Must be an absolute path and must not overlap `source.snapshot_root` in either direction: it may be neither inside the Timeshift snapshots directory nor a parent of it. If missing, real preflight creates it as a Btrfs subvolume when `create_readonly_cache = true`; its parent must already exist and be Btrfs-accessible. `destroy-leftovers --delete-source` checks this path with configured sudo+Btrfs before falling back to source-shell visibility. |
 | `create_readonly_cache` | Creates read-only cache snapshots for writable source snapshots. | Required for writable Timeshift snapshots because `btrfs send` needs read-only sources. |
 | `cleanup_superseded_cache` | Controls app-owned source send-cache cleanup during retention. | Applies to standalone `prune` and prune invoked after `sync`, in local and SSH modes. The cache date is deleted only after the matching destination date is confirmed gone; normal transfer keeps cache snapshots for incremental parents. |
 | `delete_redundant_snapshots` | Default true; remove proven stale readonly dated cache trees after successful sync. | Reconcile complete pairs, run paired retention, refresh native views and prove cache/state/receiver UUID ownership before deleting untracked dates no newer than the latest pair. Requires cleanup_superseded_cache, requested cleanup, real successful sync and --yes-delete; standalone prune only previews extras. Native ID deletion works without ordinary cache access and removes contents of qualifying Btrfs trees. Dedicated cache_root required; tracked/protected/newer dates, Timeshift originals and destinations stay protected. |
@@ -1437,7 +1469,7 @@ Timeshift's native timestamp path remains an ordinary directory. Restore mode ch
 
 | Option | What it does | Why it may be needed |
 |---|---|---|
-| `target_root` | Backup repository root. | Normal sync/prune/destroy use it locally. Restore pull mode reads this path on the SSH backup host. If missing during normal sync and creation is enabled, preflight creates it locally as a Btrfs subvolume. |
+| `target_root` | Backup repository root. | Must be an absolute path. With `source.mode = "local"` it must not overlap `source.snapshot_root` or `source.cache_root` in either direction. Normal sync/prune/destroy use it locally. Restore pull mode reads this path on the SSH backup host. If missing during normal sync and creation is enabled, preflight creates it locally as a Btrfs subvolume. |
 | `sudo` | Destination sudo prefix, normally `sudo -n`. | Required for local `btrfs receive` and subvolume delete commands. |
 | `btrfs_command` | Destination Btrfs command name/path. | Use an absolute path if needed by sudo or your distro. |
 | `create_target_root` | Allows preflight to create a missing `target_root` as a Btrfs subvolume and create internal metadata directories. | Convenient for first setup. Disable if you want missing paths to be an error. |
@@ -1509,7 +1541,7 @@ Adapt `systemd/ts-btrfs-sync.service` and `systemd/ts-btrfs-sync.timer` to your 
 
 ### Home Assistant queue example
 
-The supplied file named `TimeShift-BTRFS-Sync - Sequential Backup Queue - With continue on failure` is a Home Assistant automation example. It powers on each configured machine, waits for connectivity, starts a backup through MQTT, waits for its result, reports status through Pushover, and continues the queue after failure or timeout. Adapt all machine names, entity/device IDs, topics, scripts and notification services before importing it. It is not run by the Python CLI.
+The supplied file named `TimeShift-BTRFS-Sync - Sequential Backup Queue - With continue on failure` is a Home Assistant automation example. It powers on each configured machine, waits for connectivity, starts a backup through MQTT, waits for its result, reports status through Pushover, and continues the queue after failure or timeout. Every machine name (`Machine 1` to `Machine 6`), entity ID (`switch.example_machine_N_power`, `binary_sensor.example_machine_N_ping`), device ID (`REPLACE_WITH_...`), MQTT topic (`example/...`) and payload is a placeholder. Replace them with your own entities, device IDs, MQTT listener topic, backup status topics and notification service before importing it, and remove machine blocks you do not need. Its schedule trigger starts disabled. It is not run by the Python CLI.
 
 ## Complete command flag help
 
@@ -1668,4 +1700,4 @@ These tables come from the current argparse command definitions. Run `ts-btrfs C
 | `--no-clean` | Do not pass --clean to PyInstaller. |
 | `--extra-pyinstaller-arg` | Extra raw argument passed to PyInstaller. Can be used more than once. |
 
-Project documentation: [VERSIONING.md](VERSIONING.md) records all release changes; [COMMENTED_CODE_MAP.md](COMMENTED_CODE_MAP.md) explains functions and commands. The requested [versioning.md](versioning.md) and [commented_code_map.md](commented_code_map.md) contain identical copies. Keep each pair synchronized. [RELEASE_VERIFICATION.md](RELEASE_VERIFICATION.md) records the current checks and limits; [RELEASE_MANIFEST.json](RELEASE_MANIFEST.json) records file hashes and the comparison with the supplied archive.
+Project documentation: [VERSIONING.md](VERSIONING.md) records all release changes; [COMMENTED_CODE_MAP.md](COMMENTED_CODE_MAP.md) explains functions and commands.

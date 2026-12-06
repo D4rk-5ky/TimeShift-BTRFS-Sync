@@ -125,7 +125,11 @@ class SnapshotListingTests(TestCase):
         self.assertIn("DISABLED", listing.format_snapshot_listings("backup", [section]))
 
     def test_empty_repository_is_distinct_from_unavailable(self):
-        with mock.patch.object(listing, "_filesystem_space", return_value=SPACE), mock.patch.object(listing, "_probe_payloads", return_value={}):
+        # Every batched Btrfs read fails like an unreadable path; no real btrfs-progs needed.
+        def failed_reads(_endpoint, commands):
+            return {index: Completed(1, "ERROR: cannot access '/cache'", "") for index in range(len(commands))}
+
+        with mock.patch.object(listing, "_filesystem_space", return_value=SPACE), mock.patch.object(listing, "_probe_payloads", return_value={}), mock.patch.object(listing, "_run_batched_commands", side_effect=failed_reads):
             empty = listing._collect_section(_config(), CommandEndpoint.local(), title="CACHE", location="local", root="/cache", btrfs_command="btrfs", records={})
             failed = listing._collect_section(_config(), CommandEndpoint.local(), title="CACHE", location="local", root="/cache", btrfs_command="btrfs", scan_error="Permission denied")
         self.assertFalse(empty.failed)

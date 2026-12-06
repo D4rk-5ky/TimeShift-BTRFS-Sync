@@ -5,4 +5,4 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/ts-btrfs sync --config /etc/timeshift-btrfs-sync/kubuntu.toml --run --prune --yes-delete
+ExecStart=/usr/local/bin/ts-btrfs sync --config /etc/timeshift-btrfs-sync/config.toml --run --prune --yes-delete

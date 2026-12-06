@@ -96,7 +96,7 @@ class ConfigProfileTests(unittest.TestCase):
         self.assertEqual(config.restore.mode, "ssh")
         self.assertEqual(
             config.state_file,
-            Path("/Backups/Kubuntu/timeshift-btrfs/.ts-btrfs-sync/state.json"),
+            Path("/mnt/backup/timeshift-btrfs/.ts-btrfs-sync/state.json"),
         )
         self.assertEqual(
             config.lock_file,

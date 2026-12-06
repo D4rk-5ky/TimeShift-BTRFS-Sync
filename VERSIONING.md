@@ -1,5 +1,111 @@
 # Versioning
 
+Current source version: **0.2.15**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+
+## 0.2.15 — 2026-12-06
+
+Hardening release for eight reported issues. Each one was reproduced on 0.2.14 first, then fixed and covered by a test that fails on 0.2.14.
+
+- Safety fix (symlinks could bypass source protection): the configuration checks and the deletion engine compared path text only. An ancestor symlink could make an apparently separate destination or cache path point inside the Timeshift snapshots, or contain them.
+  - The shared deletion engine now also compares physical paths. Symlinks and `..` are resolved on the endpoint that owns the paths: locally, or on an SSH host with one unprivileged `realpath -m`, so no new sudo rule is needed.
+  - A tree that is, is inside or contains a protected root is refused. If resolution fails, deletion is refused.
+  - With `source.mode = "local"`, config loading also rejects roots that overlap physically.
+- Security fix (SMTP TLS did not verify certificates): `smtplib` was called without an SSL context for both implicit TLS and STARTTLS. That gives no certificate or host-name verification, so the SMTP password and the attached logs could be intercepted.
+  - Both now use `ssl.create_default_context()`.
+  - New optional `[mail].tls_ca_file` trusts a private CA without disabling verification. It is documented in all eight templates, which now list 109 settings.
+  - Servers with self-signed or private-CA certificates now fail until `tls_ca_file` is set.
+- Bug fix (interrupted restore skipped rollback): Ctrl+C and SIGTERM/SIGHUP, which are raised as `KeyboardInterrupt`, escaped the `except Exception` rollback. Hidden receive directories remained and blocked retrying the same restore. Rollback now runs for every interruption, and the interruption is re-raised with its exit code.
+- Bug fix (sender left running): if the stream buffer (`mbuffer`) could not start, the already-started sender (`ssh … btrfs send`) kept running. It is now terminated and reaped before the error is raised.
+- Repository hygiene: `.gitignore` now also ignores `*.err`, `*.btrfs` and `*.mbuffer`, the split run logs written next to `.log` and `.succes`.
+- Integration lab fixes:
+  - **Purge path check (high):** `--purge` compared path text, so `TS_LAB_DIR=/tmp/` (and `//tmp`, `/tmp/.`, `/var/tmp/`, `/home/example_user/..`) reached `rm -rf`. Paths are now resolved and checked, and only a folder carrying the lab's own `.ts-btrfs-lab-dir` marker, with no recorded resources and nothing mounted below it, is ever deleted.
+  - **Setup folder check:** setup now uses only a new, empty or marked `TS_LAB_DIR`, and a new or empty, unmounted `TS_LAB_ROOT`. Previously it would `chmod 700` and clear lab subfolders in any folder.
+  - **Teardown verification:** teardown checked nothing and always reported success. It now verifies every recorded mount, sshd, loop device, zram disk and udev rule. On a leftover it keeps `lab-state.env`, lists what remains and exits 1.
+  - **Narrower teardown:** it only signals live `sshd` processes, only detaches loop devices still backed by lab images, and only resets zram disks labelled `ts-lab-system`.
+  - **Wrapper teardown:** the pytest wrapper now runs setup inside its `try`, so `TS_LAB_TEARDOWN=1` also cleans up after a failed setup, and an incomplete teardown fails an otherwise passing run.
+- Tests:
+  - New `tests/test_hardening_regressions.py`: 16 tests covering the five runtime findings.
+  - `tests/test_integration_lab_isolation.py` has 10 more tests for lab path safety, purge, verified teardown and wrapper teardown. They source the lab functions with stub commands and need no root.
+  - Test-harness updates for the new behavior: a mocked endpoint in the reconciliation test is now explicitly local, and the template-example test gives `tls_ca_file` a fixture file.
+- Documentation:
+  - README: new section on symlinks and protected paths, notes on interrupted restore and buffer startup, and `tls_ca_file` in the mail reference.
+  - Integration README: new folder-safety section.
+  - Code map: entries for every new symbol and both test files, line numbers regenerated.
+- Compatibility:
+  - New optional config key `mail.tls_ca_file`.
+  - SMTP servers whose certificate does not verify now fail, which was the point of the fix.
+  - Local-mode configs whose roots overlap through symlinks are now rejected.
+  - A lab folder from 0.2.14 has no marker and is not purged automatically.
+  - No command, flag, default or state format changed.
+
+## 0.2.14 — 2026-12-06
+
+Test-separation release. The unit suite stays runnable anywhere, including ChatGPT/Codex-style containers. The real-Timeshift lab from 0.2.13 is now part of the project as a separate, opt-in integration tier.
+
+- Tests (portability fix): four unit tests ran real system tools. Three ran `sudo btrfs subvolume show` and failed wherever `sudo` is missing; this already happened in the originally uploaded source, so the sandbox did not cause it. They were `test_btrfs_only_layout.py::test_existing_ordinary_date_folder_is_refused` and two common-parent tests in `test_restore_snapshot.py`. One more test (`test_snapshot_listing.py::test_empty_repository_is_distinct_from_unavailable`) ran real `btrfs` against `/cache`. All four now fake only that Btrfs answer and assert the same behavior. The whole unit suite passes as an unprivileged user with btrfs, Timeshift, ssh, sudo, mbuffer, mail and faketime absent from `PATH`.
+- Tests (new tier): `tests/integration/` holds the real-Timeshift lab as portable scripts:
+  - `setup_timeshift_lab.sh`: debootstrap guest system, zram system disks, two localhost-only sshd processes, lab-generated keys;
+  - `run_timeshift_scenarios.sh`: 22 checks, including Timeshift's own `--create --tags` and `--check` scheduler for O/B/H/D/W/M;
+  - `verify_backup.sh`;
+  - `teardown_timeshift_lab.sh`, which removes only recorded resources, with optional `--purge`;
+  - an opt-in pytest/unittest wrapper `test_timeshift_lab.py`;
+  - a README listing the requirements and every host change.
+
+  Every privileged script refuses with exit 2 unless `TS_BTRFS_INTEGRATION=1`, and the wrapper is skipped unless that is set and the run is root. No path, key or secret of the machine it was developed on is included.
+- Tests (guards):
+  - `check_unit_tests_portable.sh` (no root) runs the unit suite with failing stub commands for sudo, btrfs, timeshift, ssh, mosquitto and faketime, and fails if any unit test calls one.
+  - New `tests/test_integration_lab_isolation.py` (5 tests) checks that unit tests never use the lab, that each privileged script checks opt-in and root first, that the scripts refuse and create nothing without opt-in, that the wrapper stays skipped by default, and that the lab ships no keys, password values or machine-specific home paths.
+  - The privacy test now accepts only the loopback addresses 127.0.0.1 and 127.0.1.1. The lab's localhost sshd and the standard Debian hosts entry use them. Every other private address still fails, and the message now names the address.
+- Documentation: README section "Project tests"; `tests/integration/README.md`; code map sections for the lab scripts, the wrapper and the isolation tests; code-map line numbers regenerated.
+- Compatibility: no runtime code, command, flag, configuration key, default or state format changed.
+
+## 0.2.13 — 2026-12-05
+
+Real-Timeshift test release. The app was exercised against real Timeshift 24.01.1 running on a virtual Ubuntu 24.04 system installed on Btrfs (`@`/`@home`, later RAID0 data over two virtual disks), reached through a real SSH server with the project's sudoers rules. Snapshots were created with Timeshift's own `--create --tags` (O, B, H, D, W, M and multi-tag), and Timeshift's own scheduled `--check` pruning was run across a simulated week. Three defects were found, reproduced and fixed.
+
+- Bug fix (silent backup gap after source clock skew): snapshot names come from the source clock. If it was ahead when a snapshot was backed up (wrong RTC, dual-boot time offset before NTP, restored VM), later snapshots got older names, fell below the sync floor and were skipped forever while the run reported SUCCESS. Sync now detects this from Btrfs creation order (subvolume IDs), prints `WARNING: NEW SNAPSHOTS NOT BACKED UP (SOURCE CLOCK SKEW)` with the affected dates and the `sync --run --snapshot DATE` recovery command, adds a NOT backed up line to the sync summary, and makes the real run fail after any requested cleanup so logs, mail and MQTT report it. Genuinely old or pruned snapshots are never reported.
+- Bug fix (orphaned transfers on SIGTERM): `kill`/SIGTERM or SIGHUP ended the app immediately while `ssh`, `mbuffer` and `btrfs receive` kept running and writing into the backup after the lock was released; a second run could then collide with them. SIGTERM/SIGHUP now take the same cleanup path as Ctrl+C: all children are stopped and reaped, the lock is released afterwards, and the exit code is 143 (SIGTERM) or 129 (SIGHUP).
+- Bug fix (confirmations swallowed over SSH): child commands inherited the app's standard input, so `ssh` consumed typed-ahead or piped confirmations and SSH-mode restores aborted at the first prompt. Children now get `/dev/null` as stdin unless the app supplies input explicitly.
+- Verified against real Timeshift (no change needed): SSH key, password (`sshpass`) and encrypted-key authentication; least-privilege sudoers; list/test/list-snapshots; full and incremental sync with UUID-proven parents; parents from the send cache after Timeshift deletes originals; tag retention incl. multi-tag snapshots; Timeshift's own re-tagging and deletion over a simulated week; app on-demand snapshot retention through Timeshift deletion; Timeshift busy-lock waiting; Ctrl+C and SIGTERM interruption recovery; destination ENOSPC stop and later recovery; push, chain and pull restores plus local restore; pre-restore safety snapshot; create-manual with hostile comment quoting; destroy-leftovers; transfer-size checks; mbuffer; MQTT notifications and Home Assistant discovery with a password-protected broker; SMTP mail with attachments; Btrfs RAID0 source. Every backed-up payload was compared to its Timeshift original with checksums, ownership, permissions, device nodes, ACLs and xattrs.
+- Tests: add `tests/test_real_timeshift_regressions.py` (8 tests, including real-signal and real-process checks).
+- Documentation: README section on stopping a running job, clock skew and confirmations over SSH; code map entries for all new functions and both new behaviors; all code-map line numbers regenerated.
+- Compatibility: no command, flag, configuration key, default or state format changed. A real sync that leaves clock-skewed snapshots behind now exits 1 instead of 0.
+
+## 0.2.12 — 2026-12-05
+
+Full code review release. Every fix below was reproduced first on 0.2.11, both in unit tests and end to end on a real loopback Btrfs filesystem with a Timeshift-format list emulator, and then verified fixed the same way.
+
+- Bug fix (backup completeness and retention): `timeshift --list` parsing treated every leading word made only of tag letters as tags. An on-demand snapshot with a description such as "DB migration" was read as tags O, D and B, so it took a daily/boot retention slot. A real daily backup was then skipped by sync retention selection or later pruned. The parser now uses the list header's Tags/Description column offsets and, without a header, accepts only a run of single-letter tags or one compact first token.
+- Bug fix (app on-demand retention never ran): the local Btrfs index used `subvolume list -o`, which stops at the first nested subvolume level. Payloads inside date subvolumes (`snapshots/<date>/@`, `<cache_root>/<date>/@`) were missing, so complete backups could never be proven and app-created on-demand snapshots accumulated on the source regardless of `manual_snapshot.retention_count`. The local index now also lists each existing direct child subvolume once.
+- Bug fix (unverified success): sync recorded a payload as synced whenever the send/receive pipeline exited 0. It now requires the received subvolume to exist, be read-only and carry the send-stream Received UUID; otherwise the run fails and state is not updated.
+- Safety fix (deletion engine): protected roots were only checked in one direction. Deleting a tree that *contains* a protected root (for example a cache root that is a parent subvolume of the Timeshift snapshots) would have deleted Timeshift snapshots as descendants. Ancestors of protected roots are now refused before any command. `destroy-leftovers` also protects the source roots when retiring a local-mode destination.
+- Safety fix (configuration): `source.snapshot_root`, `source.cache_root` and `destination.target_root` must be absolute; `source.snapshot_root` may not be inside `source.cache_root`; with `source.mode = "local"` the target root may not overlap the snapshot or cache root. A relative cache root previously bypassed the containment check. TOML booleans are no longer accepted for integer settings. All eight bundled profiles are unaffected.
+- Safety fix (restore commit): the final rename now re-proves the target date is absent and uses `mv -T`. Previously a same-name directory appearing during a long receive caused the staging directory to be moved inside it, and a multi-snapshot rollback could then delete that pre-existing snapshot's payloads.
+- Bug fix (first-run preview): `sync --dry-run --prune` (and `prune --dry-run`) failed with exit 1 before the cache and destination roots existed. In dry-run only, roots that an exact probe proves absent are now previewed as empty; real runs still fail closed so an unmounted repository is never treated as empty.
+- Robustness: `state.json` writes are fsynced (file and directory) before and after the atomic rename. A failed lock acquisition now closes its file handle. Removed a duplicate import.
+- Tests: add `tests/test_review_regressions.py` (18 tests) covering every fix; 17 of them fail on 0.2.11. The real-Mailutils integration test now skips instead of failing on Mailutils builds without `--mailer` (for example 3.17 on Ubuntu 24.04), where it previously failed the suite.
+- Documentation: README path rules for the three Btrfs roots; code map entries for all new/changed functions and the new test file; all code-map line numbers regenerated from the source.
+- Compatibility: no command, flag, configuration key, default, dependency or state format changed. Configurations with relative or overlapping Btrfs roots are now rejected with a clear `Config error` and must be corrected.
+
+## 0.2.11 — 2026-12-05
+
+- Increment source 0.2.10 by exactly 0.0.1 and preserve every previous ledger entry and the patch-99 rollover rule. Align package metadata, the delete-btrfs-tree.sh release label, the version test, README/INSTALL, the code map and all eight config template headers.
+- Documentation: remove the lowercase `versioning.md` and `commented_code_map.md` copies at the user's explicit request. They were byte-identical to `VERSIONING.md` and `COMMENTED_CODE_MAP.md`, which remain the only version ledger and code map. Remove the README and code-map text that described the lowercase copies. This also avoids filename collisions when the project is extracted on case-insensitive filesystems.
+- Tests: add a regression test that requires the capitalized files and rejects the lowercase copies, comparing exact directory entry names.
+- Compatibility: no runtime code, command, flag, configuration key, default, dependency, safety check or state format changed. Earlier ledger entries that mention the lowercase files are kept as history.
+
+## 0.2.10 — 2026-12-05
+
+- Increment source 0.2.9 by exactly 0.0.1 and preserve every previous ledger entry and the patch-99 rollover rule. Align package metadata, the delete-btrfs-tree.sh release label, the version test, current README/INSTALL text, both code-map copies and all eight config template headers.
+- Privacy: sanitize the Home Assistant sequential backup queue example. Replace real Home Assistant device and entity registry IDs, real entity IDs, machine and hardware names, a controller hostname in MQTT topics, backup status topics, listener payloads and a personal schedule/trigger with clearly marked placeholders (`Machine 1`–`Machine 6`, `switch.example_machine_N_power`, `REPLACE_WITH_...`, `example/...` topics). The automation's structure, conditions, timeouts, status parsing and continue-on-failure behavior are unchanged; a header now explains which values to replace.
+- Privacy: replace environment-specific example names and paths derived from a real setup in the `sync`, `remote-roundtrip` and `restore-pull` templates, the generic MQTT topic/client ID in all eight templates and the systemd service example with neutral values (`example-timeshift`, `/mnt/backup/timeshift-btrfs`, `/etc/timeshift-btrfs-sync/config.toml`). Replace a README home-directory example with `/home/example_user`. Only example values changed; no parsing, defaults or schema changed. Existing user configurations are not touched.
+- Distribution: stop shipping internal development reports (configuration/CLI, profile, nested-document and Btrfs/Timeshift audits, privacy-cleanup notes, release verification report, release manifest and nested-source removal list). Earlier ledger entries that mention these files are kept as history; the files are no longer part of the project.
+- Distribution: stop shipping the prebuilt `dist/ts-btrfs/ts-btrfs` executable. It was documented as 0.1.84, could not start because its PyInstaller `_internal` runtime was missing, and was far behind the current source. Build an executable locally with `scripts/build_pyinstaller.py` when needed (see INSTALL.md).
+- Security/privacy: expand `.gitignore` to cover environment files, credential/key/certificate files, SSH and WireGuard keys, state/PID/lock/log files, databases and dumps, crash dumps, backup/temporary/editor files, IDE settings, virtual environments, test/build caches, generated binaries (`dist/`), distribution archives and internal audit/verification reports, while still allowing `pyproject.toml` and all eight sanitized example configs. Verified with `git check-ignore`.
+- Tests: replace the hygiene assertion that required the bundled executable with one that requires `dist/` to be absent. Add four privacy regression tests: internal reports absent and ignored; `.gitignore` coverage; Home Assistant queue example contains only placeholders; no private IPv4 addresses, non-example email domains, personal home paths or environment-specific example names in distributed text files. The tests report only file names and finding types, never matched values.
+- Documentation: update README/INSTALL to describe the absence of a prebuilt executable, point profile/option references to the README Configuration and Config reference sections, describe the placeholders in the queue example and remove links to the internal reports. Update both code-map copies. Both required disclaimers are unchanged.
+- Compatibility: no runtime code, command, flag, configuration key, default, dependency, safety check or state format changed. Users who generated a config from an older template keep their own values. Users who relied on the bundled executable must build one locally or use the Python launcher.
+
 ## Privacy sanitation — 2026-11-29 (no new release)
 
 - Keep source version 0.2.9 and every historical release number unchanged.
@@ -7,7 +113,6 @@
 - Use fictional UUID test fixtures and sanitize affected embedded executable config examples without changing runtime logic or safety checks.
 - See PRIVACY_CLEANUP.md for deployment implications and the distinction between history sanitation and credential revocation.
 
-Current source version: **0.2.9**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100. Preserved original copies and binaries retain their original versions.
 
 ## 0.2.9 — 2026-11-14
 

@@ -138,7 +138,8 @@ def destroy_leftovers(
     if delete_source:
         if not config.source.cache_root:
             raise RuntimeError("--delete-source requires source.cache_root")
-        if is_same_or_under(config.source.cache_root, config.source.snapshot_root):
+        if (is_same_or_under(config.source.cache_root, config.source.snapshot_root)
+                or is_same_or_under(config.source.snapshot_root, config.source.cache_root)):
             raise RuntimeError("Refusing source cleanup because source.cache_root overlaps protected source.snapshot_root")
         source_runner = SourceRunner.from_config(config)
         source_ops = BtrfsOps(
@@ -175,7 +176,13 @@ def destroy_leftovers(
         is_source = label == "Source send-cache root"
         ops = source_ops if is_source else destination_ops
         assert ops is not None
-        protected = [config.source.snapshot_root] if is_source else []
+        if is_source:
+            protected = [config.source.snapshot_root]
+        elif config.source.mode == "local":
+            # Same machine: never let destination retirement reach source storage.
+            protected = [root for root in (config.source.snapshot_root, config.source.cache_root) if root]
+        else:
+            protected = []
         tree = delete_subvolume_tree(
             ops,
             path,

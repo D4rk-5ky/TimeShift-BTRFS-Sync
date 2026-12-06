@@ -306,6 +306,21 @@ def load_state(path: Path) -> dict[str, Any]:
     validate_state_document(data)
     return data
 
+def _fsync_directory(directory: Path) -> None:
+    """Persist a completed rename in ``directory``; best effort where unsupported."""
+
+    try:
+        dir_fd = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    except OSError:
+        return
+    try:
+        os.fsync(dir_fd)
+    except OSError:
+        pass
+    finally:
+        os.close(dir_fd)
+
+
 def save_state(path: Path, state: dict[str, Any]) -> None:
     """Validate and atomically write the current state document."""
 
@@ -317,7 +332,12 @@ def save_state(path: Path, state: dict[str, Any]) -> None:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(state, fh, indent=2, sort_keys=True)
             fh.write("\n")
+            # Make the new content durable before the rename can be persisted;
+            # otherwise a power loss can leave an empty or truncated state.json.
+            fh.flush()
+            os.fsync(fh.fileno())
         os.replace(tmp_name, path)
+        _fsync_directory(path.parent)
     finally:
         try:
             os.unlink(tmp_name)

@@ -189,6 +189,9 @@ def run_local(
     proc = subprocess.run(
         cmd,
         input=input_text,
+        # Never let a child (notably ssh) read the app's own stdin: it would
+        # swallow typed or piped confirmations meant for the app's prompts.
+        stdin=subprocess.DEVNULL if input_text is None else None,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -390,6 +393,7 @@ def stream_pipeline(
     # main thread waits for another process to finish.
     left = subprocess.Popen(
         left_cmd,
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         env=_merged_env(left_env),
@@ -409,14 +413,22 @@ def stream_pipeline(
         # reader mirrors live back to the user's terminal while also capturing
         # it for the run summary and .mbuffer log. This does not change the data
         # path: stdin/stdout remain the same pipes.
-        middle = subprocess.Popen(
-            middle_cmd,
-            stdin=left.stdout,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env=_merged_env(middle_env),
-            start_new_session=True,
-        )
+        try:
+            middle = subprocess.Popen(
+                middle_cmd,
+                stdin=left.stdout,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                env=_merged_env(middle_env),
+                start_new_session=True,
+            )
+        except BaseException:
+            # The sender is already running (for example ssh + btrfs send). Never
+            # leave it behind when the buffer cannot start.
+            left.stdout.close()
+            left.terminate()
+            left.wait()
+            raise
         left.stdout.close()
         assert middle.stdout is not None
         receive_stdin = middle.stdout

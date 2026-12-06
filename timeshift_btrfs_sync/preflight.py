@@ -363,6 +363,7 @@ def _local_btrfs_result(config: AppConfig, args: list[str]) -> subprocess.Comple
 
     return subprocess.run(
         sudo_prefix(config.destination.sudo) + [config.destination.btrfs_command] + args,
+        stdin=subprocess.DEVNULL,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

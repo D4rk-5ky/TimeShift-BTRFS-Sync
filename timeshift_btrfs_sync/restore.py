@@ -22,6 +22,7 @@ from typing import Any
 import base64
 import json
 import shlex
+import sys
 
 from .btrfs_ops import BtrfsOps
 from .cache_ops import cache_child_path
@@ -1905,7 +1906,18 @@ def restore_backups(
         for name in plan.restore_names:
             staging_dir = f"{snapshot_root}/.ts-btrfs-sync-restore-{name}"
             final_dir = f"{snapshot_root}/{name}"
-            timeshift_endpoint.run_argv(_privileged_argv(config, "mv", "--", staging_dir, final_dir))
+            # Re-prove absence right before commit: the plan was made before a
+            # possibly long receive. ``mv -T`` refuses to move the staging
+            # directory *into* a same-name directory that appeared meanwhile,
+            # so rollback can never touch a pre-existing Timeshift snapshot.
+            final_exists, final_error = _source_path_exists(timeshift_endpoint, config, final_dir)
+            if final_exists is None:
+                raise RestoreError(f"Could not verify restore target is still absent: {final_dir}: {final_error}")
+            if final_exists:
+                raise RestoreError(
+                    f"Restore target appeared after planning; refusing to overwrite or nest into it: {final_dir}"
+                )
+            timeshift_endpoint.run_argv(_privileged_argv(config, "mv", "-T", "--", staging_dir, final_dir))
             committed.append(name)
             for subvolume_name in config.source.subvolumes:
                 final_payload = f"{final_dir}/{subvolume_name}"
@@ -1953,7 +1965,10 @@ def restore_backups(
         print(f"Last restored:  {plan.restore_names[-1]}")
         if pre_restore_snapshot_name:
             print(f"Pre-restore safety snapshot retained: {pre_restore_snapshot_name}")
-    except Exception as exc:
+    except BaseException as exc:
+        # BaseException: Ctrl+C (KeyboardInterrupt) and SIGTERM/SIGHUP (raised as a
+        # KeyboardInterrupt subclass by the CLI) must roll back too. Otherwise
+        # hidden receive directories remain and block retrying the same restore.
         if committed and set(committed) == set(plan.restore_names):
             # All requested visible snapshots were already committed. A later
             # Timeshift-list or hidden-cleanup error must be reported for manual
@@ -1969,6 +1984,11 @@ def restore_backups(
             committed_names=committed,
         )
         if cleanup_errors:
+            if not isinstance(exc, Exception):
+                # Keep the interruption (and its exit code); report what is left.
+                print("Restore rollback after interruption also failed:\n  " + "\n  ".join(cleanup_errors),
+                      file=sys.stderr)
+                raise
             raise RestoreError(f"{exc}\nRestore rollback also failed:\n  " + "\n  ".join(cleanup_errors)) from exc
         raise
 

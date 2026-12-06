@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, field
+from dataclasses import dataclass, field
 from pathlib import Path
 from .paths import normalize_source_path as _normalize_source_path, is_same_or_under as _source_path_is_same_or_under
+from .paths import is_local_same_or_under as _local_path_is_same_or_under
 from typing import Any
 import tomllib
 
@@ -45,7 +46,7 @@ RESTORE_KEYS = {"mode"}
 SSH_KEYS = {"host", "user", "port", "identity_file", "identity_passphrase", "identity_passphrase_file", "password", "password_file", "compression", "cipher", "control_master", "control_persist", "control_path", "extra_args"}
 MQTT_KEYS = {"enabled", "host", "port", "topic", "username", "password", "password_file", "client_id", "qos", "retain", "timeout", "notify_on_success", "notify_on_failure"}
 MONITOR_KEYS = {"enabled", "topic_prefix", "heartbeat_interval", "expire_after", "discovery", "discovery_prefix", "events", "measure_transfers", "progress_interval", "manufacturer"}
-MAIL_KEYS = {"enabled", "use_mailx_util", "to_addr", "smtp_host", "smtp_port", "smtp_ssl", "starttls", "username", "password", "password_file", "from_addr", "to_addrs", "subject_prefix", "timeout", "notify_on_success", "notify_on_failure", "include_json", "attach_logs", "max_attachment_bytes"}
+MAIL_KEYS = {"enabled", "use_mailx_util", "to_addr", "smtp_host", "smtp_port", "smtp_ssl", "starttls", "tls_ca_file", "username", "password", "password_file", "from_addr", "to_addrs", "subject_prefix", "timeout", "notify_on_success", "notify_on_failure", "include_json", "attach_logs", "max_attachment_bytes"}
 
 
 def _reject_unknown_keys(table: dict[str, Any], label: str, allowed: set[str]) -> None:
@@ -285,7 +286,7 @@ def _optional_str(table: dict[str, Any], key: str) -> str | None:
 def _positive_int(value: Any, field_name: str, default: int | None = None) -> int | None:
     if value is None:
         return default
-    if isinstance(value, int) and value > 0:
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
         return value
     raise ConfigError(f"{field_name} must be a positive integer")
 
@@ -316,7 +317,7 @@ def _as_bool(value: Any, field_name: str, default: bool) -> bool:
 def _as_int(value: Any, field_name: str, default: int | None) -> int | None:
     if value is None:
         return default
-    if not isinstance(value, int) or value < 0:
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
         raise ConfigError(f"{field_name} must be a non-negative integer")
     return value
 
@@ -422,7 +423,15 @@ def load_config(path: str | Path) -> AppConfig:
     snapshot_root = _normalize_source_path(_as_str(source_raw.get("snapshot_root"), "source.snapshot_root"))
     cache_root_raw = source_raw.get("cache_root")
     cache_root = _normalize_source_path(str(cache_root_raw)) if cache_root_raw else None
-    if cache_root and _source_path_is_same_or_under(cache_root, snapshot_root):
+    def _source_paths_nest(path: str, root: str) -> bool:
+        # SSH source paths can only be compared as text here; the deletion
+        # engine resolves them on the source host before deleting. Local paths
+        # are also compared physically, so a symlink cannot hide an overlap.
+        if _source_path_is_same_or_under(path, root):
+            return True
+        return source_mode == "local" and _local_path_is_same_or_under(path, root)
+
+    if cache_root and _source_paths_nest(cache_root, snapshot_root):
         raise ConfigError(
             "source.cache_root must be outside source.snapshot_root. "
             "source.snapshot_root is Timeshift-owned and may be an ordinary directory, but "
@@ -448,9 +457,33 @@ def load_config(path: str | Path) -> AppConfig:
         send_proto=_int(source_raw, "source", "send_proto", None),
     )
 
+    if not snapshot_root.startswith("/"):
+        raise ConfigError("source.snapshot_root must be an absolute path")
+    if cache_root and not cache_root.startswith("/"):
+        raise ConfigError(
+            "source.cache_root must be an absolute path; a relative path would bypass the "
+            "snapshot_root containment check and depend on the working directory"
+        )
+    if cache_root and _source_paths_nest(snapshot_root, cache_root):
+        raise ConfigError(
+            "source.snapshot_root must not be inside source.cache_root. Deleting or cleaning the "
+            "app-owned cache tree would otherwise include Timeshift-owned snapshots."
+        )
+
     destination_raw = _table(raw, "destination")
     _reject_unknown_keys(destination_raw, "[destination]", DESTINATION_KEYS)
     target_root = _as_path(destination_raw.get("target_root"), "destination.target_root")
+    if not target_root.is_absolute():
+        raise ConfigError("destination.target_root must be an absolute path")
+    if source_mode == "local":
+        # In local mode both repositories live on this machine, so path overlap is real.
+        target_text = _normalize_source_path(str(target_root))
+        for label, other in (("source.snapshot_root", snapshot_root), ("source.cache_root", cache_root)):
+            if other and (_source_paths_nest(target_text, other) or _source_paths_nest(other, target_text)):
+                raise ConfigError(
+                    f"destination.target_root must not overlap {label} when source.mode = 'local' "
+                    f"({target_text} vs {other}); backup cleanup could otherwise reach source data"
+                )
     destination = DestinationConfig(
         target_root=target_root,
         sudo=str(destination_raw.get("sudo", "sudo -n")),
@@ -518,7 +551,7 @@ def load_config(path: str | Path) -> AppConfig:
     _reject_unknown_keys(mqtt_raw, "[mqtt]", MQTT_KEYS)
     mqtt_port = _positive_int(mqtt_raw.get("port"), "mqtt.port", 1883)
     mqtt_qos = mqtt_raw.get("qos", 0)
-    if not isinstance(mqtt_qos, int) or mqtt_qos not in {0, 1, 2}:
+    if type(mqtt_qos) is not int or mqtt_qos not in {0, 1, 2}:
         raise ConfigError("mqtt.qos must be 0, 1, or 2")
     mqtt_timeout = _positive_int(mqtt_raw.get("timeout"), "mqtt.timeout", 10)
     mqtt_password = _optional_str(mqtt_raw, "password")
@@ -589,7 +622,7 @@ def load_config(path: str | Path) -> AppConfig:
     mail_port = _positive_int(mail_raw.get("smtp_port"), "mail.smtp_port", 587)
     mail_timeout = _positive_int(mail_raw.get("timeout"), "mail.timeout", 10)
     mail_max_attachment_bytes = mail_raw.get("max_attachment_bytes", 0)
-    if not isinstance(mail_max_attachment_bytes, int) or mail_max_attachment_bytes < 0:
+    if type(mail_max_attachment_bytes) is not int or mail_max_attachment_bytes < 0:
         raise ConfigError("mail.max_attachment_bytes must be a non-negative integer")
     mail_password = _optional_str(mail_raw, "password")
     mail_password_file = _optional_str(mail_raw, "password_file")
@@ -601,6 +634,11 @@ def load_config(path: str | Path) -> AppConfig:
     mail_smtp_host = _stripped(mail_raw, "smtp_host")
     mail_from_addr = _stripped(mail_raw, "from_addr")
     mail_to_addrs = _string_list(mail_raw.get("to_addrs"), "mail.to_addrs")
+    mail_tls_ca_file = _optional_str(mail_raw, "tls_ca_file")
+    if mail_tls_ca_file:
+        mail_tls_ca_file = str(Path(mail_tls_ca_file).expanduser())
+        if not mail_use_mailx and not Path(mail_tls_ca_file).is_file():
+            raise ConfigError(f"mail.tls_ca_file does not exist or is not a file: {mail_tls_ca_file}")
     mail_smtp_ssl = _bool(mail_raw, "mail", "smtp_ssl", False)
     mail_starttls = _bool(mail_raw, "mail", "starttls", True)
     if not mail_use_mailx and mail_smtp_ssl and mail_starttls:
@@ -627,6 +665,7 @@ def load_config(path: str | Path) -> AppConfig:
         smtp_port=mail_port,
         smtp_ssl=mail_smtp_ssl,
         starttls=mail_starttls,
+        tls_ca_file=mail_tls_ca_file or None,
         username=_optional_str(mail_raw, "username"),
         password=mail_password,
         password_file=str(Path(mail_password_file).expanduser()) if mail_password_file else None,

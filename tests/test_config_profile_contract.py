@@ -130,7 +130,7 @@ class ConfigProfileContractTests(unittest.TestCase):
                                         adjusted["ssh"]["extra_args"] = ["-o", "NumberOfPasswordPrompts=1"]
                                     if key in {"identity_passphrase", "identity_passphrase_file"}:
                                         adjusted["ssh"]["identity_file"] = str(Path(tmp) / "identity")
-                                if key.endswith("password_file") or key == "identity_passphrase_file": value = str(secret)
+                                if key.endswith("password_file") or key in {"identity_passphrase_file", "tls_ca_file"}: value = str(secret)
                                 if section is None: adjusted[key] = value
                                 else: adjusted[section][key] = value
                                 output.write_text(config_text(adjusted))

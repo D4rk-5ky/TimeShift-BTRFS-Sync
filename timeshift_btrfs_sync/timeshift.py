@@ -110,12 +110,57 @@ def normalize_tags(text: str | None) -> list[str]:
     return tags
 
 
+TIMESHIFT_HEADER_RE = re.compile(r"^\s*Num\b.*\bName\b.*\bTags\b.*\bDescription\b")
+
+
+def _is_tag_token(token: str) -> bool:
+    """Return True for one non-empty token made only of distinct Timeshift tag letters."""
+
+    upper = token.upper()
+    return bool(upper) and all(ch in TAG_CHARS for ch in upper) and len(set(upper)) == len(upper)
+
+
+def _split_tags_by_tokens(after: str) -> tuple[list[str], str | None]:
+    """Split header-less ``TAGS DESCRIPTION`` text without swallowing tag-like words.
+
+    Timeshift renders tags as single letters separated by spaces (``O B D``).
+    Some older renderings used one compact token (``DWM``). Only these two
+    shapes are accepted: either a run of single-letter tokens, or exactly one
+    compact first token. A later multi-letter word such as ``DB`` in
+    ``O DB migration`` therefore stays part of the description.
+    """
+
+    tokens = after.split()
+    if not tokens or not _is_tag_token(tokens[0]):
+        return [], after or None
+    if len(tokens[0]) > 1:
+        tag_tokens, rest = [tokens[0]], tokens[1:]
+    else:
+        tag_tokens, rest = [], list(tokens)
+        while rest and len(rest[0]) == 1 and _is_tag_token(rest[0]) and rest[0].upper() not in "".join(tag_tokens).upper():
+            tag_tokens.append(rest.pop(0))
+    return normalize_tags("".join(tag_tokens)), (" ".join(rest) if rest else None)
+
+
 def parse_timeshift_list(output: str, snapshot_root: str) -> list[SnapshotMeta]:
-    """Parse Timeshift snapshot names and tag/comment text."""
+    """Parse Timeshift snapshot names and tag/comment text.
+
+    ``timeshift --list`` prints a padded grid with a ``Num Name Tags
+    Description`` header. When that header is present, its column offsets are
+    authoritative: the Tags column cannot absorb words from the Description
+    column, so a comment such as ``DB migration`` cannot become tags D and B.
+    Output without a header uses conservative token rules.
+    """
 
     snapshots: list[SnapshotMeta] = []
     seen: set[str] = set()
+    tags_col: int | None = None
+    desc_col: int | None = None
     for line in output.splitlines():
+        if TIMESHIFT_HEADER_RE.match(line):
+            tags_col = line.index("Tags")
+            desc_col = line.index("Description")
+            continue
         match = SNAPSHOT_RE.search(line)
         if not match:
             continue
@@ -123,22 +168,18 @@ def parse_timeshift_list(output: str, snapshot_root: str) -> list[SnapshotMeta]:
         if name in seen:
             continue
         seen.add(name)
-        after = line[match.end():].strip()
         tags: list[str] = []
         comment: str | None = None
-        if after:
-            # Timeshift versions/themes may render tags either compact (DWM) or
-            # separated by spaces (D W M). Collect all leading tag-only tokens
-            # before treating the rest of the line as the comment.
-            tokens = after.split()
-            tag_tokens: list[str] = []
-            while tokens and all(ch.upper() in TAG_CHARS for ch in tokens[0]):
-                tag_tokens.append(tokens.pop(0))
-            if tag_tokens:
-                tags = normalize_tags("".join(tag_tokens))
-                comment = " ".join(tokens) if tokens else None
-            else:
-                comment = after
+        parsed = False
+        if tags_col is not None and desc_col is not None and match.end() <= tags_col:
+            tag_text = line[match.end():desc_col]
+            if (all(ch in TAG_CHARS or ch.isspace() for ch in tag_text.upper())
+                    and (len(line) <= desc_col or line[desc_col - 1].isspace())):
+                tags = normalize_tags(tag_text)
+                comment = line[desc_col:].strip() or None
+                parsed = True
+        if not parsed:
+            tags, comment = _split_tags_by_tokens(line[match.end():].strip())
         snapshots.append(SnapshotMeta(name=name, path=str(Path(snapshot_root) / name), tags=tags, comment=comment, created=name))
     return sorted(snapshots, key=lambda s: s.name)
 

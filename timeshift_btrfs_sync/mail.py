@@ -15,6 +15,7 @@ import mimetypes
 import re
 import shutil
 import smtplib
+import ssl
 import subprocess
 
 
@@ -38,6 +39,7 @@ class MailConfig:
     smtp_port: int = 587
     smtp_ssl: bool = False
     starttls: bool = True
+    tls_ca_file: str | None = None
     username: str | None = None
     password: str | None = None
     password_file: str | None = None
@@ -256,14 +258,19 @@ def send_status(config: MailConfig, payload: dict[str, Any], *, attachments: Ite
     for path in attached:
         _attach_file(msg, path)
 
+    # Always verify the server certificate and host name. Without an explicit
+    # context, smtplib uses an unverified one, which would expose the password
+    # and the attached logs to interception. A private CA can be trusted with
+    # mail.tls_ca_file; verification itself cannot be switched off.
+    tls_context = ssl.create_default_context(cafile=config.tls_ca_file) if config.tls_ca_file else ssl.create_default_context()
     if config.smtp_ssl:
-        smtp_cls = smtplib.SMTP_SSL
+        connection = smtplib.SMTP_SSL(config.smtp_host, config.smtp_port, timeout=config.timeout, context=tls_context)
     else:
-        smtp_cls = smtplib.SMTP
+        connection = smtplib.SMTP(config.smtp_host, config.smtp_port, timeout=config.timeout)
 
-    with smtp_cls(config.smtp_host, config.smtp_port, timeout=config.timeout) as smtp:
+    with connection as smtp:
         if config.starttls and not config.smtp_ssl:
-            smtp.starttls()
+            smtp.starttls(context=tls_context)
         if config.username:
             smtp.login(config.username, config.resolved_password() or "")
         smtp.send_message(msg)

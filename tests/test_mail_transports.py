@@ -238,6 +238,10 @@ class InstalledGNUUtilityTests(unittest.TestCase):
         real_run=subprocess.run
         version=real_run([command,'--version'],stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=5)
         if 'GNU Mailutils' not in version.stdout: self.skipTest('GNU Mailutils not installed')
+        usage=real_run([command,'--usage'],stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=5)
+        if '--mailer' not in usage.stdout + usage.stderr:
+            # e.g. Mailutils 3.17 (Ubuntu 24.04) has no --mailer; the isolated capture MTA cannot be forced.
+            self.skipTest('installed GNU Mailutils has no --mailer option for the isolated capture MTA')
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);capture=root/'message';sink=root/'sink';rc=root/'mailrc';rc.write_text('')
             sink.write_text('#!'+sys.executable+'\nimport sys\nfrom pathlib import Path\nPath('+repr(str(capture))+').write_bytes(sys.stdin.buffer.read())\n');sink.chmod(0o700)
