@@ -1,4 +1,4 @@
-# Commented code map — TimeShift-BTRFS-Sync 0.2.14
+# Commented code map — TimeShift-BTRFS-Sync 0.2.15
 
 This file explains every Python class, function, method and nested callback in the current project, plus application commands and supplied shell/integration commands. Line numbers refer to this release. COMMENTED_CODE_MAP.md is the canonical code map; VERSIONING.md is the canonical version ledger. Only these capitalized files are maintained; there are no lowercase copies.
 
@@ -41,7 +41,7 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 
 - `RealTimeshiftLabTests.run_script` (function/method, line 29): Run one lab script with stdin closed, capture and print its combined output.
 
-- `RealTimeshiftLabTests.test_all_real_timeshift_scenarios` (function/method, line 42): Set up a fresh lab, run all scenarios, require `0 failed` and exit 0; tear down only when `TS_LAB_TEARDOWN=1`.
+- `RealTimeshiftLabTests.test_all_real_timeshift_scenarios` (function/method, line 42): Set up a fresh lab, run all scenarios, require `0 failed` and exit 0; tear down only when `TS_LAB_TEARDOWN=1`. Setup runs inside the `try`, so a failed setup is torn down too; an incomplete teardown fails an otherwise passing run without hiding an earlier failure.
 
 ## `tests/test_btrfs_only_layout.py`
 
@@ -281,6 +281,84 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 
 - `DestroySummaryVerificationTests.test_unverified_tree_is_counted_incomplete` (function/method, line 110): Regression assertion: unverified tree is counted incomplete. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestroySummaryVerificationTests` to use its existing endpoint, state or callback context.
 
+## `tests/test_hardening_regressions.py`
+
+**Role:** Regression tests for the 0.2.15 hardening fixes. Each test fails on 0.2.14.
+
+**Why:** Pins symlink-proof deletion and config checks, verified SMTP TLS, restore rollback on interruption, sender cleanup when the stream buffer cannot start, and Git-ignored split run logs, using only temporary files, mocks and harmless local processes.
+
+- `_delete` (function/method, line 31): Dry-run the shared tree engine with filesystem probes faked.
+
+- `SymlinkProtectionTests` (class, line 46): Protection holds for the physical path, not only the path text.
+
+- `SymlinkProtectionTests.setUp` (function/method, line 49): Create a temporary Timeshift-like snapshots folder.
+
+- `SymlinkProtectionTests.test_root_reaching_protected_tree_through_symlink_is_refused` (function/method, line 56): A deletion root that leads into the snapshots through a symlink is refused.
+
+- `SymlinkProtectionTests.test_ancestor_of_protected_tree_reached_through_symlink_is_refused` (function/method, line 61): A root that physically contains a protected root named through a symlink is refused.
+
+- `SymlinkProtectionTests.test_separate_physical_paths_are_still_allowed` (function/method, line 66): Genuinely separate paths are not refused.
+
+- `SymlinkProtectionTests.test_remote_paths_are_resolved_on_their_own_host_without_sudo` (function/method, line 72): Remote paths are resolved with one unprivileged `realpath -m --` on the remote endpoint.
+
+- `SymlinkProtectionTests.test_unresolvable_remote_paths_fail_closed` (function/method, line 82): If remote resolution fails, deletion is refused.
+
+- `SymlinkProtectionTests.write_local_config` (function/method, line 90): Write a local-mode config with the given target and cache roots.
+
+- `SymlinkProtectionTests.test_local_config_rejects_target_resolving_inside_snapshots` (function/method, line 101): A local target root that resolves into the snapshots is rejected.
+
+- `SymlinkProtectionTests.test_local_config_rejects_cache_containing_snapshots_through_symlink` (function/method, line 107): A local cache root that physically contains the snapshots is rejected.
+
+- `SymlinkProtectionTests.test_local_config_with_separate_roots_still_loads` (function/method, line 113): Separate local roots still load.
+
+- `_RecordingSMTP` (class, line 118): SMTP stand-in that records constructor and STARTTLS arguments; no network.
+
+- `_RecordingSMTP.__init__` (function/method, line 121): Record constructor keyword arguments.
+
+- `_RecordingSMTP.__enter__` (function/method, line 126): Context-manager entry returning itself.
+
+- `_RecordingSMTP.__exit__` (function/method, line 129): Context-manager exit.
+
+- `_RecordingSMTP.starttls` (function/method, line 132): Record STARTTLS arguments.
+
+- `_RecordingSMTP.login` (function/method, line 135): Accept a login.
+
+- `_RecordingSMTP.send_message` (function/method, line 138): Accept a message.
+
+- `_verifies` (function/method, line 142): True for a context that requires a valid certificate and checks the host name.
+
+- `SmtpTlsVerificationTests` (class, line 146): SMTP TLS verification regressions.
+
+- `SmtpTlsVerificationTests.setUp` (function/method, line 147): Reset recorded connections.
+
+- `SmtpTlsVerificationTests.send` (function/method, line 150): Send one status mail through the recording SMTP class.
+
+- `SmtpTlsVerificationTests.test_implicit_tls_verifies_certificate_and_hostname` (function/method, line 158): Implicit TLS gets a verifying context.
+
+- `SmtpTlsVerificationTests.test_starttls_verifies_certificate_and_hostname` (function/method, line 162): STARTTLS gets a verifying context.
+
+- `SmtpTlsVerificationTests.test_private_ca_file_is_trusted_without_disabling_verification` (function/method, line 166): `tls_ca_file` is loaded and verification stays on.
+
+- `SmtpTlsVerificationTests.test_tls_ca_file_must_exist` (function/method, line 173): A missing CA file is a config error.
+
+- `RestoreInterruptRollbackTests` (class, line 189): Ctrl+C and SIGTERM during a restore still remove the partial receive.
+
+- `RestoreInterruptRollbackTests.interrupt_receive` (function/method, line 197): Run a single-snapshot restore whose receive is interrupted; return the cleanup mock.
+
+- `RestoreInterruptRollbackTests.test_ctrl_c_during_receive_rolls_back` (function/method, line 220): Ctrl+C rolls back and is re-raised.
+
+- `RestoreInterruptRollbackTests.test_sigterm_during_receive_rolls_back` (function/method, line 225): SIGTERM (`TerminationRequested`) rolls back and is re-raised.
+
+- `PipelineStartupTests` (class, line 230): Pipeline startup failure regressions.
+
+- `PipelineStartupTests.test_sender_is_stopped_when_stream_buffer_cannot_start` (function/method, line 231): A real sender process is stopped when the buffer executable is missing.
+
+- `PipelineStartupTests.test_sender_is_stopped_when_stream_buffer_cannot_start.tracking_popen` (function/method, line 235): Record started processes while delegating to the real `Popen`.
+
+- `RuntimeLogIgnoreTests` (class, line 255): Git ignores every split run log.
+
+- `RuntimeLogIgnoreTests.test_every_split_run_log_suffix_is_ignored` (function/method, line 256): `.log`, `.err`, `.btrfs`, `.mbuffer` and `.succes` are in `.gitignore`.
+
 ## `tests/test_incremental_parent_recovery.py`
 
 **Role:** Regression tests. Regression scenarios for snapshot churn, live UUID proof and retention.
@@ -337,17 +415,57 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 
 **Why:** The unit suite must keep running without root, Btrfs, Timeshift, SSH or sudo (for example in ChatGPT/Codex containers); the privileged lab must never start without explicit opt-in.
 
-- `IntegrationLabIsolationTests` (class, line 29): Groups the isolation guarantees.
+- `IntegrationLabIsolationTests` (class, line 32): Groups the isolation guarantees.
 
-- `IntegrationLabIsolationTests.test_unit_tests_do_not_use_the_lab` (function/method, line 30): No unit test imports the lab or reads its opt-in variable.
+- `IntegrationLabIsolationTests.test_unit_tests_do_not_use_the_lab` (function/method, line 33): No unit test imports the lab or reads its opt-in variable.
 
-- `IntegrationLabIsolationTests.test_privileged_scripts_check_opt_in_before_anything_else` (function/method, line 38): Setup, run and teardown check opt-in, then root, before any other command.
+- `IntegrationLabIsolationTests.test_privileged_scripts_check_opt_in_before_anything_else` (function/method, line 41): Setup, run and teardown check opt-in, then root, before any other command.
 
-- `IntegrationLabIsolationTests.test_scripts_refuse_without_opt_in_and_change_nothing` (function/method, line 51): Without `TS_BTRFS_INTEGRATION=1` each script exits 2 and creates nothing.
+- `IntegrationLabIsolationTests.test_scripts_refuse_without_opt_in_and_change_nothing` (function/method, line 54): Without `TS_BTRFS_INTEGRATION=1` each script exits 2 and creates nothing.
 
-- `IntegrationLabIsolationTests.test_lab_wrapper_is_skipped_by_default` (function/method, line 69): The pytest wrapper keeps both skip conditions.
+- `IntegrationLabIsolationTests.test_lab_wrapper_is_skipped_by_default` (function/method, line 72): The pytest wrapper keeps both skip conditions.
 
-- `IntegrationLabIsolationTests.test_lab_ships_no_keys_secrets_or_machine_specific_paths` (function/method, line 75): Lab files contain no private keys, password values, key files or machine-specific home paths; keys are generated at setup.
+- `IntegrationLabIsolationTests.test_lab_ships_no_keys_secrets_or_machine_specific_paths` (function/method, line 78): Lab files contain no private keys, password values, key files or machine-specific home paths; keys are generated at setup.
+
+- `_bash` (function/method, line 90): Source `lab_common.sh` in a fresh bash and run one snippet, optionally with stub commands first on PATH; never needs root.
+
+- `_stub` (function/method, line 103): Write one executable stub command.
+
+- `LabPathSafetyTests` (class, line 110): A mistyped `TS_LAB_DIR` or `TS_LAB_ROOT` is never emptied, mounted over or deleted.
+
+- `LabPathSafetyTests.setUp` (function/method, line 113): Create a temporary base folder.
+
+- `LabPathSafetyTests.test_unsafe_spellings_are_refused_after_resolution` (function/method, line 118): `/tmp/`, `//tmp`, `/tmp/.`, `..` forms, home folders, system folders, relative paths and symlinks to `/tmp` are refused.
+
+- `LabPathSafetyTests.test_dedicated_lab_paths_are_accepted` (function/method, line 127): The defaults and a dedicated temporary folder are accepted.
+
+- `LabPathSafetyTests.test_purge_never_deletes_unsafe_or_unmarked_folders` (function/method, line 132): With `rm` replaced by a recorder, unsafe, unmarked and still-recorded folders are refused and `rm` is never called.
+
+- `LabPathSafetyTests.test_purge_removes_a_marked_lab_folder` (function/method, line 152): A marked lab folder is removed and verified gone.
+
+- `LabPathSafetyTests.test_setup_refuses_foreign_non_empty_folders` (function/method, line 160): Setup refuses a non-empty unmarked lab folder and a non-empty guest root, and accepts new ones.
+
+- `LabTeardownVerificationTests` (class, line 181): Teardown reports success and forgets its record only when everything is gone.
+
+- `LabTeardownVerificationTests.run_release` (function/method, line 184): Run `lab_release_resources` with a stubbed `mountpoint` and a failing `umount`.
+
+- `LabTeardownVerificationTests.test_failed_unmount_is_reported_and_the_record_is_kept` (function/method, line 199): A mount that stays returns 1, lists the leftover and keeps `lab-state.env`.
+
+- `LabTeardownVerificationTests.test_verified_teardown_removes_the_record` (function/method, line 207): A clean release returns 0 and removes the record.
+
+- `LabTeardownVerificationTests.test_teardown_script_fails_when_release_fails` (function/method, line 213): The script propagates release and purge failures.
+
+- `LabWrapperTeardownTests` (class, line 219): The opt-in pytest wrapper always runs a requested teardown.
+
+- `LabWrapperTeardownTests.load_wrapper` (function/method, line 220): Import the wrapper module from its file.
+
+- `LabWrapperTeardownTests.test_failed_setup_still_runs_requested_teardown` (function/method, line 227): With `TS_LAB_TEARDOWN=1`, a failed setup is followed by teardown.
+
+- `LabWrapperTeardownTests.test_failed_setup_still_runs_requested_teardown.fake_run` (function/method, line 232): Fail setup and record script calls.
+
+- `LabWrapperTeardownTests.test_incomplete_teardown_fails_an_otherwise_passing_run` (function/method, line 242): A failing teardown fails a run whose scenarios passed.
+
+- `LabWrapperTeardownTests.test_incomplete_teardown_fails_an_otherwise_passing_run.fake_run` (function/method, line 246): Pass the scenarios and fail teardown.
 
 ## `tests/test_live_monitor.py`
 
@@ -829,85 +947,85 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 
 - `NativeCacheTreeTests._run` (function/method, line 471): Model a native root/date/payload ID graph; ordinary readers must never be called. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `NativeCacheTreeTests` to use its existing endpoint, state or callback context.
 
-- `NativeCacheTreeTests._run.meta` (function/method, line 482): Return stable live native metadata, with optional replacement refusal. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `NativeCacheTreeTests._run` to use its existing endpoint, state or callback context.
+- `NativeCacheTreeTests._run.meta` (function/method, line 485): Return stable live native metadata, with optional replacement refusal. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `NativeCacheTreeTests._run` to use its existing endpoint, state or callback context.
 
-- `NativeCacheTreeTests._run.run` (function/method, line 486): Only simulated native Btrfs list/delete commands are supported. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `NativeCacheTreeTests._run` to use its existing endpoint, state or callback context.
+- `NativeCacheTreeTests._run.run` (function/method, line 489): Only simulated native Btrfs list/delete commands are supported. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `NativeCacheTreeTests._run` to use its existing endpoint, state or callback context.
 
-- `NativeCacheTreeTests.test_numeric_delete_proves_absence_without_any_ordinary_reader` (function/method, line 504): Regression assertion: numeric delete proves absence without any ordinary reader. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `NativeCacheTreeTests` to use its existing endpoint, state or callback context.
+- `NativeCacheTreeTests.test_numeric_delete_proves_absence_without_any_ordinary_reader` (function/method, line 507): Regression assertion: numeric delete proves absence without any ordinary reader. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `NativeCacheTreeTests` to use its existing endpoint, state or callback context.
 
-- `NativeCacheTreeTests.test_uuid_replacement_or_unexpected_subvolume_blocks_before_delete` (function/method, line 510): Regression assertion: uuid replacement or unexpected subvolume blocks before delete. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `NativeCacheTreeTests` to use its existing endpoint, state or callback context.
+- `NativeCacheTreeTests.test_uuid_replacement_or_unexpected_subvolume_blocks_before_delete` (function/method, line 513): Regression assertion: uuid replacement or unexpected subvolume blocks before delete. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `NativeCacheTreeTests` to use its existing endpoint, state or callback context.
 
-- `NativeCacheTreeTests.test_failed_delete_remaining_ids_and_unsupported_tool_never_claim_success` (function/method, line 516): Regression assertion: failed delete remaining ids and unsupported tool never claim success. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `NativeCacheTreeTests` to use its existing endpoint, state or callback context.
+- `NativeCacheTreeTests.test_failed_delete_remaining_ids_and_unsupported_tool_never_claim_success` (function/method, line 519): Regression assertion: failed delete remaining ids and unsupported tool never claim success. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `NativeCacheTreeTests` to use its existing endpoint, state or callback context.
 
-- `PostSyncCleanupOrderTests` (class, line 523): Keep real extra cleanup behind the successful sync return, including verified no-op runs. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `PostSyncCleanupOrderTests` (class, line 526): Keep real extra cleanup behind the successful sync return, including verified no-op runs. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `PostSyncCleanupOrderTests.test_successful_noop_sync_passes_gate_and_failed_sync_never_calls_prune` (function/method, line 526): Regression assertion: successful noop sync passes gate and failed sync never calls prune. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `PostSyncCleanupOrderTests` to use its existing endpoint, state or callback context.
+- `PostSyncCleanupOrderTests.test_successful_noop_sync_passes_gate_and_failed_sync_never_calls_prune` (function/method, line 529): Regression assertion: successful noop sync passes gate and failed sync never calls prune. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `PostSyncCleanupOrderTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests` (class, line 541): Exercise bounded receiver-only cleanup without mutating actual storage. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `DestinationReconciliationTests` (class, line 544): Exercise bounded receiver-only cleanup without mutating actual storage. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `DestinationReconciliationTests.setUp` (function/method, line 544): Reuse repository fixtures and give receiver roots/payloads exact native identities. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.setUp` (function/method, line 547): Reuse repository fixtures and give receiver roots/payloads exact native identities. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.add_receiver` (function/method, line 559): Add a dated native receiver tree whose sending cache has disappeared. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.add_receiver` (function/method, line 562): Add a dated native receiver tree whose sending cache has disappeared. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.cleanup` (function/method, line 573): Mock native storage while using real cleanup/ownership/range logic. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.cleanup` (function/method, line 576): Mock native storage while using real cleanup/ownership/range logic. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.cleanup.meta` (function/method, line 576): Return indexed identities or an explicitly simulated changed native path. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests.cleanup` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.cleanup.meta` (function/method, line 579): Return indexed identities or an explicitly simulated changed native path. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests.cleanup` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.cleanup.tree` (function/method, line 581): Return scoped containment below the selected native repository root. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests.cleanup` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.cleanup.tree` (function/method, line 584): Return scoped containment below the selected native repository root. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests.cleanup` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.cleanup.index` (function/method, line 584): Return complete source/receiver views or a scheduled race/failure fixture. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests.cleanup` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.cleanup.index` (function/method, line 587): Return complete source/receiver views or a scheduled race/failure fixture. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests.cleanup` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_destination_only_middle_deleted_without_changing_state_or_cache` (function/method, line 594): Regression assertion: destination only middle deleted without changing state or cache. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_destination_only_middle_deleted_without_changing_state_or_cache` (function/method, line 597): Regression assertion: destination only middle deleted without changing state or cache. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_destination_upper_limit_includes_older_but_preserves_newer_bad_dates_and_names` (function/method, line 605): Regression assertion: destination upper limit includes older but preserves newer bad dates and names. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_destination_upper_limit_includes_older_but_preserves_newer_bad_dates_and_names` (function/method, line 608): Regression assertion: destination upper limit includes older but preserves newer bad dates and names. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_source_counterpart_protected_even_if_missing_from_state` (function/method, line 614): Regression assertion: source counterpart protected even if missing from state. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_source_counterpart_protected_even_if_missing_from_state` (function/method, line 617): Regression assertion: source counterpart protected even if missing from state. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_tracked_and_explicitly_protected_receiver_dates_preserved` (function/method, line 620): Regression assertion: tracked and explicitly protected receiver dates preserved. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_tracked_and_explicitly_protected_receiver_dates_preserved` (function/method, line 623): Regression assertion: tracked and explicitly protected receiver dates preserved. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_no_successful_sync_skip_and_dry_preview_no_delete` (function/method, line 631): Regression assertion: no successful sync skip and dry preview no delete. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_no_successful_sync_skip_and_dry_preview_no_delete` (function/method, line 634): Regression assertion: no successful sync skip and dry preview no delete. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_destination_option_independent_of_source_cleanup_switches` (function/method, line 640): Regression assertion: destination option independent of source cleanup switches. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_destination_option_independent_of_source_cleanup_switches` (function/method, line 643): Regression assertion: destination option independent of source cleanup switches. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_disabled_destination_option_does_not_call_storage` (function/method, line 647): Regression assertion: disabled destination option does not call storage. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_disabled_destination_option_does_not_call_storage` (function/method, line 650): Regression assertion: disabled destination option does not call storage. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_real_delete_requires_explicit_yes_delete` (function/method, line 654): Regression assertion: real delete requires explicit yes delete. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_real_delete_requires_explicit_yes_delete` (function/method, line 657): Regression assertion: real delete requires explicit yes delete. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_incomplete_or_missing_cache_inventory_preserves_receivers` (function/method, line 658): Regression assertion: incomplete or missing cache inventory preserves receivers. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_incomplete_or_missing_cache_inventory_preserves_receivers` (function/method, line 661): Regression assertion: incomplete or missing cache inventory preserves receivers. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_missing_cache_configuration_preserves_receivers` (function/method, line 669): Regression assertion: missing cache configuration preserves receivers. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_missing_cache_configuration_preserves_receivers` (function/method, line 672): Regression assertion: missing cache configuration preserves receivers. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_writable_unknown_or_changed_payload_cannot_be_deleted` (function/method, line 675): Regression assertion: writable unknown or changed payload cannot be deleted. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_writable_unknown_or_changed_payload_cannot_be_deleted` (function/method, line 678): Regression assertion: writable unknown or changed payload cannot be deleted. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_replaced_or_snapshot_destination_root_blocks_cleanup` (function/method, line 685): Regression assertion: replaced or snapshot destination root blocks cleanup. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_replaced_or_snapshot_destination_root_blocks_cleanup` (function/method, line 688): Regression assertion: replaced or snapshot destination root blocks cleanup. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_mismatched_state_pair_blocks_receiver_ownership` (function/method, line 691): Regression assertion: mismatched state pair blocks receiver ownership. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_mismatched_state_pair_blocks_receiver_ownership` (function/method, line 694): Regression assertion: mismatched state pair blocks receiver ownership. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_cache_appearing_immediately_before_delete_blocks_receiver_removal` (function/method, line 697): Regression assertion: cache appearing immediately before delete blocks receiver removal. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_cache_appearing_immediately_before_delete_blocks_receiver_removal` (function/method, line 700): Regression assertion: cache appearing immediately before delete blocks receiver removal. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_cache_appearing_immediately_before_delete_blocks_receiver_removal.race` (function/method, line 699): Create a source counterpart after the first complete absence check. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests.test_cache_appearing_immediately_before_delete_blocks_receiver_removal` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_cache_appearing_immediately_before_delete_blocks_receiver_removal.race` (function/method, line 702): Create a source counterpart after the first complete absence check. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests.test_cache_appearing_immediately_before_delete_blocks_receiver_removal` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_cache_becoming_unreadable_before_delete_blocks_receiver_removal` (function/method, line 711): Regression assertion: cache becoming unreadable before delete blocks receiver removal. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_cache_becoming_unreadable_before_delete_blocks_receiver_removal` (function/method, line 714): Regression assertion: cache becoming unreadable before delete blocks receiver removal. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_cache_becoming_unreadable_before_delete_blocks_receiver_removal.race` (function/method, line 713): Simulate an unavailable cache between checks without claiming absence. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests.test_cache_becoming_unreadable_before_delete_blocks_receiver_removal` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_cache_becoming_unreadable_before_delete_blocks_receiver_removal.race` (function/method, line 716): Simulate an unavailable cache between checks without claiming absence. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests.test_cache_becoming_unreadable_before_delete_blocks_receiver_removal` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_bare_and_partial_readonly_receiver_dates_use_shared_tree_engine` (function/method, line 724): Regression assertion: bare and partial readonly receiver dates use shared tree engine. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_bare_and_partial_readonly_receiver_dates_use_shared_tree_engine` (function/method, line 727): Regression assertion: bare and partial readonly receiver dates use shared tree engine. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_known_source_uuid_under_another_date_preserves_receiver` (function/method, line 733): Regression assertion: known source uuid under another date preserves receiver. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_known_source_uuid_under_another_date_preserves_receiver` (function/method, line 736): Regression assertion: known source uuid under another date preserves receiver. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_deletion_not_confirmed_is_retry_without_state_loss` (function/method, line 740): Regression assertion: deletion not confirmed is retry without state loss. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_deletion_not_confirmed_is_retry_without_state_loss` (function/method, line 743): Regression assertion: deletion not confirmed is retry without state loss. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_destination_boolean_default_disable_and_strict_validation` (function/method, line 748): Regression assertion: destination boolean default disable and strict validation. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_destination_boolean_default_disable_and_strict_validation` (function/method, line 751): Regression assertion: destination boolean default disable and strict validation. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_receiver_only_counters_do_not_inflate_paired_state_cleanup` (function/method, line 761): Regression assertion: receiver only counters do not inflate paired state cleanup. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_receiver_only_counters_do_not_inflate_paired_state_cleanup` (function/method, line 764): Regression assertion: receiver only counters do not inflate paired state cleanup. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_all_older_valid_dates_are_candidates_without_a_lower_limit` (function/method, line 775): Regression assertion: all older valid dates are candidates without a lower limit. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_all_older_valid_dates_are_candidates_without_a_lower_limit` (function/method, line 778): Regression assertion: all older valid dates are candidates without a lower limit. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_older_receiver_preserved_when_ownership_uuid_pair_is_invalid` (function/method, line 785): Regression assertion: older receiver preserved when ownership uuid pair is invalid. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_older_receiver_preserved_when_ownership_uuid_pair_is_invalid` (function/method, line 788): Regression assertion: older receiver preserved when ownership uuid pair is invalid. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_older_excluded_or_writable_snapshots_remain_protected` (function/method, line 795): Regression assertion: older excluded or writable snapshots remain protected. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_older_excluded_or_writable_snapshots_remain_protected` (function/method, line 798): Regression assertion: older excluded or writable snapshots remain protected. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
-- `DestinationReconciliationTests.test_dry_preview_includes_older_snapshots_but_never_newer_snapshots` (function/method, line 810): Regression assertion: dry preview includes older snapshots but never newer snapshots. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
+- `DestinationReconciliationTests.test_dry_preview_includes_older_snapshots_but_never_newer_snapshots` (function/method, line 813): Regression assertion: dry preview includes older snapshots but never newer snapshots. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `DestinationReconciliationTests` to use its existing endpoint, state or callback context.
 
 ## `tests/test_restore_remote_backup.py`
 
@@ -2109,7 +2227,7 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `_log_failed_streams` (function/method, line 253): Copy captured failed pipeline streams to .err. **Why:** Preserves the exact binary send/receive stream while measuring actual bytes without a second file read; observers remain non-authoritative, and stage/relay failures and cancellation cannot masquerade as successful replication.
 
-- `stream_pipeline` (function/method, line 329): Stream left command into optional middle command, then right command. **Why:** Preserves the exact binary send/receive stream while measuring actual bytes without a second file read; observers remain non-authoritative, and stage/relay failures and cancellation cannot masquerade as successful replication. The sending process also gets `/dev/null` as stdin. On any interruption, including SIGTERM/SIGHUP delivered as `TerminationRequested`, every child including the separate-session `mbuffer` is terminated and reaped before the exception propagates.
+- `stream_pipeline` (function/method, line 329): Stream left command into optional middle command, then right command. **Why:** Preserves the exact binary send/receive stream while measuring actual bytes without a second file read; observers remain non-authoritative, and stage/relay failures and cancellation cannot masquerade as successful replication. The sending process also gets `/dev/null` as stdin. On any interruption, including SIGTERM/SIGHUP delivered as `TerminationRequested`, every child including the separate-session `mbuffer` is terminated and reaped before the exception propagates. If the stream buffer itself cannot start, the already-running sender is terminated and reaped before the error propagates.
 
 
 - `_StreamMeter` (class, line 265): Forward the actual send/mbuffer stream and count bytes handed to receive. **Why:** Preserves the exact binary send/receive stream while measuring actual bytes without a second file read; observers remain non-authoritative, and stage/relay failures and cancellation cannot masquerade as successful replication.
@@ -2125,55 +2243,57 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Validates the TOML schema before commands interpret paths, credentials or cleanup settings; rejects unknown or incompatible configuration.
 
-- `_reject_unknown_keys` (function/method, line 51): Reject configuration entries that are not part of the current schema. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_reject_unknown_keys` (function/method, line 52): Reject configuration entries that are not part of the current schema. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `ManualSnapshotConfig` (class, line 59): Optional source-side Timeshift on-demand snapshot creation and cleanup. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `ManualSnapshotConfig` (class, line 60): Optional source-side Timeshift on-demand snapshot creation and cleanup. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `SourceConfig` (class, line 95): Timeshift source/restore-target paths that always share one endpoint. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `SourceConfig` (class, line 96): Timeshift source/restore-target paths that always share one endpoint. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `DestinationConfig` (class, line 146): Backup repository and normal local receive settings. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `DestinationConfig` (class, line 147): Backup repository and normal local receive settings. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `StreamConfig` (class, line 163): Optional pipeline display/buffering settings. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `StreamConfig` (class, line 164): Optional pipeline display/buffering settings. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `StreamConfig.command` (function/method, line 191): Return mbuffer command argv or None when disabled. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `StreamConfig.command` (function/method, line 192): Return mbuffer command argv or None when disabled. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RetentionConfig` (class, line 205): Backup retention counts by Timeshift tag. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RetentionConfig` (class, line 206): Backup retention counts by Timeshift tag. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RetentionConfig.counts_by_tag` (function/method, line 224): Return retention counts keyed by Timeshift tag letters. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RetentionConfig.counts_by_tag` (function/method, line 225): Return retention counts keyed by Timeshift tag letters. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RestoreConfig` (class, line 230): Restore-only transport direction. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RestoreConfig` (class, line 231): Restore-only transport direction. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RestoreConfig.backup_uses_ssh` (function/method, line 240): Return True when restore reads the backup repository over SSH. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RestoreConfig.backup_uses_ssh` (function/method, line 241): Return True when restore reads the backup repository over SSH. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RestoreConfig.timeshift_uses_ssh` (function/method, line 246): Return True when snapshot_root and cache_root are on the SSH Timeshift host. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RestoreConfig.timeshift_uses_ssh` (function/method, line 247): Return True when snapshot_root and cache_root are on the SSH Timeshift host. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `AppConfig` (class, line 253): Complete validated app configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `AppConfig` (class, line 254): Complete validated app configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `ConfigError` (class, line 273): Raised when the TOML config is invalid. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `ConfigError` (class, line 274): Raised when the TOML config is invalid. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_table` (function/method, line 276): Read a config section or an empty default and reject values that are not TOML tables. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_table` (function/method, line 277): Read a config section or an empty default and reject values that are not TOML tables. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_optional_str` (function/method, line 282): Return a nonempty string option or None for an absent/blank/non-string optional value. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_optional_str` (function/method, line 283): Return a nonempty string option or None for an absent/blank/non-string optional value. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_positive_int` (function/method, line 285): Accept a positive integer or default and reject nonpositive/invalid values. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_positive_int` (function/method, line 286): Accept a positive integer or default and reject nonpositive/invalid values. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_stripped` (function/method, line 292): Read an option/default as stripped text for normalized config handling. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_stripped` (function/method, line 293): Read an option/default as stripped text for normalized config handling. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_bool` (function/method, line 295): Validate a section boolean through the shared typed boolean helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_bool` (function/method, line 296): Validate a section boolean through the shared typed boolean helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_int` (function/method, line 298): Validate a section count through the shared nonnegative integer helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_int` (function/method, line 299): Validate a section count through the shared nonnegative integer helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_str` (function/method, line 301): Require a nonempty string and include the field name in validation errors. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_str` (function/method, line 302): Require a nonempty string and include the field name in validation errors. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_path` (function/method, line 306): Validate nonempty path text and expand the local user-home shortcut. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_path` (function/method, line 307): Validate nonempty path text and expand the local user-home shortcut. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_bool` (function/method, line 309): Use the default for None and otherwise require an actual boolean. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_bool` (function/method, line 310): Use the default for None and otherwise require an actual boolean. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_int` (function/method, line 316): Use the default for None and otherwise require a nonnegative integer. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_int` (function/method, line 317): Use the default for None and otherwise require a nonnegative integer. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_string_list` (function/method, line 323): Require a list of nonempty strings, or return an empty list when absent. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_string_list` (function/method, line 324): Require a list of nonempty strings, or return an empty list when absent. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `load_config` (function/method, line 331): Read and validate the current TOML configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings. `source.snapshot_root`, `source.cache_root` and `destination.target_root` must be absolute; `source.snapshot_root` may not be inside `source.cache_root`; with `source.mode = "local"` the target root may not overlap the snapshot or cache root in either direction. Integer settings reject TOML booleans.
+- `load_config` (function/method, line 332): Read and validate the current TOML configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings. `source.snapshot_root`, `source.cache_root` and `destination.target_root` must be absolute; `source.snapshot_root` may not be inside `source.cache_root`; with `source.mode = "local"` the target root may not overlap the snapshot or cache root in either direction. Integer settings reject TOML booleans. `mail.tls_ca_file`, when set, must be an existing file.
+
+- `load_config._source_paths_nest` (function/method, line 426): True when one source-side path is the same as or below another. **Why:** SSH source paths are compared as text (the deletion engine resolves them on the source host later); with `source.mode = "local"` they are also compared after resolving symlinks and `..`, so a symlinked cache, snapshot or target root cannot hide an overlap.
 
 ## `timeshift_btrfs_sync/destroy.py`
 
@@ -2463,30 +2583,30 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `MailConfig` (class, line 22): SMTP or local mailx settings for optional email notifications. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `MailConfig` (class, line 23): SMTP or local mailx settings for optional email notifications. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `MailConfig.resolved_password` (function/method, line 60): Return password from config value or password_file. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. Scoped within `MailConfig` to use its existing endpoint, state or callback context.
+- `MailConfig.resolved_password` (function/method, line 62): Return password from config value or password_file. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. Scoped within `MailConfig` to use its existing endpoint, state or callback context.
 
-- `_subject` (function/method, line 69): Create a short readable subject line. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_subject` (function/method, line 71): Create a short readable subject line. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `_body` (function/method, line 80): Create a fallback plain-text email body from the status payload. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_body` (function/method, line 82): Create a fallback plain-text email body from the status payload. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `_success_body_from_paths` (function/method, line 109): Return the text content of the non-empty .succes file, if present. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_success_body_from_paths` (function/method, line 111): Return the text content of the non-empty .succes file, if present. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `_filter_attachments` (function/method, line 126): Return existing attachment paths and human-readable skipped reasons. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_filter_attachments` (function/method, line 128): Return existing attachment paths and human-readable skipped reasons. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `_attach_file` (function/method, line 156): Attach one file to an EmailMessage. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_attach_file` (function/method, line 158): Attach one file to an EmailMessage. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `send_status` (function/method, line 224): Send one optional status email through the selected SMTP or local mailx backend. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `send_status` (function/method, line 226): Send one optional status email through the selected SMTP or local mailx backend. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. Implicit TLS and STARTTLS always use `ssl.create_default_context()` (certificate and host-name verification on); `mail.tls_ca_file` only adds a trusted private CA. Without an explicit context, smtplib would not verify the server, exposing the password and attached logs.
 
 
-- `MailConfig.recipients` (function/method, line 56): Use an explicit single recipient, otherwise preserve the existing recipient list. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
+- `MailConfig.recipients` (function/method, line 58): Use an explicit single recipient, otherwise preserve the existing recipient list. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
 
-- `validate_mailx_address` (function/method, line 167): Accept plain mailboxes/local users, excluding mailx file, pipe and option syntax. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
+- `validate_mailx_address` (function/method, line 169): Accept plain mailboxes/local users, excluding mailx file, pipe and option syntax. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
 
-- `_mailx_flavor` (function/method, line 173): Identify attachment syntax without sending a message or opening a mailbox. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
+- `_mailx_flavor` (function/method, line 175): Identify attachment syntax without sending a message or opening a mailbox. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
 
-- `_send_mailx` (function/method, line 186): Submit one notification through local mailx/mail; never retry via another transport. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
+- `_send_mailx` (function/method, line 188): Submit one notification through local mailx/mail; never retry via another transport. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
 ## `timeshift_btrfs_sync/maintenance.py`
 
 **Role:** Current source/build entry. Guarded maintenance commands for state and lock files.
@@ -2813,17 +2933,17 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `RestoreError` (class, line 50): Raised when backups cannot be imported safely into Timeshift. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `RestoreError` (class, line 51): Raised when backups cannot be imported safely into Timeshift. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `TimeshiftOsIdentity` (class, line 55): Timeshift ``info.json`` provenance metadata for one snapshot. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `TimeshiftOsIdentity` (class, line 56): Timeshift ``info.json`` provenance metadata for one snapshot. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `BackupSnapshot` (class, line 64): One validated local or SSH backup snapshot available for restore. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `BackupSnapshot` (class, line 65): One validated local or SSH backup snapshot available for restore. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `BackupDirectoryRecord` (class, line 75): Ordinary filesystem facts for one backup timestamp directory. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `BackupDirectoryRecord` (class, line 76): Ordinary filesystem facts for one backup timestamp directory. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `BackupRepository` (class, line 86): Access one local or SSH backup repository through one transport layer. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `BackupRepository` (class, line 87): Access one local or SSH backup repository through one transport layer. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `BackupRepository.from_config` (function/method, line 95): Create the backup endpoint selected by restore.mode. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
+- `BackupRepository.from_config` (function/method, line 96): Create the backup endpoint selected by restore.mode. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
 
 - `BackupRepository.root` (property, line 109): Resolve the configured backup root as POSIX path text on its selected endpoint. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
 
@@ -2833,77 +2953,77 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `BackupRepository.location_label` (property, line 121): Label whether restore reads a local or remote SSH backup. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
 
-- `BackupRepository.load_state` (function/method, line 124): Read and validate state.json from the same endpoint as the backup. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
+- `BackupRepository.load_state` (function/method, line 125): Read and validate state.json from the same endpoint as the backup. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
 
-- `BackupRepository.scan_directories` (function/method, line 146): Read direct date entries and all info.json files with backup privilege. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
+- `BackupRepository.scan_directories` (function/method, line 147): Read direct date entries and all info.json files with backup privilege. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
 
-- `BackupRepository.btrfs_index` (function/method, line 156): Build one local or SSH Btrfs index for the complete backup tree. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
+- `BackupRepository.btrfs_index` (function/method, line 157): Build one local or SSH Btrfs index for the complete backup tree. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
 
-- `_scan_snapshot_directories` (function/method, line 174): Scan physical Timeshift-style date directories and their control files. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_scan_snapshot_directories` (function/method, line 175): Scan physical Timeshift-style date directories and their control files. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_read_privileged_file` (function/method, line 286): Read one regular non-symlink file through individually privileged commands. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_read_privileged_file` (function/method, line 287): Read one regular non-symlink file through individually privileged commands. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_effective_send_uuid` (function/method, line 357): Return the UUID identity carried by a Btrfs send stream. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_effective_send_uuid` (function/method, line 358): Return the UUID identity carried by a Btrfs send stream. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_info_os_identity` (function/method, line 371): Return Timeshift provenance identity while ignoring mutable fields. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_info_os_identity` (function/method, line 372): Return Timeshift provenance identity while ignoring mutable fields. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_parse_info_json` (function/method, line 393): Parse one Timeshift control file and extract its provenance identity. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_parse_info_json` (function/method, line 394): Parse one Timeshift control file and extract its provenance identity. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_same_os_identity` (function/method, line 405): Return whether two Timeshift control files have matching provenance. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_same_os_identity` (function/method, line 406): Return whether two Timeshift control files have matching provenance. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_consistent_backup_identity` (function/method, line 416): Require one non-conflicting provenance identity across the backup set. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_consistent_backup_identity` (function/method, line 417): Require one non-conflicting provenance identity across the backup set. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_timeshift_info_identities` (function/method, line 443): Parse provenance identities from the coherent source info.json inventory. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_timeshift_info_identities` (function/method, line 444): Parse provenance identities from the coherent source info.json inventory. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_timeshift_info_diagnostic` (function/method, line 456): Return a concise reason when source ``info.json`` provenance is unavailable. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_timeshift_info_diagnostic` (function/method, line 457): Return a concise reason when source ``info.json`` provenance is unavailable. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_compare_repository_os_identity` (function/method, line 482): Compare backup provenance with currently readable Timeshift control files. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_compare_repository_os_identity` (function/method, line 483): Compare backup provenance with currently readable Timeshift control files. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `RestorePlan` (class, line 515): A side-effect-free single or chain restore plan. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `RestorePlan` (class, line 516): A side-effect-free single or chain restore plan. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
 - `RestorePlan.seed_name` (property, line 530): Return the first chain date that must be full-seeded, or None for an empty plan. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `RestorePlan` to use its existing endpoint, state or callback context.
 
-- `_source_path_exists` (function/method, line 534): Check one Timeshift-side path through the configured source privilege. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_source_path_exists` (function/method, line 535): Check one Timeshift-side path through the configured source privilege. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_privileged_argv` (function/method, line 554): Prefix Timeshift-side utility arguments with the configured source privilege command. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_privileged_argv` (function/method, line 555): Prefix Timeshift-side utility arguments with the configured source privilege command. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_write_source_info_json` (function/method, line 558): Write exact captured metadata through the configured source privilege prefix. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_write_source_info_json` (function/method, line 559): Write exact captured metadata through the configured source privilege prefix. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_validate_backup_snapshot` (function/method, line 599): Validate one backup date, payload set, metadata file, and Btrfs identity. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_validate_backup_snapshot` (function/method, line 600): Validate one backup date, payload set, metadata file, and Btrfs identity. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_discover_backups` (function/method, line 677): Return selected or all valid backups ordered by Timeshift timestamp. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_discover_backups` (function/method, line 678): Return selected or all valid backups ordered by Timeshift timestamp. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_timeshift_snapshots` (function/method, line 702): Read one coherent Timeshift repository/cache/info inventory. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_timeshift_snapshots` (function/method, line 703): Read one coherent Timeshift repository/cache/info inventory. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_exact_timeshift_payload_meta` (function/method, line 780): Return exact live metadata for one Timeshift payload. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_exact_timeshift_payload_meta` (function/method, line 781): Return exact live metadata for one Timeshift payload. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_state_payload_proof` (function/method, line 803): Check the two UUID links recorded for one completed transfer. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_state_payload_proof` (function/method, line 804): Check the two UUID links recorded for one completed transfer. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_live_payload_proof` (function/method, line 833): Prove one payload directly from current Btrfs metadata. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_live_payload_proof` (function/method, line 834): Prove one payload directly from current Btrfs metadata. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_find_latest_common_parent` (function/method, line 895): Find the newest safely confirmed timestamp present in both repositories. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_find_latest_common_parent` (function/method, line 896): Find the newest safely confirmed timestamp present in both repositories. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_build_restore_plan` (function/method, line 1074): Build a single or complete-chain restore plan without changing either side. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_build_restore_plan` (function/method, line 1075): Build a single or complete-chain restore plan without changing either side. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_remove_restore_directory` (function/method, line 1208): Remove one exact app-created ordinary restore directory and its payloads. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_remove_restore_directory` (function/method, line 1209): Remove one exact app-created ordinary restore directory and its payloads. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_cleanup_restore_attempt` (function/method, line 1262): Roll back only directories created by the current restore attempt. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_cleanup_restore_attempt` (function/method, line 1263): Roll back only directories created by the current restore attempt. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_create_pre_restore_snapshot` (function/method, line 1322): Create and verify one safety snapshot on the Timeshift restore target. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_create_pre_restore_snapshot` (function/method, line 1323): Create and verify one safety snapshot on the Timeshift restore target. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_print_restored_snapshot_retention_warning` (function/method, line 1419): Explain that restored Timeshift tags remain subject to normal retention. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_print_restored_snapshot_retention_warning` (function/method, line 1420): Explain that restored Timeshift tags remain subject to normal retention. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_print_restore_plan` (function/method, line 1436): Print endpoint ownership, selected dates, common-parent/provenance proofs and restore/retention warnings before execution. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_print_restore_plan` (function/method, line 1437): Print endpoint ownership, selected dates, common-parent/provenance proofs and restore/retention warnings before execution. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_is_missing_incremental_parent_error` (function/method, line 1505): Return whether Btrfs failed because a parent/clone UUID was unavailable. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_is_missing_incremental_parent_error` (function/method, line 1506): Return whether Btrfs failed because a parent/clone UUID was unavailable. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_remove_partial_received_payload` (function/method, line 1525): Delete only a failed receive's exact partial Btrfs child before retry. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_remove_partial_received_payload` (function/method, line 1526): Delete only a failed receive's exact partial Btrfs child before retry. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_run_restore_stream` (function/method, line 1551): Run one topology-independent backup-send to Timeshift-receive stream. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_run_restore_stream` (function/method, line 1552): Run one topology-independent backup-send to Timeshift-receive stream. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_receive_restore_payload` (function/method, line 1582): Receive and verify one hidden-chain payload for every restore topology. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_receive_restore_payload` (function/method, line 1583): Receive and verify one hidden-chain payload for every restore topology. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `restore_backups` (function/method, line 1675): Restore one snapshot or a complete backup chain into Timeshift. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Immediately before each commit it re-proves the final date directory is absent and renames with `mv -T`, so a same-name directory that appeared during a long receive is never entered and never rolled back.
+- `restore_backups` (function/method, line 1676): Restore one snapshot or a complete backup chain into Timeshift. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Immediately before each commit it re-proves the final date directory is absent and renames with `mv -T`, so a same-name directory that appeared during a long receive is never entered and never rolled back. Rollback also runs on Ctrl+C and SIGTERM/SIGHUP (it catches `BaseException`), so hidden receive directories never block a retry; the interruption itself is re-raised and keeps its exit code.
 
 ## `timeshift_btrfs_sync/retention.py`
 
@@ -3357,25 +3477,29 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `TreeDeleteResult` (class, line 16): Record planned, confirmed and remaining paths plus errors and final root-absence proof for one cleanup. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `TreeDeleteResult` (class, line 17): Record planned, confirmed and remaining paths plus errors and final root-absence proof for one cleanup. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
 - `TreeDeleteResult.success` (property, line 27): Report success only when there are no errors and the configured root is independently verified absent. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused. Scoped within `TreeDeleteResult` to use its existing endpoint, state or callback context.
 
-- `NativeCacheDeletionProof` (class, line 32): Exact native identities below a repository root anchored to state/cache/receiver pairs. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `NativeCacheDeletionProof` (class, line 33): Exact native identities below a repository root anchored to state/cache/receiver pairs. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `_native_cache_view` (function/method, line 42): Check the surviving repository identity and read live IDs without ordinary directory access. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `_native_cache_view` (function/method, line 43): Check the surviving repository identity and read live IDs without ordinary directory access. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `_path_exists` (function/method, line 80): Probe endpoint path existence and distinguish absent paths from command errors. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `_path_exists` (function/method, line 81): Probe endpoint path existence and distinguish absent paths from command errors. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `discover_subvolume_tree` (function/method, line 91): Discover a complete nested Btrfs tree in one endpoint list command. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `discover_subvolume_tree` (function/method, line 92): Discover a complete nested Btrfs tree in one endpoint list command. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `list_direct_entries` (function/method, line 117): List exact direct children with shell built-ins on either endpoint. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `list_direct_entries` (function/method, line 118): List exact direct children with shell built-ins on either endpoint. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `_validate_confirmations` (function/method, line 133): Compare planned and confirmed exact paths and record missing or unexpected deletion confirmations. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `_validate_confirmations` (function/method, line 134): Compare planned and confirmed exact paths and record missing or unexpected deletion confirmations. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `_verify_absent` (function/method, line 150): Independently prove the configured root is gone and inventory any surviving subvolumes. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `_verify_absent` (function/method, line 151): Independently prove the configured root is gone and inventory any surviving subvolumes. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `delete_subvolume_tree` (function/method, line 167): Delete one managed tree deepest-first and prove the root is absent. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused. A protected root is refused in both directions: the tree may not be inside a protected root, and it may not contain one (deleting an ancestor would delete the protected tree as descendants). Both checks run before any command.
+- `delete_subvolume_tree` (function/method, line 203): Delete one managed tree deepest-first and prove the root is absent. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused. A protected root is refused in both directions: the tree may not be inside a protected root, and it may not contain one (deleting an ancestor would delete the protected tree as descendants). Both checks run before any command, first on the path text and then on the physical paths (symlinks and `..` resolved on the endpoint that owns the paths). If the physical paths cannot be resolved, deletion is refused.
+
+- `_resolve_physical_paths` (function/method, line 168): Resolve the deletion root and protected roots to physical paths. **Why:** Path text cannot prove separation: an ancestor symlink can make an apparently separate path point into Timeshift snapshots. Local paths use `os.path.realpath`; remote paths use one unprivileged `realpath -m --` on their own host (no new sudo rule). Any failure, wrong line count or newline in a path returns `None`, so the caller fails closed.
+
+- `_protected_root_error` (function/method, line 192): Return the refusal message when a root is, is inside, or contains a protected root, by text or by physical path. **Why:** Keeps the lexical and physical checks identical in both directions.
 
 ## `tools/pyinstaller_entry.py`
 
@@ -3620,7 +3744,8 @@ Opt-in, root-only scripts that test the app against real Timeshift 24.01 on a vi
 - `setup_timeshift_lab.sh`: removes a previous lab, optionally installs host packages, builds and caches a guest system with `debootstrap` (Timeshift, OpenSSH, sudo, faketime, mbuffer; build-host SSH keys removed), adds a zram udev probe rule because Timeshift reads disks through `lsblk`, creates two zram system disks (Timeshift ignores loop devices as system disk; RAID1 metadata so it has free space), mounts the guest with `rslave` binds so later unmounting cannot reach the host's `/dev` or `/sys`, writes `timeshift.json` with H/D/W/M schedules, creates the restricted `ts-btrfs-sync-user` with the project's `sudoers/source-minimal.example` plus the README's restore rights, generates lab-only SSH keys, starts the guest sshd and a separate host sshd that reads only lab files, and writes the host SSH config.
 - `run_timeshift_scenarios.sh`: one PASS/FAIL line per check and `RESULT: N passed, M failed`; exit 0 only if all passed. Refuses to run twice on one lab. Covers real `--create --tags` snapshots with every tag and a tag-like comment, SSH full/incremental sync with byte-level verification, state tags against Timeshift's `info.json`, refusal after a lost send cache, incremental sync with prune, app on-demand retention, Timeshift's own `--check` scheduler under `faketime` over about six weeks, clock skew detection and recovery, SIGTERM during a throttled transfer, push, pull and local restore, local-mode sync, final integrity of both repositories and absence of key material. Helpers: `ts_dates`/`ts_count` (Timeshift's listing), `info_tags` (Timeshift's tag words to letters), `create` (change data, then `timeshift --create`, optionally under `faketime`), `derive_config`, `state_tags_match_timeshift`, `restore_input` (piped confirmations), `common_dates`.
 - `verify_backup.sh`: per payload an `rsync --checksum` dry-run (content, permissions, owners, devices, ACLs, xattrs), read-only flag and Received UUID; identical `info.json`. Only the payload root's own mtime is ignored (a known `btrfs receive` property).
-- `teardown_timeshift_lab.sh`: stops the lab sshd processes by their pid files, unmounts, detaches the recorded loop devices, removes the recorded zram disks and, if setup added them, the udev rule and udevd. Keeps `TS_LAB_DIR` (cached guest system, outputs, logs) unless `--purge`, which refuses unsafe paths and anything still mounted.
+- `teardown_timeshift_lab.sh`: refuses an unsafe `TS_LAB_DIR`, runs `lab_release_resources` and exits 1 if anything is left; with `--purge` it then runs `lab_purge_dir`. Keeps `TS_LAB_DIR` (cached guest system, outputs, logs) without `--purge`.
+- `lab_common.sh` path safety and teardown helpers: `lab_unsafe_reason` resolves a path with `realpath -m` and refuses relative paths, `/` and top-level paths, system directories, shared directories such as `/var/tmp`, and a bare home folder or mounted disk (`/home/example_user`, `/mnt/data`, `/media/disk`), so spellings like `/tmp/`, `//tmp`, `/tmp/.` or `/home/example_user/..` cannot pass. `lab_mounted_at_or_below` reads `/proc/mounts`. `lab_check_dirs_for_setup` accepts only a new, empty or lab-marked `TS_LAB_DIR` and a new or empty, unmounted `TS_LAB_ROOT` that does not contain the lab folder; `lab_mark_dir` writes the `.ts-btrfs-lab-dir` marker. `lab_purge_dir` deletes only a safe, marked folder with no recorded resources and nothing mounted below it, and checks the folder is gone. `lab_release_resources` stops only live `sshd` processes named in the lab pid files, unmounts, detaches only loop devices still backed by lab images, resets only zram disks labelled `ts-lab-system`, removes the udev rule it added, and then verifies each item; the record is deleted only when everything is gone, otherwise the leftovers are listed and it returns 1.
 - `check_unit_tests_portable.sh`: no root needed. Puts failing stub commands for sudo, btrfs, timeshift, ssh, mosquitto and faketime first on `PATH`, runs the unit suite without `tests/integration`, and fails if any unit test reached one of those tools or the suite failed.
 
 ## Systemd, sudoers and Home Assistant commands
@@ -3637,7 +3762,7 @@ Opt-in, root-only scripts that test the app against real Timeshift 24.01 on a vi
 - No prebuilt executable is distributed. `scripts/build_pyinstaller.py` builds `dist/ts-btrfs` locally; `dist/` is ignored by Git and excluded from the project ZIP.
 - The older nested project and its duplicate docs/tests/helpers were removed in an earlier release. Root documents describe current usage.
 
-Coverage: 646 current source/build symbols; 976 test symbols (unit suite and the opt-in integration wrapper).
+Coverage: 649 current source/build symbols; 1032 test symbols (unit suite and the opt-in integration wrapper).
 
 ## Python environment installation
 

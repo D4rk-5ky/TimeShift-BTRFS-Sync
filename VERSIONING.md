@@ -1,6 +1,42 @@
 # Versioning
 
-Current source version: **0.2.14**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+Current source version: **0.2.15**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+
+## 0.2.15 — 2026-12-06
+
+Hardening release for eight reported issues. Each one was reproduced on 0.2.14 first, then fixed and covered by a test that fails on 0.2.14.
+
+- Safety fix (symlinks could bypass source protection): the configuration checks and the deletion engine compared path text only. An ancestor symlink could make an apparently separate destination or cache path point inside the Timeshift snapshots, or contain them.
+  - The shared deletion engine now also compares physical paths. Symlinks and `..` are resolved on the endpoint that owns the paths: locally, or on an SSH host with one unprivileged `realpath -m`, so no new sudo rule is needed.
+  - A tree that is, is inside or contains a protected root is refused. If resolution fails, deletion is refused.
+  - With `source.mode = "local"`, config loading also rejects roots that overlap physically.
+- Security fix (SMTP TLS did not verify certificates): `smtplib` was called without an SSL context for both implicit TLS and STARTTLS. That gives no certificate or host-name verification, so the SMTP password and the attached logs could be intercepted.
+  - Both now use `ssl.create_default_context()`.
+  - New optional `[mail].tls_ca_file` trusts a private CA without disabling verification. It is documented in all eight templates, which now list 109 settings.
+  - Servers with self-signed or private-CA certificates now fail until `tls_ca_file` is set.
+- Bug fix (interrupted restore skipped rollback): Ctrl+C and SIGTERM/SIGHUP, which are raised as `KeyboardInterrupt`, escaped the `except Exception` rollback. Hidden receive directories remained and blocked retrying the same restore. Rollback now runs for every interruption, and the interruption is re-raised with its exit code.
+- Bug fix (sender left running): if the stream buffer (`mbuffer`) could not start, the already-started sender (`ssh … btrfs send`) kept running. It is now terminated and reaped before the error is raised.
+- Repository hygiene: `.gitignore` now also ignores `*.err`, `*.btrfs` and `*.mbuffer`, the split run logs written next to `.log` and `.succes`.
+- Integration lab fixes:
+  - **Purge path check (high):** `--purge` compared path text, so `TS_LAB_DIR=/tmp/` (and `//tmp`, `/tmp/.`, `/var/tmp/`, `/home/example_user/..`) reached `rm -rf`. Paths are now resolved and checked, and only a folder carrying the lab's own `.ts-btrfs-lab-dir` marker, with no recorded resources and nothing mounted below it, is ever deleted.
+  - **Setup folder check:** setup now uses only a new, empty or marked `TS_LAB_DIR`, and a new or empty, unmounted `TS_LAB_ROOT`. Previously it would `chmod 700` and clear lab subfolders in any folder.
+  - **Teardown verification:** teardown checked nothing and always reported success. It now verifies every recorded mount, sshd, loop device, zram disk and udev rule. On a leftover it keeps `lab-state.env`, lists what remains and exits 1.
+  - **Narrower teardown:** it only signals live `sshd` processes, only detaches loop devices still backed by lab images, and only resets zram disks labelled `ts-lab-system`.
+  - **Wrapper teardown:** the pytest wrapper now runs setup inside its `try`, so `TS_LAB_TEARDOWN=1` also cleans up after a failed setup, and an incomplete teardown fails an otherwise passing run.
+- Tests:
+  - New `tests/test_hardening_regressions.py`: 16 tests covering the five runtime findings.
+  - `tests/test_integration_lab_isolation.py` has 10 more tests for lab path safety, purge, verified teardown and wrapper teardown. They source the lab functions with stub commands and need no root.
+  - Test-harness updates for the new behavior: a mocked endpoint in the reconciliation test is now explicitly local, and the template-example test gives `tls_ca_file` a fixture file.
+- Documentation:
+  - README: new section on symlinks and protected paths, notes on interrupted restore and buffer startup, and `tls_ca_file` in the mail reference.
+  - Integration README: new folder-safety section.
+  - Code map: entries for every new symbol and both test files, line numbers regenerated.
+- Compatibility:
+  - New optional config key `mail.tls_ca_file`.
+  - SMTP servers whose certificate does not verify now fail, which was the point of the fix.
+  - Local-mode configs whose roots overlap through symlinks are now rejected.
+  - A lab folder from 0.2.14 has no marker and is not purged automatically.
+  - No command, flag, default or state format changed.
 
 ## 0.2.14 — 2026-12-06
 

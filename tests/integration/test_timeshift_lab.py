@@ -40,16 +40,24 @@ class RealTimeshiftLabTests(unittest.TestCase):
         return result
 
     def test_all_real_timeshift_scenarios(self) -> None:
-        setup = self.run_script("setup_timeshift_lab.sh", timeout=3600)
-        self.assertEqual(setup.returncode, 0, setup.stdout[-3000:])
+        # Setup is inside the try: a setup that fails half-way has already
+        # created devices, mounts or processes, and TS_LAB_TEARDOWN=1 must
+        # remove them too.
+        scenarios_passed = False
         try:
+            setup = self.run_script("setup_timeshift_lab.sh", timeout=3600)
+            self.assertEqual(setup.returncode, 0, setup.stdout[-3000:])
             run = self.run_script("run_timeshift_scenarios.sh", timeout=3600)
             self.assertIn("RESULT:", run.stdout)
             self.assertIn(" 0 failed", run.stdout.splitlines()[-1], run.stdout[-5000:])
             self.assertEqual(run.returncode, 0)
+            scenarios_passed = True
         finally:
             if os.environ.get("TS_LAB_TEARDOWN") == "1":
-                self.run_script("teardown_timeshift_lab.sh", timeout=600)
+                teardown = self.run_script("teardown_timeshift_lab.sh", timeout=600)
+                # Report an incomplete teardown, without hiding an earlier failure.
+                if teardown.returncode != 0 and scenarios_passed:
+                    self.fail("lab teardown left resources behind:\n" + teardown.stdout[-3000:])
 
 
 if __name__ == "__main__":

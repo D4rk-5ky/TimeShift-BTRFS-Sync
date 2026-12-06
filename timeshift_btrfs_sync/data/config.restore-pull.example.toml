@@ -1,10 +1,10 @@
-# timeshift-btrfs-sync v0.2.14 remote-backup pull-restore config
+# timeshift-btrfs-sync v0.2.15 remote-backup pull-restore config
 # Profile: restore-pull. Primary command: restore.
 # Run on: Local Timeshift host.
 # Backup direction: Not the intended command; sync is refused for restore.mode=ssh.
 # Restore direction: SSH backup -> local Timeshift.
 # SSH role: Remote backup host.
-# All 108 supported settings are active or have commented TOML examples below.
+# All 109 supported settings are active or have commented TOML examples below.
 # Mailx options use_mailx_util and to_addr are in the [mail] section.
 # Optional credentials/overrides stay commented; do not enable alternatives together.
 # Inventory: ts-btrfs list-snapshots --config ./config.toml
@@ -191,6 +191,9 @@ smtp_host = "smtp.example.com"
 smtp_port = 587
 smtp_ssl = false
 starttls = true
+# The SMTP server certificate and host name are always verified (implicit TLS and STARTTLS).
+# For a server signed by a private CA, trust that CA here; verification stays on.
+# tls_ca_file = "/etc/ssl/certs/private-smtp-ca.pem"
 # SMTP timeout, or mailx submission timeout; version probe uses at most 5s.
 timeout = 10
 

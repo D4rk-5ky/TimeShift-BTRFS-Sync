@@ -79,6 +79,164 @@ lab_record() {  # KEY VALUE: append one shell-safe assignment to the state file
     printf '%s=%q\n' "$1" "$2" >> "$LAB_STATE"
 }
 
+# --- path safety -------------------------------------------------------------
+# Setup writes this marker into TS_LAB_DIR. Purge deletes only marked folders,
+# and setup reuses only empty, new or marked folders, so a mistyped TS_LAB_DIR
+# can never be emptied, re-permissioned or deleted.
+LAB_MARKER_NAME=.ts-btrfs-lab-dir
+LAB_MARKER_TEXT="TimeShift-BTRFS-Sync integration lab directory"
+
+lab_unsafe_reason() {  # PATH: print why PATH is unsafe and return 0; return 1 if safe
+    local raw=$1 resolved depth
+    case "$raw" in
+        /*) ;;
+        *) echo "'$raw' is not an absolute path"; return 0 ;;
+    esac
+    # Resolve symlinks, '.', '..' and repeated or trailing slashes first, so
+    # spellings such as /tmp/, //tmp, /tmp/. or /home/example_user/.. are judged by
+    # where they really point.
+    resolved=$(realpath -m -- "$raw" 2>/dev/null) || { echo "'$raw' cannot be resolved"; return 0; }
+    depth=$(printf '%s' "$resolved" | tr -cd '/' | wc -c)
+    if [ "$resolved" = / ] || [ "$depth" -lt 2 ]; then
+        echo "'$raw' resolves to the top-level path '$resolved'"
+        return 0
+    fi
+    case "$resolved" in
+        /proc/*|/sys/*|/dev/*|/run/*|/etc/*|/boot/*|/usr/*|/bin/*|/sbin/*|/lib/*|/lib32/*|/lib64/*|/libx32/*|/snap/*)
+            echo "'$raw' resolves to '$resolved', inside a system directory"; return 0 ;;
+        /var/tmp|/var/lib|/var/log|/var/cache|/var/backups|/var/mail|/var/spool|/var/opt|/var/local|/var/www|/var/snap)
+            echo "'$raw' resolves to the shared directory '$resolved'"; return 0 ;;
+        /home/*|/media/*|/mnt/*)
+            if [ "$depth" -eq 2 ]; then
+                echo "'$raw' resolves to '$resolved', a home folder or mounted disk"; return 0
+            fi ;;
+    esac
+    return 1
+}
+
+lab_mounted_at_or_below() {  # PATH: true if something is mounted at or below PATH
+    local resolved
+    resolved=$(realpath -m -- "$1")
+    awk -v p="$resolved" '$2 == p || index($2, p "/") == 1 { found = 1 } END { exit !found }' /proc/mounts
+}
+
+lab_check_dirs_for_setup() {
+    local reason
+    reason=$(lab_unsafe_reason "$LAB_DIR") && lab_die "TS_LAB_DIR refused: $reason"
+    reason=$(lab_unsafe_reason "$LAB_ROOT") && lab_die "TS_LAB_ROOT refused: $reason"
+    local dir root
+    dir=$(realpath -m -- "$LAB_DIR"); root=$(realpath -m -- "$LAB_ROOT")
+    case "$dir/" in "$root"/*) lab_die "TS_LAB_DIR ($dir) must not be inside TS_LAB_ROOT ($root)" ;; esac
+    if [ -d "$dir" ] && [ -n "$(ls -A "$dir")" ] && [ ! -f "$dir/$LAB_MARKER_NAME" ]; then
+        lab_die "TS_LAB_DIR $dir is not empty and was not created by this lab; choose a new or empty folder"
+    fi
+    if [ -e "$root" ]; then
+        [ -d "$root" ] || lab_die "TS_LAB_ROOT $root exists and is not a directory"
+        lab_mounted_at_or_below "$root" && lab_die "TS_LAB_ROOT $root already has something mounted; run teardown first"
+        [ -z "$(ls -A "$root")" ] || lab_die "TS_LAB_ROOT $root is not empty; choose a new or empty folder"
+    fi
+}
+
+lab_mark_dir() {
+    mkdir -p "$LAB_DIR"
+    printf '%s\n' "$LAB_MARKER_TEXT" > "$LAB_DIR/$LAB_MARKER_NAME"
+}
+
+lab_purge_dir() {
+    local reason dir
+    if reason=$(lab_unsafe_reason "$LAB_DIR"); then
+        echo "refusing to purge: $reason" >&2; return 1
+    fi
+    dir=$(realpath -m -- "$LAB_DIR")
+    [ -d "$dir" ] || { echo "nothing to purge at $dir"; return 0; }
+    if [ ! -f "$dir/$LAB_MARKER_NAME" ]; then
+        echo "refusing to purge $dir: it has no $LAB_MARKER_NAME marker, so it was not created by this lab" >&2
+        return 1
+    fi
+    if [ -f "$dir/lab-state.env" ]; then
+        echo "refusing to purge $dir: lab resources are still recorded; run teardown until it succeeds" >&2
+        return 1
+    fi
+    if lab_mounted_at_or_below "$dir"; then
+        echo "refusing to purge $dir: something is still mounted below it" >&2; return 1
+    fi
+    rm -rf --one-file-system -- "$dir"
+    [ ! -e "$dir" ] || { echo "purge of $dir did not complete" >&2; return 1; }
+    echo "purged $dir"
+}
+
+# --- teardown ---------------------------------------------------------------
+lab_release_resources() {
+    # Release every resource recorded in lab-state.env, then verify each one is
+    # really gone. The record is deleted only after everything is verified, so
+    # a failed teardown can simply be run again.
+    # shellcheck disable=SC1090
+    . "$LAB_STATE"
+    local root=${LAB_ROOT_RECORDED:-$LAB_ROOT} left=() pid_file pid reason mount_dir loop backing id
+    for pid_file in "$root/run/ts-btrfs-lab-sshd.pid" "$LAB_RUN/backup-sshd.pid"; do
+        [ -f "$pid_file" ] || continue
+        pid=$(cat "$pid_file" 2>/dev/null)
+        # Only signal a live sshd: a stale pid file may name an unrelated process.
+        if [ -n "$pid" ] && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = sshd ]; then
+            kill "$pid" 2>/dev/null
+            for _ in $(seq 1 20); do [ -e "/proc/$pid" ] || break; sleep 0.25; done
+            [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = sshd ] && left+=("sshd process $pid from $pid_file")
+        fi
+    done
+
+    if reason=$(lab_unsafe_reason "$root"); then
+        left+=("guest root not touched: $reason")
+    elif mountpoint -q "$root" 2>/dev/null || lab_mounted_at_or_below "$root"; then
+        # The /dev and /sys binds are rslave, so this never reaches the host's mounts.
+        umount -R "$root" 2>/dev/null || true
+        if mountpoint -q "$root" 2>/dev/null || lab_mounted_at_or_below "$root"; then
+            left+=("mounts at or below $root")
+        fi
+    fi
+    for mount_dir in "$LAB_MNT/sys" "$LAB_MNT/backup" "$LAB_MNT/base"; do
+        if mountpoint -q "$mount_dir" 2>/dev/null; then
+            umount "$mount_dir" 2>/dev/null || true
+            mountpoint -q "$mount_dir" 2>/dev/null && left+=("mount $mount_dir")
+        fi
+    done
+
+    for loop in ${LAB_BACKUP_LOOP:-} ${LAB_BASE_LOOP:-}; do
+        backing=$(losetup -n -O BACK-FILE "$loop" 2>/dev/null)
+        case "$backing" in
+            "$LAB_IMG"/*) losetup -d "$loop" 2>/dev/null || true ;;
+            *) continue ;;  # already gone, or now used by something else
+        esac
+        backing=$(losetup -n -O BACK-FILE "$loop" 2>/dev/null)
+        case "$backing" in "$LAB_IMG"/*) left+=("loop device $loop ($backing)") ;; esac
+    done
+
+    for id in ${LAB_ZRAM1:-} ${LAB_ZRAM2:-}; do
+        [ -e "/sys/block/zram$id" ] || continue
+        # Only reset our own disk: after a reboot the number may belong to zram swap.
+        [ "$(blkid -s LABEL -o value "/dev/zram$id" 2>/dev/null)" = ts-lab-system ] || continue
+        echo 1 > "/sys/block/zram$id/reset" 2>/dev/null || true
+        echo "$id" > /sys/class/zram-control/hot_remove 2>/dev/null || true
+        [ -e "/sys/block/zram$id" ] && left+=("zram device /dev/zram$id")
+    done
+
+    if [ "${LAB_INSTALLED_UDEV_RULE:-}" = 1 ] && [ -f "$LAB_UDEV_RULE" ]; then
+        rm -f "$LAB_UDEV_RULE"
+        udevadm control --reload 2>/dev/null || true
+        [ -f "$LAB_UDEV_RULE" ] && left+=("udev rule $LAB_UDEV_RULE")
+    fi
+    if [ "${LAB_STARTED_UDEVD:-}" = 1 ] && [ ${#left[@]} = 0 ]; then
+        pkill -x systemd-udevd 2>/dev/null || true
+    fi
+
+    if [ ${#left[@]} -gt 0 ]; then
+        echo "TEARDOWN INCOMPLETE. Kept $LAB_STATE so teardown can be run again. Still present:" >&2
+        printf '  %s\n' "${left[@]}" >&2
+        return 1
+    fi
+    rm -f "$LAB_STATE"
+    echo "lab stopped; every recorded mount, process, device and file verified gone"
+}
+
 lab_chroot() { chroot "$LAB_ROOT" "$@"; }
 
 lab_app() {  # run the app on the host (SSH-source and backup-host role)

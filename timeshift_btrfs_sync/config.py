@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 from .paths import normalize_source_path as _normalize_source_path, is_same_or_under as _source_path_is_same_or_under
+from .paths import is_local_same_or_under as _local_path_is_same_or_under
 from typing import Any
 import tomllib
 
@@ -45,7 +46,7 @@ RESTORE_KEYS = {"mode"}
 SSH_KEYS = {"host", "user", "port", "identity_file", "identity_passphrase", "identity_passphrase_file", "password", "password_file", "compression", "cipher", "control_master", "control_persist", "control_path", "extra_args"}
 MQTT_KEYS = {"enabled", "host", "port", "topic", "username", "password", "password_file", "client_id", "qos", "retain", "timeout", "notify_on_success", "notify_on_failure"}
 MONITOR_KEYS = {"enabled", "topic_prefix", "heartbeat_interval", "expire_after", "discovery", "discovery_prefix", "events", "measure_transfers", "progress_interval", "manufacturer"}
-MAIL_KEYS = {"enabled", "use_mailx_util", "to_addr", "smtp_host", "smtp_port", "smtp_ssl", "starttls", "username", "password", "password_file", "from_addr", "to_addrs", "subject_prefix", "timeout", "notify_on_success", "notify_on_failure", "include_json", "attach_logs", "max_attachment_bytes"}
+MAIL_KEYS = {"enabled", "use_mailx_util", "to_addr", "smtp_host", "smtp_port", "smtp_ssl", "starttls", "tls_ca_file", "username", "password", "password_file", "from_addr", "to_addrs", "subject_prefix", "timeout", "notify_on_success", "notify_on_failure", "include_json", "attach_logs", "max_attachment_bytes"}
 
 
 def _reject_unknown_keys(table: dict[str, Any], label: str, allowed: set[str]) -> None:
@@ -422,7 +423,15 @@ def load_config(path: str | Path) -> AppConfig:
     snapshot_root = _normalize_source_path(_as_str(source_raw.get("snapshot_root"), "source.snapshot_root"))
     cache_root_raw = source_raw.get("cache_root")
     cache_root = _normalize_source_path(str(cache_root_raw)) if cache_root_raw else None
-    if cache_root and _source_path_is_same_or_under(cache_root, snapshot_root):
+    def _source_paths_nest(path: str, root: str) -> bool:
+        # SSH source paths can only be compared as text here; the deletion
+        # engine resolves them on the source host before deleting. Local paths
+        # are also compared physically, so a symlink cannot hide an overlap.
+        if _source_path_is_same_or_under(path, root):
+            return True
+        return source_mode == "local" and _local_path_is_same_or_under(path, root)
+
+    if cache_root and _source_paths_nest(cache_root, snapshot_root):
         raise ConfigError(
             "source.cache_root must be outside source.snapshot_root. "
             "source.snapshot_root is Timeshift-owned and may be an ordinary directory, but "
@@ -455,7 +464,7 @@ def load_config(path: str | Path) -> AppConfig:
             "source.cache_root must be an absolute path; a relative path would bypass the "
             "snapshot_root containment check and depend on the working directory"
         )
-    if cache_root and _source_path_is_same_or_under(snapshot_root, cache_root):
+    if cache_root and _source_paths_nest(snapshot_root, cache_root):
         raise ConfigError(
             "source.snapshot_root must not be inside source.cache_root. Deleting or cleaning the "
             "app-owned cache tree would otherwise include Timeshift-owned snapshots."
@@ -470,8 +479,7 @@ def load_config(path: str | Path) -> AppConfig:
         # In local mode both repositories live on this machine, so path overlap is real.
         target_text = _normalize_source_path(str(target_root))
         for label, other in (("source.snapshot_root", snapshot_root), ("source.cache_root", cache_root)):
-            if other and (_source_path_is_same_or_under(target_text, other)
-                          or _source_path_is_same_or_under(other, target_text)):
+            if other and (_source_paths_nest(target_text, other) or _source_paths_nest(other, target_text)):
                 raise ConfigError(
                     f"destination.target_root must not overlap {label} when source.mode = 'local' "
                     f"({target_text} vs {other}); backup cleanup could otherwise reach source data"
@@ -626,6 +634,11 @@ def load_config(path: str | Path) -> AppConfig:
     mail_smtp_host = _stripped(mail_raw, "smtp_host")
     mail_from_addr = _stripped(mail_raw, "from_addr")
     mail_to_addrs = _string_list(mail_raw.get("to_addrs"), "mail.to_addrs")
+    mail_tls_ca_file = _optional_str(mail_raw, "tls_ca_file")
+    if mail_tls_ca_file:
+        mail_tls_ca_file = str(Path(mail_tls_ca_file).expanduser())
+        if not mail_use_mailx and not Path(mail_tls_ca_file).is_file():
+            raise ConfigError(f"mail.tls_ca_file does not exist or is not a file: {mail_tls_ca_file}")
     mail_smtp_ssl = _bool(mail_raw, "mail", "smtp_ssl", False)
     mail_starttls = _bool(mail_raw, "mail", "starttls", True)
     if not mail_use_mailx and mail_smtp_ssl and mail_starttls:
@@ -652,6 +665,7 @@ def load_config(path: str | Path) -> AppConfig:
         smtp_port=mail_port,
         smtp_ssl=mail_smtp_ssl,
         starttls=mail_starttls,
+        tls_ca_file=mail_tls_ca_file or None,
         username=_optional_str(mail_raw, "username"),
         password=mail_password,
         password_file=str(Path(mail_password_file).expanduser()) if mail_password_file else None,

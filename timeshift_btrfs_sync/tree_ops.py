@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
+import os
 import shlex
 
 from .btrfs_ops import BtrfsOps, _parse_listed_subvolumes
@@ -164,6 +165,41 @@ def _verify_absent(result: TreeDeleteResult, ops: BtrfsOps) -> None:
         result.errors.append(f"remaining Btrfs subvolumes: {len(remaining)}")
 
 
+def _resolve_physical_paths(ops: BtrfsOps, paths: list[str]) -> tuple[list[str] | None, str]:
+    """Resolve symlinks and ``..`` on the endpoint that owns the paths.
+
+    Path text alone cannot prove separation: an ancestor symlink can make an
+    apparently separate path point into protected Timeshift snapshots. Local
+    paths resolve here; remote paths resolve on their own host with an
+    unprivileged ``realpath -m`` (no sudo rule needed). Returns ``None`` with a
+    reason when resolution is impossible, so callers fail closed.
+    """
+
+    if any("\n" in path for path in paths):
+        return None, "a path contains a newline"
+    if ops.endpoint.source is None:
+        return [os.path.realpath(path) for path in paths], ""
+    completed = ops.endpoint.run_argv(
+        ["realpath", "-m", "--", *paths], check=False, log_stderr=False, mirror_stderr=False,
+    )
+    lines = completed.stdout.splitlines()
+    if completed.returncode != 0 or len(lines) != len(paths) or not all(line.startswith("/") for line in lines):
+        detail = completed.stderr.strip() or completed.stdout.strip() or f"return code {completed.returncode}"
+        return None, detail
+    return lines, ""
+
+
+def _protected_root_error(root_text: str, protected: str, root_physical: str, protected_physical: str) -> str | None:
+    """Refuse a root that is, contains or lies inside a protected root."""
+
+    if is_same_or_under(root_text, protected) or is_same_or_under(root_physical, protected_physical):
+        return f"refusing to delete protected Btrfs path {root_text}; protected root: {protected}"
+    if is_same_or_under(protected, root_text) or is_same_or_under(protected_physical, root_physical):
+        # Deleting an ancestor would delete the protected tree as descendants.
+        return f"refusing to delete {root_text}; it contains protected root {protected}"
+    return None
+
+
 def delete_subvolume_tree(
     ops: BtrfsOps,
     root: str | Path,
@@ -185,18 +221,26 @@ def delete_subvolume_tree(
 
     root_text = str(root)
     result = TreeDeleteResult(root=root_text, endpoint=ops.endpoint.label)
-    for protected in protected_roots:
-        if is_same_or_under(root_text, str(protected)):
+    protected_texts = [str(protected) for protected in protected_roots if protected]
+    for protected in protected_texts:
+        # Cheap lexical refusal first: it needs no endpoint command.
+        error = _protected_root_error(root_text, protected, root_text, protected)
+        if error:
+            result.errors.append(error)
+            return result
+    if protected_texts:
+        physical, resolve_error = _resolve_physical_paths(ops, [root_text, *protected_texts])
+        if physical is None:
             result.errors.append(
-                f"refusing to delete protected Btrfs path {root_text}; protected root: {protected}"
+                f"refusing to delete {root_text}: cannot resolve its physical path against the protected roots "
+                f"({resolve_error})"
             )
             return result
-        if is_same_or_under(str(protected), root_text):
-            # Deleting an ancestor would delete the protected tree as descendants.
-            result.errors.append(
-                f"refusing to delete {root_text}; it contains protected root {protected}"
-            )
-            return result
+        for protected, protected_physical in zip(protected_texts, physical[1:]):
+            error = _protected_root_error(root_text, protected, physical[0], protected_physical)
+            if error:
+                result.errors.append(error + f" (physical paths {physical[0]} and {protected_physical})")
+                return result
 
     if native_cache_proof is not None:
         anchor = native_cache_proof.cache_root

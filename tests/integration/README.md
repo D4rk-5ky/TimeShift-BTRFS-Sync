@@ -38,6 +38,20 @@ This puts failing stub commands for `sudo`, `btrfs`, `timeshift`, `ssh`, `mosqui
 
 Setup records every device, process and file it creates in `TS_LAB_DIR/lab-state.env`. Teardown removes only those.
 
+## Folder safety
+
+- **Unsafe paths are refused.** Every script resolves `TS_LAB_DIR` and `TS_LAB_ROOT` (symlinks, `.`, `..`, repeated or trailing slashes) and refuses:
+  - relative paths, `/` and top-level folders such as `/tmp` or `/home`;
+  - system folders;
+  - shared folders such as `/var/tmp` or `/var/lib`;
+  - a bare home folder or mounted disk such as `/home/example_user` or `/mnt/data`.
+
+  This also catches spellings like `/tmp/`, `//tmp`, `/tmp/.` or `/home/example_user/..`.
+- **Setup uses only a new, empty or lab-marked `TS_LAB_DIR`.** It writes the marker file `.ts-btrfs-lab-dir` there. `TS_LAB_ROOT` must be new or empty, with nothing mounted, and must not contain the lab folder.
+- **`--purge` deletes only a marked lab folder.** The folder must have no recorded resources and nothing mounted below it. A lab folder made by 0.2.14 has no marker. Delete it by hand after teardown, or add the marker file if you are sure it is the lab folder.
+- **Teardown checks its own work.** It verifies that every recorded mount, sshd process, loop device, zram disk and udev rule is gone. If anything remains, it lists it, keeps `lab-state.env` and exits 1, so you can run teardown again after fixing the cause. It only signals live `sshd` processes from the lab's pid files. It only detaches loop devices still backed by lab images, and only resets zram disks labelled `ts-lab-system`.
+- **The pytest wrapper tears down after a failed setup too.** With `TS_LAB_TEARDOWN=1` it tears down even if setup fails, and an incomplete teardown fails the run.
+
 ## Run
 
 ```bash

@@ -29,7 +29,7 @@ You are responsible for reviewing the code, testing it in a safe environment, ma
 
 ## Choose the current source application
 
-This source release is **0.2.14**. With Python **3.11 or newer**, run the normal Python script from the extracted project root:
+This source release is **0.2.15**. With Python **3.11 or newer**, run the normal Python script from the extracted project root:
 
 ```bash
 python3 timeshift_btrfs_sync.py --version
@@ -646,6 +646,12 @@ Normal `sync` always bulk-loads source Btrfs metadata; it does not open one SSH 
 - **Stopping:** Ctrl+C (exit 130), `kill`/SIGTERM (exit 143) and SIGHUP (exit 129) all stop running `ssh`, `mbuffer` and `btrfs receive` children before the lock is released. The interrupted date is not recorded as backed up; the next run removes the incomplete copy and sends it again. `kill -9` cannot be handled by any program; with systemd the default `KillMode=control-group` still stops all children.
 - **Source clock skew:** snapshot names are timestamps from the source clock. If that clock was ahead when a snapshot was backed up (wrong RTC, dual-boot time offset before NTP, restored VM), later snapshots get older names and fall below the sync floor. The app detects this from Btrfs creation order, prints `WARNING: NEW SNAPSHOTS NOT BACKED UP (SOURCE CLOCK SKEW)` with the affected dates, and the real run ends with an error instead of reporting success. Fix the source clock, then back up each listed date with `sync --run --snapshot DATE`.
 - **Confirmations over SSH:** typed or piped confirmations always reach the app's prompts; SSH and other child commands never read the app's standard input.
+- **Interrupted restore:** Ctrl+C or SIGTERM during a restore removes the partly received hidden restore chain before the app exits, so the same restore can be run again.
+- **Stream buffer cannot start:** if the configured `mbuffer` command cannot be started, the already-started sender (for example `ssh … btrfs send`) is stopped before the error is reported.
+
+### Symlinks and protected paths
+
+Deletion is checked against the physical location, not only the path text. Before deleting any managed tree, the app resolves symlinks and `..` in the tree path and in each protected root (the Timeshift snapshots, and in local mode also the send cache) on the machine that owns them. On an SSH host this uses one unprivileged `realpath -m`, so no extra sudo rule is needed. A tree that is, is inside, or contains a protected root is refused. If the paths cannot be resolved, deletion is refused. With `source.mode = "local"`, the config check also compares the physical paths, so a symlinked `target_root` or `cache_root` that leads into, or contains, the Timeshift snapshots is rejected when the config is loaded.
 
 ## Sync path preflight
 
@@ -1352,6 +1358,7 @@ Both modes reuse the same success/failure filters, subject, `.succes` body, JSON
 | `smtp_port` | SMTP server port, commonly `587` for STARTTLS or `465` for implicit SSL. | Must match your mail provider/server. |
 | `smtp_ssl` | Uses implicit SSL with `smtplib.SMTP_SSL`. | Use for port `465` style SMTP. |
 | `starttls` | Upgrades a plain SMTP connection with STARTTLS. | Use for port `587` style SMTP when `smtp_ssl = false`. |
+| `tls_ca_file` | Optional CA certificate file trusted for the SMTP server. | Implicit TLS and STARTTLS always verify the server certificate and host name. Set this only for a server signed by a private CA; the file must exist. Verification cannot be switched off. |
 | `timeout` | Positive seconds: SMTP connect/send timeout or mailx submission timeout; version detection separately uses at most five seconds. | Bounds notification operations; a timeout does not prove the mail was undelivered. |
 | `username` | Optional SMTP username. | Needed when the SMTP server requires login. |
 | `password` | Optional SMTP password directly in config. | Works, but `password_file` is safer. Use only one of `password` or `password_file`. |

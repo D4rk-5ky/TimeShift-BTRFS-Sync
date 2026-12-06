@@ -22,6 +22,7 @@ from typing import Any
 import base64
 import json
 import shlex
+import sys
 
 from .btrfs_ops import BtrfsOps
 from .cache_ops import cache_child_path
@@ -1964,7 +1965,10 @@ def restore_backups(
         print(f"Last restored:  {plan.restore_names[-1]}")
         if pre_restore_snapshot_name:
             print(f"Pre-restore safety snapshot retained: {pre_restore_snapshot_name}")
-    except Exception as exc:
+    except BaseException as exc:
+        # BaseException: Ctrl+C (KeyboardInterrupt) and SIGTERM/SIGHUP (raised as a
+        # KeyboardInterrupt subclass by the CLI) must roll back too. Otherwise
+        # hidden receive directories remain and block retrying the same restore.
         if committed and set(committed) == set(plan.restore_names):
             # All requested visible snapshots were already committed. A later
             # Timeshift-list or hidden-cleanup error must be reported for manual
@@ -1980,6 +1984,11 @@ def restore_backups(
             committed_names=committed,
         )
         if cleanup_errors:
+            if not isinstance(exc, Exception):
+                # Keep the interruption (and its exit code); report what is left.
+                print("Restore rollback after interruption also failed:\n  " + "\n  ".join(cleanup_errors),
+                      file=sys.stderr)
+                raise
             raise RestoreError(f"{exc}\nRestore rollback also failed:\n  " + "\n  ".join(cleanup_errors)) from exc
         raise
 

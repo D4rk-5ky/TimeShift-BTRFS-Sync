@@ -62,7 +62,11 @@ state.json
 lock
 logs/
 **/logs/
+# Split run logs written next to each other: .log, .err, .btrfs, .mbuffer, .succes
 *.log
+*.err
+*.btrfs
+*.mbuffer
 *.succes
 *.db
 *.sqlite

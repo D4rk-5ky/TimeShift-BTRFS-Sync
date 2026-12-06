@@ -1,6 +1,6 @@
 # Installation
 
-Current source release: **0.2.14**. Run the direct Python launcher or install from the project root. The project ZIP contains no prebuilt executable; use `python3 -m timeshift_btrfs_sync`, install the package, or build an executable from this source with the dependencies below. The active package is timeshift_btrfs_sync/; project documentation and helpers live at the project root.
+Current source release: **0.2.15**. Run the direct Python launcher or install from the project root. The project ZIP contains no prebuilt executable; use `python3 -m timeshift_btrfs_sync`, install the package, or build an executable from this source with the dependencies below. The active package is timeshift_btrfs_sync/; project documentation and helpers live at the project root.
 
 Normal sync runs on the backup/destination machine. The Timeshift source is reached over SSH or selected locally. Restore may also run on the Timeshift machine and pull a backup repository over SSH when `[restore] mode = "ssh"` is selected. The selected endpoints need the commands and minimal permissions described in the README. `cat` and `id` are not run through sudo during normal discovery. The configured source account must have normal traversal/list/read permission for `<source.snapshot_root>/<date>/info.json`. When metadata access fails, the app reports the effective source account name and UID. Prefer a stable source Btrfs mount created by a privileged administrator in `/etc/fstab`, then grant that account narrow Unix mode or POSIX ACL access as documented in README.md.
 

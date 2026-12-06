@@ -277,10 +277,13 @@ EOF
 # --- main -------------------------------------------------------------------
 if [ -f "$LAB_STATE" ]; then
     lab_note "removing the previous lab first"
-    "$LAB_TESTS_DIR/teardown_timeshift_lab.sh"
+    "$LAB_TESTS_DIR/teardown_timeshift_lab.sh" || lab_die "the previous lab could not be removed completely"
 fi
+# Only a new, empty or lab-marked folder is used, and only at a safe location.
+lab_check_dirs_for_setup
 install_host_packages
-lab_require_commands debootstrap mkfs.btrfs btrfs losetup blkid udevadm rsync ssh ssh-keygen ssh-keyscan pgrep python3 chroot
+lab_require_commands debootstrap mkfs.btrfs btrfs losetup blkid udevadm rsync ssh ssh-keygen ssh-keyscan pgrep python3 chroot realpath
+lab_mark_dir
 mkdir -p "$LAB_IMG" "$LAB_MNT" "$LAB_KEYS" "$LAB_CFG" "$LAB_LOGS" "$LAB_OUT" "$LAB_RUN"
 chmod 700 "$LAB_DIR" "$LAB_KEYS"
 rm -f "$LAB_KEYS"/id_source* "$LAB_KEYS"/backup_* "$LAB_KEYS/known_hosts" "$LAB_RUN"/* "$LAB_CFG"/* "$LAB_OUT"/* "$LAB_LOGS"/*
