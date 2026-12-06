@@ -59,8 +59,15 @@ class DestinationDateSubvolumeTests(unittest.TestCase):
             date_path = config.destination.target_root / "snapshots" / SNAPSHOT
             date_path.mkdir(parents=True)
             index = inventory.BtrfsIndex(str(config.destination.target_root), "local")
-            with self.assertRaisesRegex(SyncError, "Unsupported destination layout"):
+            # Answer the exact-path probe like Btrfs does for an ordinary
+            # folder, so the test needs neither sudo nor btrfs-progs.
+            not_subvolume = Completed(1, "", "ERROR: Not a Btrfs subvolume")
+            with (
+                patch.object(BtrfsOps, "run", return_value=not_subvolume) as probe,
+                self.assertRaisesRegex(SyncError, "Unsupported destination layout"),
+            ):
                 sync._validate_destination_snapshot_layout(config, index)
+            self.assertEqual(probe.call_args.args[0], ["subvolume", "show", str(date_path)])
 
 
 class DestroyBtrfsOnlyTests(unittest.TestCase):

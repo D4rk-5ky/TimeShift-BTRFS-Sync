@@ -1905,7 +1905,18 @@ def restore_backups(
         for name in plan.restore_names:
             staging_dir = f"{snapshot_root}/.ts-btrfs-sync-restore-{name}"
             final_dir = f"{snapshot_root}/{name}"
-            timeshift_endpoint.run_argv(_privileged_argv(config, "mv", "--", staging_dir, final_dir))
+            # Re-prove absence right before commit: the plan was made before a
+            # possibly long receive. ``mv -T`` refuses to move the staging
+            # directory *into* a same-name directory that appeared meanwhile,
+            # so rollback can never touch a pre-existing Timeshift snapshot.
+            final_exists, final_error = _source_path_exists(timeshift_endpoint, config, final_dir)
+            if final_exists is None:
+                raise RestoreError(f"Could not verify restore target is still absent: {final_dir}: {final_error}")
+            if final_exists:
+                raise RestoreError(
+                    f"Restore target appeared after planning; refusing to overwrite or nest into it: {final_dir}"
+                )
+            timeshift_endpoint.run_argv(_privileged_argv(config, "mv", "-T", "--", staging_dir, final_dir))
             committed.append(name)
             for subvolume_name in config.source.subvolumes:
                 final_payload = f"{final_dir}/{subvolume_name}"

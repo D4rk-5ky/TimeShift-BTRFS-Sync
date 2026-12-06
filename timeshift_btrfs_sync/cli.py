@@ -8,6 +8,7 @@ from importlib.resources import files
 import argparse
 from contextlib import ExitStack
 import json
+import signal
 import sys
 import time
 from . import __version__, timeshift
@@ -29,7 +30,7 @@ from .destroy import destroy_leftovers
 from .maintenance import clear_state_file, delete_lock_file
 from .source import SourceRunner
 from .state import load_state, refresh_state_metadata_and_report
-from .sync import SyncRunSummary, confirm_source_identity_before_manual_snapshot, format_sync_summary, format_transferred_snapshots, list_source_snapshots, print_snapshot_table, source_snapshot_index, sync_once
+from .sync import SyncError, SyncRunSummary, confirm_source_identity_before_manual_snapshot, format_sync_summary, format_transferred_snapshots, list_source_snapshots, print_snapshot_table, source_snapshot_index, sync_once
 from .preflight import check_required_sync_paths, prepare_destination_helper_paths, prepare_lock_path
 from .timeshift import create_source_manual_snapshot
 from .topology import describe_sync_topology, reject_pull_restore_profile_for_sync
@@ -603,6 +604,14 @@ def cmd_sync(args) -> int:
                 dry_run=False,
                 yes_delete=args.yes_delete,
                 successful_sync=True,
+            )
+        skew = getattr(final_state["sync"], "clock_skew_skipped", None)
+        if skew:
+            # Never report success while new snapshots were silently left out.
+            raise SyncError(
+                f"{len(skew)} source snapshot(s) created after the newest backup were NOT backed up because "
+                "their timestamp names are older than it (source clock skew): " + ", ".join(skew)
+                + ". Fix the source clock, then run sync with --snapshot DATE for each listed snapshot."
             )
         return 0
 
@@ -1362,6 +1371,36 @@ def build_parser() -> argparse.ArgumentParser:
     )
     return parser
 
+class TerminationRequested(KeyboardInterrupt):
+    """SIGTERM/SIGHUP delivered as an interruption so every cleanup path runs.
+
+    Python's default SIGTERM action ends the process immediately: running
+    ``ssh``/``mbuffer``/``btrfs receive`` children then keep writing while the
+    app lock is already released. Subclassing KeyboardInterrupt reuses the
+    existing Ctrl+C handling (pipeline termination, monitor status, lock release).
+    """
+
+    def __init__(self, signum: int):
+        super().__init__(signum)
+        self.signum = signum
+
+
+def _raise_termination(signum, _frame) -> None:
+    raise TerminationRequested(signum)
+
+
+def _install_termination_handlers() -> dict:
+    """Route SIGTERM/SIGHUP to TerminationRequested; return previous handlers."""
+
+    previous = {}
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        try:
+            previous[sig] = signal.signal(sig, _raise_termination)
+        except (ValueError, OSError):  # not the main thread or unsupported
+            pass
+    return previous
+
+
 def main(argv: list[str] | None = None) -> int:
     script_started_monotonic = time.monotonic()
     script_started_at = utc_now()
@@ -1369,6 +1408,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     args.script_started_monotonic = script_started_monotonic
     args.script_started_at = script_started_at
+    previous_handlers = _install_termination_handlers()
     try:
         return int(args.func(args) or 0)
     except ConfigError as exc:
@@ -1377,9 +1417,18 @@ def main(argv: list[str] | None = None) -> int:
     except BlockingIOError:
         print("Another ts-btrfs process is already running for this config.", file=sys.stderr)
         return 3
+    except TerminationRequested as exc:
+        print(f"Terminated by {signal.Signals(exc.signum).name}; running transfers were stopped.", file=sys.stderr)
+        return 128 + exc.signum
     except KeyboardInterrupt:
         print("Interrupted.", file=sys.stderr)
         return 130
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+    finally:
+        for sig, handler in previous_handlers.items():
+            try:
+                signal.signal(sig, handler)
+            except (ValueError, OSError):
+                pass

@@ -191,6 +191,12 @@ def delete_subvolume_tree(
                 f"refusing to delete protected Btrfs path {root_text}; protected root: {protected}"
             )
             return result
+        if is_same_or_under(str(protected), root_text):
+            # Deleting an ancestor would delete the protected tree as descendants.
+            result.errors.append(
+                f"refusing to delete {root_text}; it contains protected root {protected}"
+            )
+            return result
 
     if native_cache_proof is not None:
         anchor = native_cache_proof.cache_root

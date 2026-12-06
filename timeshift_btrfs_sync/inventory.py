@@ -10,7 +10,7 @@ been read in the current run.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import os
 import pwd
 import re
@@ -206,6 +206,44 @@ def _mark_readonly_from_list(index: BtrfsIndex, output: str, root_path: str | Pa
         meta.readonly = path in readonly_paths
 
 
+def _add_local_scoped_list(
+    index: BtrfsIndex,
+    ops: BtrfsOps,
+    list_root: str,
+    *,
+    required: bool,
+    within: str | None = None,
+) -> list[str]:
+    """Add one ``list -o`` level below ``list_root`` and mark its read-only flags.
+
+    Returns the newly indexed paths. ``within`` keeps nested results inside the
+    overall index root.
+    """
+
+    result = ops.endpoint.run_argv(
+        ops.argv(["subvolume", "list", "-u", "-q", "-R", "-o", list_root]),
+        check=False, log_stderr=False, mirror_stderr=False,
+    )
+    added: list[str] = []
+    if result.returncode != 0:
+        if required:
+            index.errors.append(result.stderr.strip() or result.stdout.strip() or f"return code {result.returncode}")
+        return added
+    for meta in parse_subvolume_list(result.stdout, list_root):
+        if within is not None and not is_under(meta.path, within):
+            continue
+        index.add(meta)
+        added.append(meta.path)
+
+    readonly_result = ops.endpoint.run_argv(
+        ops.argv(["subvolume", "list", "-r", "-o", list_root]),
+        check=False, log_stderr=False, mirror_stderr=False,
+    )
+    if readonly_result.returncode == 0:
+        _mark_readonly_from_list(index, readonly_result.stdout, list_root)
+    return added
+
+
 def build_local_btrfs_index(
     root_path: str | Path,
     *,
@@ -231,23 +269,17 @@ def build_local_btrfs_index(
         return index
 
     ops = BtrfsOps(CommandEndpoint.local(), sudo, btrfs_command)
-    result = ops.endpoint.run_argv(
-        ops.argv(["subvolume", "list", "-u", "-q", "-R", "-o", root]),
-        check=False, log_stderr=False, mirror_stderr=False,
-    )
-    if result.returncode != 0:
-        if required:
-            index.errors.append(result.stderr.strip() or result.stdout.strip() or f"return code {result.returncode}")
-    else:
-        for meta in parse_subvolume_list(result.stdout, root):
-            index.add(meta)
+    direct_children = _add_local_scoped_list(index, ops, root, required=required)
 
-    readonly_result = ops.endpoint.run_argv(
-        ops.argv(["subvolume", "list", "-r", "-o", root]),
-        check=False, log_stderr=False, mirror_stderr=False,
-    )
-    if readonly_result.returncode == 0:
-        _mark_readonly_from_list(index, readonly_result.stdout, root)
+    # ``btrfs subvolume list -o ROOT`` stops at the first nested subvolume level.
+    # Managed layouts nest payloads inside date subvolumes
+    # (``snapshots/<date>/@`` and ``<cache_root>/<date>/@``), so list each
+    # existing direct child subvolume once as well. Without this, payloads are
+    # absent from the index and complete backups can never be proven.
+    for child in direct_children:
+        relative = PurePosixPath(child).relative_to(root).parts if is_under(child, root) else ()
+        if len(relative) == 1 and Path(child).is_dir():
+            _add_local_scoped_list(index, ops, child, required=required, within=root)
 
     if include_root:
         root_meta = ops.meta(root, name=Path(root).name, required=False)

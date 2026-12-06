@@ -682,6 +682,13 @@ class RestoreSnapshotTests(unittest.TestCase):
                 BtrfsIndex(config.source.cache_root, "local"),
             )
             source_ops = restore.BtrfsOps(restore.CommandEndpoint.local("source"), "sudo -n", "btrfs")
+            # No retained send-cache exists in this scenario. Answer the live
+            # cache probe like Btrfs would, without real sudo or btrfs-progs.
+            missing_cache = patch.object(
+                restore.BtrfsOps, "run", return_value=Completed(1, "", "ERROR: cannot find subvolume")
+            )
+            missing_cache.start()
+            self.addCleanup(missing_cache.stop)
             common, reason = restore._find_latest_common_parent(
                 config,
                 backups,
@@ -741,18 +748,22 @@ class RestoreSnapshotTests(unittest.TestCase):
                 BtrfsIndex(config.source.snapshot_root, "local"),
                 BtrfsIndex(config.source.cache_root, "local"),
             )
-            common, reason = restore._find_latest_common_parent(
-                config,
-                backups,
-                source,
-                {
-                    S1: backups[S1].os_identity,
-                    S2: restore.TimeshiftOsIdentity("different-os", "btrfs", "Ubuntu"),
-                },
-                state,
-                timeshift_ops=restore.BtrfsOps(restore.CommandEndpoint.local("source"), "sudo -n", "btrfs"),
-                timeshift_inventory=inventory,
-            )
+            # No retained send-cache exists; fake the live probe's miss.
+            with patch.object(
+                restore.BtrfsOps, "run", return_value=Completed(1, "", "ERROR: cannot find subvolume")
+            ):
+                common, reason = restore._find_latest_common_parent(
+                    config,
+                    backups,
+                    source,
+                    {
+                        S1: backups[S1].os_identity,
+                        S2: restore.TimeshiftOsIdentity("different-os", "btrfs", "Ubuntu"),
+                    },
+                    state,
+                    timeshift_ops=restore.BtrfsOps(restore.CommandEndpoint.local("source"), "sudo -n", "btrfs"),
+                    timeshift_inventory=inventory,
+                )
         self.assertEqual(common, S1)
         self.assertIn("exact state/Btrfs UUID proof", reason)
 

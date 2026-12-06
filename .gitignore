@@ -1,32 +1,165 @@
-# Ignore user/runtime config files by default
+# ---------------------------------------------------------------------------
+# Real user/runtime configuration (never commit real settings)
+# ---------------------------------------------------------------------------
 *.config
 *.toml
+config*.toml
+config*.local.*
+*.local.toml
 
-# Keep packaging metadata and all packaged example configs tracked
+# Keep packaging metadata and all packaged, sanitized example configs tracked
 !pyproject.toml
 !timeshift_btrfs_sync/data/example-config-*.toml
 !config.example.config
 !config.example.toml
+!config-example.toml
 !timeshift_btrfs_sync/data/config.example.toml
 !timeshift_btrfs_sync/data/config.restore-pull.example.toml
 !timeshift_btrfs_sync/data/config.remote-roundtrip.example.toml
 
-# Runtime logs
+# Environment files and local overrides
+.env
+.env.*
+!.env.example
+*.env
+!example.env
+
+# ---------------------------------------------------------------------------
+# Credentials, keys and certificates
+# ---------------------------------------------------------------------------
+*.password
+*.passphrase
+*.secret
+*.secrets
+*.token
+*.credentials
+credentials*
+secrets*
+!secrets.example*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ecdsa*
+id_ed25519*
+id_dsa*
+*.ppk
+wg*.conf
+*.ovpn
+.netrc
+.pgpass
+
+# ---------------------------------------------------------------------------
+# Runtime data: state, locks, PIDs, logs, databases, dumps
+# ---------------------------------------------------------------------------
+state.json
+*.state
+*.pid
+*.lock
+lock
 logs/
 **/logs/
+*.log
 *.succes
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.sql
+*.sql.gz
+send-cache/
+.ts-btrfs-sync/
 
-# Python/test/build cache files
+# Debug output and crash dumps
+debug/
+*.debug
+core
+core.[0-9]*
+*.core
+*.stackdump
+hs_err_pid*
+
+# ---------------------------------------------------------------------------
+# Backup, temporary and editor files
+# ---------------------------------------------------------------------------
+*.bak
+*.backup
+*.old
+*.orig
+*.rej
+*.tmp
+*.temp
+tmp/
+temp/
+*~
+*.swp
+*.swo
+.#*
+\#*#
+.DS_Store
+Thumbs.db
+
+# IDE / personal development settings
+.idea/
+.vscode/
+*.code-workspace
+*.sublime-project
+*.sublime-workspace
+.project
+.settings/
+
+# ---------------------------------------------------------------------------
+# Python, virtual environments, test and build caches
+# ---------------------------------------------------------------------------
 __pycache__/
 **/__pycache__/
 *.py[cod]
+.venv/
+venv/
+env/
+ENV/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+.cache/
 build/
 *.spec
 *.egg-info/
-dist/*
-!dist/ts-btrfs/
-dist/ts-btrfs/*
-!dist/ts-btrfs/ts-btrfs
+.eggs/
+
+# Generated binaries (build them locally with scripts/build_pyinstaller.py)
+dist/
+*.exe
+*.bin
+*.so
+*.o
+
+# Distribution archives
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.tar.xz
+*.tar.bz2
+*.7z
+*.whl
+
+# ---------------------------------------------------------------------------
+# Internal audit and personal verification reports (never distributed)
+# ---------------------------------------------------------------------------
+*AUDIT*.md
+*audit*.md
+*audit-report*
+*verification-report*
+RELEASE_VERIFICATION.md
+RELEASE_MANIFEST.json
+PRIVACY_CLEANUP.md
+REMOVED_NESTED_SOURCES.md

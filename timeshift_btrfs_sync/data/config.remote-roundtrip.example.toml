@@ -1,4 +1,4 @@
-# timeshift-btrfs-sync v0.2.9 config
+# timeshift-btrfs-sync v0.2.14 config
 # Profile: remote-roundtrip. Primary command: sync / restore.
 # Run on: Backup/destination host.
 # Backup direction: SSH Timeshift -> local backup.
@@ -46,7 +46,7 @@ prune_after_sync = false
 #   *.btrfs = btrfs send/receive status/verbose output and commands
 #   *.mbuffer = mbuffer progress/summary and transfer command header
 #   *.succes = final mail body: run name, sync summary, cleanup summary, transfer list
-log_dir = "/Backups/Kubuntu/timeshift-btrfs/.ts-btrfs-sync/logs"
+log_dir = "/mnt/backup/timeshift-btrfs/.ts-btrfs-sync/logs"
 
 
 # Optional internal metadata paths. Omit these to use defaults under target_root:
@@ -75,8 +75,8 @@ log_dir = "/Backups/Kubuntu/timeshift-btrfs/.ts-btrfs-sync/logs"
 # In real sync/prune, the lock-file parent is prepared before other sync/prune
 # paths are checked. Missing lock/helper folders try Btrfs subvolume creation
 # first, then mkdir fallback if Btrfs creation is not possible.
-# state_file = "/Backups/Kubuntu/timeshift-btrfs/.ts-btrfs-sync/state.json"
-# lock_file = "/Backups/Kubuntu/timeshift-btrfs/.ts-btrfs-sync/lock"
+# state_file = "/mnt/backup/timeshift-btrfs/.ts-btrfs-sync/state.json"
+# lock_file = "/mnt/backup/timeshift-btrfs/.ts-btrfs-sync/lock"
 
 # Remote round trip: SSH Timeshift source -> local backup -> the same SSH Timeshift target.
 # Run sync and restore on the backup machine; [ssh] identifies the Timeshift host.
@@ -105,7 +105,7 @@ port = 1883
 
 # Topic where JSON status messages are published.
 # Home Assistant can use this topic in an MQTT sensor or automation trigger.
-topic = "timeshift-btrfs-sync/kubuntu-timeshift/status"
+topic = "timeshift-btrfs-sync/example-timeshift/status"
 
 # Optional MQTT authentication. Use either password or password_file, not both.
 # username = "mqtt-user"
@@ -113,7 +113,7 @@ topic = "timeshift-btrfs-sync/kubuntu-timeshift/status"
 # password_file = "/root/.config/ts-btrfs-mqtt.password"
 
 # Optional fixed MQTT client id. Blank/omitted creates one from the local hostname.
-# client_id = "ts-btrfs-kubuntu-timeshift"
+# client_id = "ts-btrfs-example-timeshift"
 
 # MQTT publish options.
 # qos must be 0, 1, or 2. retain=true lets Home Assistant see the last known status
@@ -592,7 +592,7 @@ send_compressed_data = true
 #   ts-btrfs destroy-leftovers --config ./config.toml --delete-both --dry-run
 # Real deletion additionally requires --run, --i-understand-this-destroys-data,
 # and two typed confirmations.
-target_root = "/Backups/Kubuntu/timeshift-btrfs"
+target_root = "/mnt/backup/timeshift-btrfs"
 
 # Destination-side privilege prefix for Btrfs commands. Restore also uses it for read-only test, ls, and base64 while scanning backup date directories and reading state.json; it never runs a privileged shell.
 sudo = "sudo -n"

@@ -20,7 +20,7 @@ from .paths import is_same_or_under
 from .source import SourceRunner
 from .state import resolve_state_send_path, resolve_destination_path, snapshot_is_synced, refresh_state_metadata_and_report
 from .timeshift import SNAPSHOT_RE
-from .tree_ops import delete_subvolume_tree, discover_subvolume_tree, NativeCacheDeletionProof
+from .tree_ops import delete_subvolume_tree, discover_subvolume_tree, NativeCacheDeletionProof, _path_exists
 
 
 @dataclass(slots=True)
@@ -45,8 +45,21 @@ class RedundantCacheResult:
     skipped_reason: str = ""
 
 
-def refresh_repository_indexes(config: AppConfig, source: SourceRunner, built: inventory.SourceInventory) -> tuple[inventory.BtrfsIndex, dict]:
-    """Reuse scoped discovery so date-container children cannot be missing from reconciliation indexes."""
+def refresh_repository_indexes(
+    config: AppConfig,
+    source: SourceRunner,
+    built: inventory.SourceInventory,
+    *,
+    dry_run: bool = False,
+) -> tuple[inventory.BtrfsIndex, dict]:
+    """Reuse scoped discovery so date-container children cannot be missing from reconciliation indexes.
+
+    A dry-run preview before the first real run may find the app-created cache
+    root or destination ``snapshots`` root not created yet. Only in dry-run, and
+    only when an exact existence probe proves the root absent (not merely
+    unreadable), that root is represented as an empty missing index. Real runs
+    keep failing closed so an unmounted repository is never treated as empty.
+    """
 
     source_ops = BtrfsOps(CommandEndpoint.for_source(source), config.source.sudo, config.source.btrfs_command)
     source_uuid = None
@@ -55,7 +68,16 @@ def refresh_repository_indexes(config: AppConfig, source: SourceRunner, built: i
         if original.errors:
             raise RuntimeError("Incomplete source snapshot inventory; reconciliation/deletion refused: " + "; ".join(original.errors))
         built.snapshot_index = original
-    if config.source.cache_root:
+    cache_proven_absent = False
+    if dry_run and config.source.cache_root and built.cache_index is not None and built.cache_index.root_missing:
+        exists, _error = _path_exists(source_ops, config.source.cache_root)
+        cache_proven_absent = exists is False
+    if cache_proven_absent:
+        assert built.cache_index is not None
+        built.cache_index = inventory.BtrfsIndex(
+            root=built.cache_index.root, location=source_ops.endpoint.location, root_missing=True,
+        )
+    elif config.source.cache_root:
         built.cache_index, _records, _notes, cache_uuid, _device = _discover_repository(source_ops, config.source.cache_root)
         if built.cache_index.errors:
             raise RuntimeError("Incomplete source cache inventory; reconciliation/deletion refused: " + "; ".join(built.cache_index.errors))
@@ -64,7 +86,12 @@ def refresh_repository_indexes(config: AppConfig, source: SourceRunner, built: i
     if timeshift_uuid and source_uuid and timeshift_uuid.group(1).lower() != source_uuid.lower():
         raise RuntimeError("Timeshift filesystem UUID differs from configured source repository; reconciliation/deletion refused")
     target_ops = BtrfsOps(CommandEndpoint.local(), config.destination.sudo, config.destination.btrfs_command)
-    target, records, _notes, _uuid, _device = _discover_repository(target_ops, str(config.destination.target_root / "snapshots"))
+    snapshots_root = str(config.destination.target_root / "snapshots")
+    if dry_run:
+        exists, _error = _path_exists(target_ops, snapshots_root)
+        if exists is False:
+            return inventory.BtrfsIndex(root=snapshots_root, location="local", root_missing=True), {}
+    target, records, _notes, _uuid, _device = _discover_repository(target_ops, snapshots_root)
     if target.errors:
         raise RuntimeError("Incomplete destination inventory; reconciliation/deletion refused: " + "; ".join(target.errors))
     return target, records
@@ -81,7 +108,7 @@ def prepare_reconciliation(config: AppConfig, state: dict, *, dry_run: bool) -> 
         sudo=config.source.sudo, btrfs_command=config.source.btrfs_command,
         timeshift_command=config.source.timeshift_command, required=True,
     )
-    target, records = refresh_repository_indexes(config, source, built)
+    target, records = refresh_repository_indexes(config, source, built, dry_run=dry_run)
     _validate_destination_snapshot_layout(config, target)
     source_by_name = _snapshots_from_source_inventory(config, source, built)
     refresh_state_metadata_and_report(state, source_by_name.values(), config.state_file, dry_run=dry_run)
@@ -310,6 +337,17 @@ def destination_cleanup_candidates(config: AppConfig, state: dict, cache: invent
     return candidates
 
 
+def _dry_run_repository_not_created(context: ReconciliationContext, *, dry_run: bool) -> bool:
+    """Return True when a dry-run preview already proved the cache or destination root absent.
+
+    ``refresh_repository_indexes`` marks such roots ``root_missing`` only in
+    dry-run and only after an exact absence probe; there is nothing to clean yet.
+    """
+
+    cache = context.source_inventory.cache_index
+    return dry_run and ((cache is not None and cache.root_missing) or context.destination_index.root_missing)
+
+
 def cleanup_redundant_cache(config: AppConfig, state: dict, context: ReconciliationContext, *, dry_run: bool, yes_delete: bool, successful_sync: bool = False) -> RedundantCacheResult:
     """After successful sync, delete proven stale native cache dates no newer than the latest pair."""
 
@@ -326,6 +364,10 @@ def cleanup_redundant_cache(config: AppConfig, state: dict, context: Reconciliat
         print("Redundant cache cleanup: skipped; " + result.skipped_reason)
         if progress:
             progress.plan("cache", [])
+        return result
+    if _dry_run_repository_not_created(context, dry_run=dry_run):
+        result.skipped_reason = "source cache or destination repository does not exist yet (dry-run preview)"
+        print("Redundant cache cleanup: skipped; " + result.skipped_reason)
         return result
     # Paired retention ran first and may have removed dates from both sides.
     # Refresh the two physical views before trusting ownership or absence.
@@ -503,6 +545,8 @@ def cleanup_redundant_destination(config: AppConfig, state: dict, context: Recon
         result.skipped_reason = "requires a successful sync in this run"
     elif not config.source.cache_root:
         result.skipped_reason = "source cache_root is required to prove destination-only snapshots"
+    elif _dry_run_repository_not_created(context, dry_run=dry_run):
+        result.skipped_reason = "source cache or destination repository does not exist yet (dry-run preview)"
     if result.skipped_reason:
         print("Redundant destination cleanup: skipped; " + result.skipped_reason)
         if progress:

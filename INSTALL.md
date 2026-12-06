@@ -1,6 +1,6 @@
 # Installation
 
-Current source release: **0.2.9**. Run the direct Python launcher or install from the project root. The original `dist/ts-btrfs/ts-btrfs` is preserved unchanged and was documented as **0.1.84**. It cannot start as supplied because the archive lacks `_internal/libpython3.14.so.1.0` and its companion runtime directory; its version could not be verified. Use `python3 -m timeshift_btrfs_sync` or rebuild from this source with the dependencies below. The active package is timeshift_btrfs_sync/; project documentation and helpers live at the project root.
+Current source release: **0.2.14**. Run the direct Python launcher or install from the project root. The project ZIP contains no prebuilt executable; use `python3 -m timeshift_btrfs_sync`, install the package, or build an executable from this source with the dependencies below. The active package is timeshift_btrfs_sync/; project documentation and helpers live at the project root.
 
 Normal sync runs on the backup/destination machine. The Timeshift source is reached over SSH or selected locally. Restore may also run on the Timeshift machine and pull a backup repository over SSH when `[restore] mode = "ssh"` is selected. The selected endpoints need the commands and minimal permissions described in the README. `cat` and `id` are not run through sudo during normal discovery. The configured source account must have normal traversal/list/read permission for `<source.snapshot_root>/<date>/info.json`. When metadata access fails, the app reports the effective source account name and UID. Prefer a stable source Btrfs mount created by a privileged administrator in `/etc/fstab`, then grant that account narrow Unix mode or POSIX ACL access as documented in README.md.
 
@@ -113,7 +113,7 @@ Email notifications use Python standard library modules, so they need no extra P
 
 ## Create a config
 
-All eight complete examples are under `timeshift_btrfs_sync/data/`, including `config.example.toml`. Each has all 108 supported settings as active or commented assignments. The mailx options are in `[mail]`; optional credentials stay commented. See [CONFIG_PROFILE_AUDIT.md](CONFIG_PROFILE_AUDIT.md) for every key and each profile's host/path roles. The four restore-only templates disable automatic backup-time manual snapshots; restore safety snapshots remain explicitly opt-in.
+All eight complete examples are under `timeshift_btrfs_sync/data/`, including `config.example.toml`. Each has all 108 supported settings as active or commented assignments. The mailx options are in `[mail]`; optional credentials stay commented. See the Configuration and Config reference sections of [README.md](README.md) for every key and each profile's host/path roles. The four restore-only templates disable automatic backup-time manual snapshots; restore safety snapshots remain explicitly opt-in.
 
 `init-config` reads templates from the app version being invoked. Check `python3 -m timeshift_btrfs_sync --version` from this project root and compare `ts-btrfs --version` before generating; an older installed command retains its own templates. Use the current source command or install/rebuild this release. Config generation preserves an existing file unless `--force` is requested.
 
@@ -178,7 +178,7 @@ ts-btrfs list-snapshots --config ./restore.toml --workflow restore
 ts-btrfs list-snapshots --help
 ```
 
-The output always orders **Timeshift snapshots**, **cache_root snapshots**, then **target_root snapshots**, with independent device/space reports. `--include-timeshift` remains accepted but is no longer necessary. Without installation, run `python3 -m timeshift_btrfs_sync list-snapshots --config ./config.toml` from the new project root. The preserved original executable is older and does not contain this command; install current source or rebuild using the requirements/venv instructions below.
+The output always orders **Timeshift snapshots**, **cache_root snapshots**, then **target_root snapshots**, with independent device/space reports. `--include-timeshift` remains accepted but is no longer necessary. Without installation, run `python3 -m timeshift_btrfs_sync list-snapshots --config ./config.toml` from the new project root. An executable built from an older release may not contain this command; install current source or rebuild using the requirements/venv instructions below.
 
 `--workflow auto` uses restore hosts for `restore.mode = "ssh"` or `"ssh-target"`, otherwise backup hosts. Explicit `backup` follows source.mode and a local target; explicit `restore` follows both restore hosts. All eight supplied config profiles support this listing without new config keys.
 
@@ -385,7 +385,7 @@ When a writable Timeshift snapshot needs a read-only send-cache copy, the app fi
 
 ## Tracking packaged example configs in Git
 
-The root `.gitignore` allows `pyproject.toml` and all eight packaged examples. The current package contains no nested `.gitignore`. When copying over an older checkout, an obsolete `timeshift_btrfs_sync/.gitignore` can remain and its `*.toml` rule can override the root exceptions. Use a fresh checkout/release directory or remove that obsolete duplicate as described in NESTED_DOCUMENT_AUDIT.md.
+The root `.gitignore` allows `pyproject.toml` and all eight packaged examples. The current package contains no nested `.gitignore`. When copying over an older checkout, an obsolete `timeshift_btrfs_sync/.gitignore` can remain and its `*.toml` rule can override the root exceptions. Use a fresh checkout/release directory or remove that obsolete nested `timeshift_btrfs_sync/.gitignore` duplicate.
 
 To identify the actual ignore rule in your checkout:
 

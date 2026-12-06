@@ -14,7 +14,7 @@ The important performance/safety rule in this version is:
 from __future__ import annotations
 
 from pathlib import Path
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import os
 import tempfile
 from . import timeshift
@@ -233,6 +233,7 @@ class SyncRunSummary:
     skipped_by_floor: int
     already_synced: int
     snapshot_progress: dict | None = None
+    clock_skew_skipped: list[str] = field(default_factory=list)
 
 
 def format_duration(seconds: float) -> str:
@@ -320,6 +321,8 @@ def format_sync_summary(summary: SyncRunSummary, *, elapsed_seconds: float | Non
         f"  skipped by floor:  {summary.skipped_by_floor}",
         f"  transferred:       {summary.transferred}",
     ]
+    if summary.clock_skew_skipped:
+        lines.append(f"  NOT backed up:     {len(summary.clock_skew_skipped)} newer snapshot(s) below the floor (source clock skew)")
     if summary.snapshot_progress is not None:
         progress = summary.snapshot_progress
         if summary.dry_run:
@@ -1100,6 +1103,25 @@ def _ensure_source_send_path(
         cache_index=source_cache_index,
         original_index=source_snapshot_index,
     ).path
+
+def _received_payload_problem(received_meta: SubvolumeMeta | None, send_meta: SubvolumeMeta | None) -> str | None:
+    """Return why a just-received payload is not proven complete, or None when it is.
+
+    A finished ``btrfs receive`` leaves a read-only subvolume whose Received UUID
+    equals the send stream identity. Exit codes alone are not proof.
+    """
+
+    if received_meta is None:
+        return "received subvolume is missing or its Btrfs metadata could not be read"
+    if received_meta.readonly is not True:
+        return "received subvolume is not read-only (receive did not finish)"
+    if not received_meta.received_uuid:
+        return "received subvolume has no Received UUID"
+    expected = send_stream_uuid(send_meta) if send_meta is not None else None
+    if expected and received_meta.received_uuid != expected:
+        return f"Received UUID {received_meta.received_uuid} does not match send stream UUID {expected}"
+    return None
+
 
 def _cleanup_incomplete_destination_receive(
     config: AppConfig,
@@ -2251,6 +2273,79 @@ def _verify_sync_viability_before_manual_snapshot(
     _human_rule("----")
 
 
+def _clock_skew_unsynced_snapshots(
+    config: AppConfig,
+    state: dict,
+    source_by_name: dict[str, SnapshotMeta],
+    source_cache_index: inventory.BtrfsIndex | None,
+    floor_name: str | None,
+    skipped_names: set[str],
+) -> list[str]:
+    """Return floor-skipped, never-backed-up dates whose creation order contradicts their names.
+
+    Timestamp names follow the source wall clock. If that clock was ahead when
+    a snapshot was taken (wrong RTC, dual-boot time offset before NTP,
+    restored VM), later snapshots get older names and fall below the floor.
+    Btrfs subvolume IDs grow in creation order regardless of the clock. A
+    never-synced date created after some backed-up date with a *later* name is
+    therefore new data, not an old pruned snapshot, and would otherwise never be
+    backed up while the run reports success. Genuinely old snapshots were
+    created before every later-named snapshot and are never reported.
+    """
+
+    if not floor_name or not skipped_names:
+        return []
+    subvolumes = list(config.source.subvolumes)
+
+    def creation_ids(name: str) -> list[int]:
+        snapshot = source_by_name.get(name)
+        ids = [snapshot.subvolumes[sub].subvolume_id for sub in subvolumes
+               if snapshot and sub in snapshot.subvolumes and snapshot.subvolumes[sub].subvolume_id]
+        if not ids and config.source.cache_root and source_cache_index is not None:
+            # The original is gone; its cache was created even later, which
+            # only makes the comparison more conservative.
+            for sub in subvolumes:
+                cached = source_cache_index.meta(cache_child_path(config.source.cache_root, name, sub))
+                if cached and cached.subvolume_id:
+                    ids.append(cached.subvolume_id)
+        return ids
+
+    synced_first_id: dict[str, int] = {}
+    for name in state.get("snapshots", {}):
+        if snapshot_is_synced(state, name, subvolumes):
+            ids = creation_ids(name)
+            if ids:
+                synced_first_id[name] = min(ids)
+    found: list[str] = []
+    for name in sorted(skipped_names):
+        if name >= floor_name or name not in source_by_name or snapshot_is_synced(state, name, subvolumes):
+            continue
+        ids = creation_ids(name)
+        if len(ids) != len(subvolumes):
+            continue
+        later_named = [first for other, first in synced_first_id.items() if other > name]
+        if later_named and min(ids) > min(later_named):
+            found.append(name)
+    return found
+
+
+def _print_clock_skew_warning(config: AppConfig, floor_name: str, names: list[str]) -> None:
+    """Explain clock-skew-skipped snapshots and the exact recovery command."""
+
+    _human_blank()
+    print("WARNING: NEW SNAPSHOTS NOT BACKED UP (SOURCE CLOCK SKEW)")
+    print(f"  newest backup (sync floor): {floor_name}")
+    print("  These source snapshots were created AFTER that backup (Btrfs creation order),")
+    print("  but their timestamp names are older, so the normal sync skips them:")
+    for name in names:
+        print(f"    {name}")
+    print("  Cause: the source clock was ahead when the floor snapshot was created.")
+    print("  Fix the source clock, then back up each listed snapshot explicitly, for example:")
+    print(f"    ts-btrfs sync --config <config> --run --snapshot {names[-1]}")
+    print("  Snapshots created after the clock passes the floor time are synced normally again.")
+    _human_rule("----")
+
+
 def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | None = None, only_snapshot: str | None = None, only_missing: bool = True) -> SyncRunSummary:
     """Run one sync pass.
 
@@ -3100,6 +3195,16 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
             except Exception:
                 send_meta = None
 
+            receive_problem = _received_payload_problem(received_meta, send_meta)
+            if receive_problem:
+                raise SyncError(
+                    "Btrfs send/receive exited successfully, but the received payload could not be verified; "
+                    "it was NOT recorded as synced:\n"
+                    f"  destination: {dest_path}\n"
+                    f"  problem:     {receive_problem}\n"
+                    "The incomplete destination path is handled by cleanup_incomplete_receive on the next sync."
+                )
+
             mark_subvolume_synced(
                 state,
                 snapshot=snapshot,
@@ -3188,6 +3293,11 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
                     )
                     snapshot_queue = build_snapshot_queue(require_requested_snapshot=False)
 
+    clock_skew_skipped = _clock_skew_unsynced_snapshots(
+        config, state, source_by_name, source_cache_index, sync_floor_name, skipped_by_floor_names,
+    )
+    if clock_skew_skipped and sync_floor_name:
+        _print_clock_skew_warning(config, sync_floor_name, clock_skew_skipped)
     _human_rule("----")
     skipped_by_floor = len(skipped_by_floor_names)
     if skipped_by_floor:
@@ -3201,4 +3311,5 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
         skipped_by_floor=skipped_by_floor,
         already_synced=already_synced,
         snapshot_progress=progress.view(),
+        clock_skew_skipped=clock_skew_skipped,
     )

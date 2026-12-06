@@ -189,6 +189,9 @@ def run_local(
     proc = subprocess.run(
         cmd,
         input=input_text,
+        # Never let a child (notably ssh) read the app's own stdin: it would
+        # swallow typed or piped confirmations meant for the app's prompts.
+        stdin=subprocess.DEVNULL if input_text is None else None,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -390,6 +393,7 @@ def stream_pipeline(
     # main thread waits for another process to finish.
     left = subprocess.Popen(
         left_cmd,
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         env=_merged_env(left_env),

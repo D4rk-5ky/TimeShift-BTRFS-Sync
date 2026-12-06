@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, field
+from dataclasses import dataclass, field
 from pathlib import Path
 from .paths import normalize_source_path as _normalize_source_path, is_same_or_under as _source_path_is_same_or_under
 from typing import Any
@@ -285,7 +285,7 @@ def _optional_str(table: dict[str, Any], key: str) -> str | None:
 def _positive_int(value: Any, field_name: str, default: int | None = None) -> int | None:
     if value is None:
         return default
-    if isinstance(value, int) and value > 0:
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
         return value
     raise ConfigError(f"{field_name} must be a positive integer")
 
@@ -316,7 +316,7 @@ def _as_bool(value: Any, field_name: str, default: bool) -> bool:
 def _as_int(value: Any, field_name: str, default: int | None) -> int | None:
     if value is None:
         return default
-    if not isinstance(value, int) or value < 0:
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
         raise ConfigError(f"{field_name} must be a non-negative integer")
     return value
 
@@ -448,9 +448,34 @@ def load_config(path: str | Path) -> AppConfig:
         send_proto=_int(source_raw, "source", "send_proto", None),
     )
 
+    if not snapshot_root.startswith("/"):
+        raise ConfigError("source.snapshot_root must be an absolute path")
+    if cache_root and not cache_root.startswith("/"):
+        raise ConfigError(
+            "source.cache_root must be an absolute path; a relative path would bypass the "
+            "snapshot_root containment check and depend on the working directory"
+        )
+    if cache_root and _source_path_is_same_or_under(snapshot_root, cache_root):
+        raise ConfigError(
+            "source.snapshot_root must not be inside source.cache_root. Deleting or cleaning the "
+            "app-owned cache tree would otherwise include Timeshift-owned snapshots."
+        )
+
     destination_raw = _table(raw, "destination")
     _reject_unknown_keys(destination_raw, "[destination]", DESTINATION_KEYS)
     target_root = _as_path(destination_raw.get("target_root"), "destination.target_root")
+    if not target_root.is_absolute():
+        raise ConfigError("destination.target_root must be an absolute path")
+    if source_mode == "local":
+        # In local mode both repositories live on this machine, so path overlap is real.
+        target_text = _normalize_source_path(str(target_root))
+        for label, other in (("source.snapshot_root", snapshot_root), ("source.cache_root", cache_root)):
+            if other and (_source_path_is_same_or_under(target_text, other)
+                          or _source_path_is_same_or_under(other, target_text)):
+                raise ConfigError(
+                    f"destination.target_root must not overlap {label} when source.mode = 'local' "
+                    f"({target_text} vs {other}); backup cleanup could otherwise reach source data"
+                )
     destination = DestinationConfig(
         target_root=target_root,
         sudo=str(destination_raw.get("sudo", "sudo -n")),
@@ -518,7 +543,7 @@ def load_config(path: str | Path) -> AppConfig:
     _reject_unknown_keys(mqtt_raw, "[mqtt]", MQTT_KEYS)
     mqtt_port = _positive_int(mqtt_raw.get("port"), "mqtt.port", 1883)
     mqtt_qos = mqtt_raw.get("qos", 0)
-    if not isinstance(mqtt_qos, int) or mqtt_qos not in {0, 1, 2}:
+    if type(mqtt_qos) is not int or mqtt_qos not in {0, 1, 2}:
         raise ConfigError("mqtt.qos must be 0, 1, or 2")
     mqtt_timeout = _positive_int(mqtt_raw.get("timeout"), "mqtt.timeout", 10)
     mqtt_password = _optional_str(mqtt_raw, "password")
@@ -589,7 +614,7 @@ def load_config(path: str | Path) -> AppConfig:
     mail_port = _positive_int(mail_raw.get("smtp_port"), "mail.smtp_port", 587)
     mail_timeout = _positive_int(mail_raw.get("timeout"), "mail.timeout", 10)
     mail_max_attachment_bytes = mail_raw.get("max_attachment_bytes", 0)
-    if not isinstance(mail_max_attachment_bytes, int) or mail_max_attachment_bytes < 0:
+    if type(mail_max_attachment_bytes) is not int or mail_max_attachment_bytes < 0:
         raise ConfigError("mail.max_attachment_bytes must be a non-negative integer")
     mail_password = _optional_str(mail_raw, "password")
     mail_password_file = _optional_str(mail_raw, "password_file")

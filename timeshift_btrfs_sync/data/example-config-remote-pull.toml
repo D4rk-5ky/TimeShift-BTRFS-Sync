@@ -1,4 +1,4 @@
-# timeshift-btrfs-sync v0.2.9 config
+# timeshift-btrfs-sync v0.2.14 config
 # Profile: remote-pull. Primary command: sync.
 # Run on: Backup/destination host.
 # Backup direction: SSH Timeshift -> local backup.
@@ -106,7 +106,7 @@ port = 1883
 
 # Topic where JSON status messages are published.
 # Home Assistant can use this topic in an MQTT sensor or automation trigger.
-topic = "timeshift-btrfs-sync/kubuntu-timeshift/status"
+topic = "timeshift-btrfs-sync/example-timeshift/status"
 
 # Optional MQTT authentication. Use either password or password_file, not both.
 # username = "mqtt-user"
@@ -114,7 +114,7 @@ topic = "timeshift-btrfs-sync/kubuntu-timeshift/status"
 # password_file = "/root/.config/ts-btrfs-mqtt.password"
 
 # Optional fixed MQTT client id. Blank/omitted creates one from the local hostname.
-# client_id = "ts-btrfs-kubuntu-timeshift"
+# client_id = "ts-btrfs-example-timeshift"
 
 # MQTT publish options.
 # qos must be 0, 1, or 2. retain=true lets Home Assistant see the last known status

@@ -1,3 +1,8 @@
+# Home Assistant automation EXAMPLE for TimeShift-BTRFS-Sync.
+# Every REPLACE_WITH_* value, entity ID, MQTT topic and payload below is a
+# placeholder. Replace them with your own Home Assistant entities, device IDs,
+# MQTT listener topic and backup job topics before importing this automation.
+# Remove machine blocks you do not need. The schedule trigger starts disabled.
 alias: TimeShift-BTRFS-Sync - Sequential Backup Queue - With continue on failure
 description: >-
   Starts each Timeshift BTRFS backup sequentially. If a machine does not come
@@ -6,76 +11,76 @@ description: >-
   Regardless of the result, the queue continues with the next enabled machine.
 triggers:
   - trigger: time
-    at: sensor.daily_backup_cheapest_start
-    id: cheapest_start
+    at: sensor.example_backup_start_time
+    id: scheduled_start
     weekday:
-      - fri
+      - sun
     enabled: false
   - trigger: mqtt
-    id: zotac_backup_sequence_complete
+    id: manual_queue_start
     options:
-      topic: homeassistant/timeshift-btrfs-sync/start
-      payload: start_friday_queue
+      topic: example/timeshift-btrfs-sync/start
+      payload: start_backup_queue
 conditions: []
 actions:
-  - alias: 1. Zotac RI531 backup
+  - alias: 1. Machine 1 backup
     sequence:
-      - alias: Power on Zotac using WOL or smart plug
+      - alias: Power on Machine 1 using Wake-on-LAN or smart plug
         action: switch.turn_on
         continue_on_error: true
         target:
-          entity_id: switch.zotac_ri531_lubuntults
+          entity_id: switch.example_machine_1_power
         data: {}
-      - alias: Wait for Zotac only if it is currently offline
+      - alias: Wait for Machine 1 only if it is currently offline
         if:
           - condition: not
             conditions:
               - condition: device
                 type: is_connected
-                device_id: 429e6b233c3b269d08222a5073928fb4
-                entity_id: 91ac008a7d106ee6ddf4d24f8fe5f1a2
+                device_id: REPLACE_WITH_MACHINE_1_DEVICE_ID
+                entity_id: REPLACE_WITH_MACHINE_1_CONNECTIVITY_ENTITY_ID
                 domain: binary_sensor
         then:
-          - alias: Wait up to 20 minutes for Zotac
+          - alias: Wait up to 20 minutes for Machine 1
             wait_for_trigger:
               - trigger: device
                 type: connected
-                device_id: 429e6b233c3b269d08222a5073928fb4
-                entity_id: 91ac008a7d106ee6ddf4d24f8fe5f1a2
+                device_id: REPLACE_WITH_MACHINE_1_DEVICE_ID
+                entity_id: REPLACE_WITH_MACHINE_1_CONNECTIVITY_ENTITY_ID
                 domain: binary_sensor
             timeout: '00:20:00'
             continue_on_timeout: true
-      - alias: Run Zotac backup only if Zotac is online
+      - alias: Run Machine 1 backup only if Machine 1 is online
         if:
           - condition: device
             type: is_connected
-            device_id: 429e6b233c3b269d08222a5073928fb4
-            entity_id: 91ac008a7d106ee6ddf4d24f8fe5f1a2
+            device_id: REPLACE_WITH_MACHINE_1_DEVICE_ID
+            entity_id: REPLACE_WITH_MACHINE_1_CONNECTIVITY_ENTITY_ID
             domain: binary_sensor
         then:
-          - alias: Allow Zotac services to finish starting
+          - alias: Allow Machine 1 services to finish starting
             delay:
               hours: 0
               minutes: 5
               seconds: 0
               milliseconds: 0
-          - alias: Start Zotac backup
+          - alias: Start Machine 1 backup
             action: mqtt.publish
             continue_on_error: true
             data:
               evaluate_payload: false
               qos: 0
               retain: false
-              topic: homeassistant/mqtt-listener/asusn14e
-              payload: timeshift-zotac-ri531
-          - alias: Wait for Zotac backup result
+              topic: example/mqtt-listener/REPLACE_WITH_LISTENER_HOST
+              payload: timeshift-machine-1
+          - alias: Wait for Machine 1 backup result
             wait_for_trigger:
               - trigger: mqtt
                 topic: >-
-                  homeassistant/timeshift-btrfs-sync/zotac-ri531-timeshift/status
+                  example/timeshift-btrfs-sync/machine-1/status
             timeout: '12:00:00'
             continue_on_timeout: true
-          - alias: Read Zotac backup result
+          - alias: Read Machine 1 backup result
             variables:
               backup_status: |-
                 {% if wait.trigger is none %}
@@ -91,7 +96,7 @@ actions:
                      | string
                      | lower }}
                 {% endif %}
-          - alias: Handle Zotac backup result
+          - alias: Handle Machine 1 backup result
             choose:
               - conditions:
                   - condition: template
@@ -100,13 +105,13 @@ actions:
                          ['success', 'successful', 'ok',
                           'complete', 'completed'] }}
                 sequence:
-                  - alias: Report Zotac backup success
+                  - alias: Report Machine 1 backup success
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ✅ Backup completed - Zotac RI531
+                      title: ✅ Backup completed - Machine 1
                       message: |-
-                        Zotac RI531 Timeshift backup completed successfully.
+                        Machine 1 Timeshift backup completed successfully.
                         The queue will continue with the next backup.
                       data:
                         priority: 0
@@ -117,13 +122,13 @@ actions:
                       {{ backup_status in
                          ['failure', 'failed', 'fail', 'error'] }}
                 sequence:
-                  - alias: Report Zotac backup failure
+                  - alias: Report Machine 1 backup failure
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ❌ Backup failed - Zotac RI531
+                      title: ❌ Backup failed - Machine 1
                       message: |-
-                        Zotac RI531 reported backup status: {{ backup_status }}.
+                        Machine 1 reported backup status: {{ backup_status }}.
                         The queue will continue with the next backup.
                       data:
                         priority: 0
@@ -132,13 +137,13 @@ actions:
                   - condition: template
                     value_template: '{{ backup_status == ''timeout'' }}'
                 sequence:
-                  - alias: Report Zotac backup timeout
+                  - alias: Report Machine 1 backup timeout
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ⚠️ Backup timed out - Zotac RI531
+                      title: ⚠️ Backup timed out - Machine 1
                       message: >-
-                        Zotac RI531 did not report an MQTT result within 12
+                        Machine 1 did not report an MQTT result within 12
                         hours.
 
                         The queue will continue with the next backup.
@@ -154,13 +159,13 @@ actions:
                           'failure', 'failed', 'fail', 'error',
                           'timeout'] }}
                 sequence:
-                  - alias: Report unknown Zotac result
+                  - alias: Report unknown Machine 1 result
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ⚠️ Unknown backup result - Zotac RI531
+                      title: ⚠️ Unknown backup result - Machine 1
                       message: >-
-                        Zotac RI531 returned the MQTT status: {{ backup_status
+                        Machine 1 returned the MQTT status: {{ backup_status
                         }}.
 
                         The queue will continue with the next backup.
@@ -168,13 +173,13 @@ actions:
                         priority: 0
                         sound: pushover
         else:
-          - alias: Report skipped Zotac backup
+          - alias: Report skipped Machine 1 backup
             action: notify.pushover
             continue_on_error: true
             data:
-              title: ⚠️ Backup skipped - Zotac RI531
+              title: ⚠️ Backup skipped - Machine 1
               message: >-
-                Zotac RI531 did not become available within 20 minutes.
+                Machine 1 did not become available within 20 minutes.
 
                 Its backup has been skipped and the queue will continue with the
                 next machine.
@@ -184,56 +189,56 @@ actions:
       - alias: Delay before next backup
         delay: '00:01:00'
     continue_on_error: true
-  - alias: 2. Kubuntu BTRFS RAID0 backup
+  - alias: 2. Machine 2 backup
     enabled: false
     sequence:
-      - alias: 'OPTIONAL: Power on Kubuntu using WOL or smart plug'
+      - alias: 'OPTIONAL: Power on Machine 2 using Wake-on-LAN or smart plug'
         enabled: false
         action: switch.turn_on
         continue_on_error: true
         target:
-          entity_id: switch.replace_with_kubuntu_power_switch
-      - alias: 'OPTIONAL: Wait for Kubuntu only if Ping is currently offline'
+          entity_id: switch.example_machine_2_power
+      - alias: 'OPTIONAL: Wait for Machine 2 only if Ping is currently offline'
         enabled: false
         if:
           - condition: not
             conditions:
               - condition: state
-                entity_id: binary_sensor.replace_with_kubuntu_ping
+                entity_id: binary_sensor.example_machine_2_ping
                 state: 'on'
         then:
-          - alias: Wait up to 20 minutes for Kubuntu Ping
+          - alias: Wait up to 20 minutes for Machine 2 Ping
             wait_for_trigger:
               - trigger: state
-                entity_id: binary_sensor.replace_with_kubuntu_ping
+                entity_id: binary_sensor.example_machine_2_ping
                 to: 'on'
             timeout: '00:20:00'
             continue_on_timeout: true
-      - alias: Run Kubuntu backup only if Kubuntu is online
+      - alias: Run Machine 2 backup only if Machine 2 is online
         if:
           - condition: state
-            entity_id: binary_sensor.replace_with_kubuntu_ping
+            entity_id: binary_sensor.example_machine_2_ping
             state: 'on'
         then:
           - alias: 'OPTIONAL: Fixed boot delay when Ping is not used'
             enabled: false
             delay: '00:05:00'
-          - alias: Start Kubuntu backup
+          - alias: Start Machine 2 backup
             action: mqtt.publish
             continue_on_error: true
             data:
               evaluate_payload: false
               qos: 0
               retain: false
-              topic: homeassistant/mqtt-listener/asusn14e
-              payload: timeshift-kubuntu
-          - alias: Wait for Kubuntu backup result
+              topic: example/mqtt-listener/REPLACE_WITH_LISTENER_HOST
+              payload: timeshift-machine-2
+          - alias: Wait for Machine 2 backup result
             wait_for_trigger:
               - trigger: mqtt
-                topic: homeassistant/timeshift-btrfs-sync/kubuntu-timeshift/status
+                topic: example/timeshift-btrfs-sync/machine-2/status
             timeout: '12:00:00'
             continue_on_timeout: true
-          - alias: Read Kubuntu backup result
+          - alias: Read Machine 2 backup result
             variables:
               backup_status: |-
                 {% if wait.trigger is none %}
@@ -249,7 +254,7 @@ actions:
                      | string
                      | lower }}
                 {% endif %}
-          - alias: Handle Kubuntu backup result
+          - alias: Handle Machine 2 backup result
             choose:
               - conditions:
                   - condition: template
@@ -258,13 +263,13 @@ actions:
                          ['success', 'successful', 'ok',
                           'complete', 'completed'] }}
                 sequence:
-                  - alias: Report Kubuntu backup success
+                  - alias: Report Machine 2 backup success
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ✅ Backup completed - Kubuntu BTRFS RAID0
+                      title: ✅ Backup completed - Machine 2
                       message: >-
-                        Kubuntu BTRFS RAID0 Timeshift backup completed
+                        Machine 2 Timeshift backup completed
                         successfully.
 
                         The queue will continue with the next backup.
@@ -277,13 +282,13 @@ actions:
                       {{ backup_status in
                          ['failure', 'failed', 'fail', 'error'] }}
                 sequence:
-                  - alias: Report Kubuntu backup failure
+                  - alias: Report Machine 2 backup failure
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ❌ Backup failed - Kubuntu BTRFS RAID0
+                      title: ❌ Backup failed - Machine 2
                       message: >-
-                        Kubuntu BTRFS RAID0 reported backup status: {{
+                        Machine 2 reported backup status: {{
                         backup_status }}.
 
                         The queue will continue with the next backup.
@@ -294,13 +299,13 @@ actions:
                   - condition: template
                     value_template: '{{ backup_status == ''timeout'' }}'
                 sequence:
-                  - alias: Report Kubuntu backup timeout
+                  - alias: Report Machine 2 backup timeout
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ⚠️ Backup timed out - Kubuntu BTRFS RAID0
+                      title: ⚠️ Backup timed out - Machine 2
                       message: >-
-                        Kubuntu BTRFS RAID0 did not report an MQTT result within
+                        Machine 2 did not report an MQTT result within
                         12 hours.
 
                         The queue will continue with the next backup.
@@ -316,13 +321,13 @@ actions:
                           'failure', 'failed', 'fail', 'error',
                           'timeout'] }}
                 sequence:
-                  - alias: Report unknown Kubuntu result
+                  - alias: Report unknown Machine 2 result
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ⚠️ Unknown backup result - Kubuntu BTRFS RAID0
+                      title: ⚠️ Unknown backup result - Machine 2
                       message: >-
-                        Kubuntu BTRFS RAID0 returned the MQTT status: {{
+                        Machine 2 returned the MQTT status: {{
                         backup_status }}.
 
                         The queue will continue with the next backup.
@@ -330,13 +335,13 @@ actions:
                         priority: 0
                         sound: pushover
         else:
-          - alias: Report skipped Kubuntu backup
+          - alias: Report skipped Machine 2 backup
             action: notify.pushover
             continue_on_error: true
             data:
-              title: ⚠️ Backup skipped - Kubuntu BTRFS RAID0
+              title: ⚠️ Backup skipped - Machine 2
               message: >-
-                Kubuntu BTRFS RAID0 is not online.
+                Machine 2 is not online.
 
                 Its backup has been skipped and the queue will continue with the
                 next machine.
@@ -346,56 +351,56 @@ actions:
       - alias: Delay before next backup
         delay: '00:01:00'
     continue_on_error: true
-  - alias: 3. Ubuntu Timeshift backup
+  - alias: 3. Machine 3 backup
     enabled: false
     sequence:
-      - alias: 'OPTIONAL: Power on Ubuntu using WOL or smart plug'
+      - alias: 'OPTIONAL: Power on Machine 3 using Wake-on-LAN or smart plug'
         enabled: false
         action: switch.turn_on
         continue_on_error: true
         target:
-          entity_id: switch.replace_with_ubuntu_power_switch
-      - alias: 'OPTIONAL: Wait for Ubuntu only if Ping is currently offline'
+          entity_id: switch.example_machine_3_power
+      - alias: 'OPTIONAL: Wait for Machine 3 only if Ping is currently offline'
         enabled: false
         if:
           - condition: not
             conditions:
               - condition: state
-                entity_id: binary_sensor.replace_with_ubuntu_ping
+                entity_id: binary_sensor.example_machine_3_ping
                 state: 'on'
         then:
-          - alias: Wait up to 20 minutes for Ubuntu Ping
+          - alias: Wait up to 20 minutes for Machine 3 Ping
             wait_for_trigger:
               - trigger: state
-                entity_id: binary_sensor.replace_with_ubuntu_ping
+                entity_id: binary_sensor.example_machine_3_ping
                 to: 'on'
             timeout: '00:20:00'
             continue_on_timeout: true
-      - alias: Run Ubuntu backup only if Ubuntu is online
+      - alias: Run Machine 3 backup only if Machine 3 is online
         if:
           - condition: state
-            entity_id: binary_sensor.replace_with_ubuntu_ping
+            entity_id: binary_sensor.example_machine_3_ping
             state: 'on'
         then:
           - alias: 'OPTIONAL: Fixed boot delay when Ping is not used'
             enabled: false
             delay: '00:05:00'
-          - alias: Start Ubuntu backup
+          - alias: Start Machine 3 backup
             action: mqtt.publish
             continue_on_error: true
             data:
               evaluate_payload: false
               qos: 0
               retain: false
-              topic: homeassistant/mqtt-listener/asusn14e
-              payload: timeshift-ubuntu
-          - alias: Wait for Ubuntu backup result
+              topic: example/mqtt-listener/REPLACE_WITH_LISTENER_HOST
+              payload: timeshift-machine-3
+          - alias: Wait for Machine 3 backup result
             wait_for_trigger:
               - trigger: mqtt
-                topic: homeassistant/timeshift-btrfs-sync/ubuntu-timeshift/status
+                topic: example/timeshift-btrfs-sync/machine-3/status
             timeout: '12:00:00'
             continue_on_timeout: true
-          - alias: Read Ubuntu backup result
+          - alias: Read Machine 3 backup result
             variables:
               backup_status: |-
                 {% if wait.trigger is none %}
@@ -411,7 +416,7 @@ actions:
                      | string
                      | lower }}
                 {% endif %}
-          - alias: Handle Ubuntu backup result
+          - alias: Handle Machine 3 backup result
             choose:
               - conditions:
                   - condition: template
@@ -420,13 +425,13 @@ actions:
                          ['success', 'successful', 'ok',
                           'complete', 'completed'] }}
                 sequence:
-                  - alias: Report Ubuntu backup success
+                  - alias: Report Machine 3 backup success
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ✅ Backup completed - Ubuntu Timeshift
+                      title: ✅ Backup completed - Machine 3
                       message: |-
-                        Ubuntu Timeshift backup completed successfully.
+                        Machine 3 backup completed successfully.
                         The queue will continue with the next backup.
                       data:
                         priority: 0
@@ -437,13 +442,13 @@ actions:
                       {{ backup_status in
                          ['failure', 'failed', 'fail', 'error'] }}
                 sequence:
-                  - alias: Report Ubuntu backup failure
+                  - alias: Report Machine 3 backup failure
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ❌ Backup failed - Ubuntu Timeshift
+                      title: ❌ Backup failed - Machine 3
                       message: >-
-                        Ubuntu Timeshift reported backup status: {{
+                        Machine 3 reported backup status: {{
                         backup_status }}.
 
                         The queue will continue with the next backup.
@@ -454,13 +459,13 @@ actions:
                   - condition: template
                     value_template: '{{ backup_status == ''timeout'' }}'
                 sequence:
-                  - alias: Report Ubuntu backup timeout
+                  - alias: Report Machine 3 backup timeout
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ⚠️ Backup timed out - Ubuntu Timeshift
+                      title: ⚠️ Backup timed out - Machine 3
                       message: >-
-                        Ubuntu Timeshift did not report an MQTT result within 12
+                        Machine 3 did not report an MQTT result within 12
                         hours.
 
                         The queue will continue with the next backup.
@@ -476,13 +481,13 @@ actions:
                           'failure', 'failed', 'fail', 'error',
                           'timeout'] }}
                 sequence:
-                  - alias: Report unknown Ubuntu result
+                  - alias: Report unknown Machine 3 result
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ⚠️ Unknown backup result - Ubuntu Timeshift
+                      title: ⚠️ Unknown backup result - Machine 3
                       message: >-
-                        Ubuntu Timeshift returned the MQTT status: {{
+                        Machine 3 returned the MQTT status: {{
                         backup_status }}.
 
                         The queue will continue with the next backup.
@@ -490,13 +495,13 @@ actions:
                         priority: 0
                         sound: pushover
         else:
-          - alias: Report skipped Ubuntu backup
+          - alias: Report skipped Machine 3 backup
             action: notify.pushover
             continue_on_error: true
             data:
-              title: ⚠️ Backup skipped - Ubuntu Timeshift
+              title: ⚠️ Backup skipped - Machine 3
               message: >-
-                Ubuntu Timeshift is not online.
+                Machine 3 is not online.
 
                 Its backup has been skipped and the queue will continue with the
                 next machine.
@@ -506,34 +511,34 @@ actions:
       - alias: Delay before next backup
         delay: '00:01:00'
     continue_on_error: true
-  - alias: 4. MSI Z170 Gaming M7 backup
+  - alias: 4. Machine 4 backup
     sequence:
-      - alias: 'OPTIONAL: Power on MSI Z170 using WOL or smart plug'
+      - alias: 'OPTIONAL: Power on Machine 4 using Wake-on-LAN or smart plug'
         enabled: true
         action: switch.turn_on
         continue_on_error: true
         target:
-          entity_id: switch.ikea_inspelning_z2m_1
-      - alias: 'OPTIONAL: Wait for MSI Z170 only if Ping is currently offline'
+          entity_id: switch.example_machine_4_power
+      - alias: 'OPTIONAL: Wait for Machine 4 only if Ping is currently offline'
         enabled: true
         if:
           - condition: not
             conditions:
               - condition: state
-                entity_id: binary_sensor.acer_predator_test_pc
+                entity_id: binary_sensor.example_machine_4_online
                 state: 'on'
         then:
-          - alias: Wait up to 20 minutes for MSI Z170 Ping
+          - alias: Wait up to 20 minutes for Machine 4 Ping
             wait_for_trigger:
               - trigger: state
-                entity_id: binary_sensor.acer_predator_test_pc
+                entity_id: binary_sensor.example_machine_4_online
                 to: 'on'
             timeout: '00:20:00'
             continue_on_timeout: true
-      - alias: Run MSI Z170 backup only if machine is online
+      - alias: Run Machine 4 backup only if machine is online
         if:
           - condition: state
-            entity_id: binary_sensor.acer_predator_test_pc
+            entity_id: binary_sensor.example_machine_4_online
             state: 'on'
         then:
           - delay:
@@ -544,22 +549,22 @@ actions:
           - alias: 'OPTIONAL: Fixed boot delay when Ping is not used'
             enabled: false
             delay: '00:05:00'
-          - alias: Start MSI Z170 backup
+          - alias: Start Machine 4 backup
             action: mqtt.publish
             continue_on_error: true
             data:
               evaluate_payload: false
               qos: 0
               retain: false
-              topic: homeassistant/mqtt-listener/asusn14e
-              payload: timeshift-msi-z170-gaming-m7
-          - alias: Wait for MSI Z170 backup result
+              topic: example/mqtt-listener/REPLACE_WITH_LISTENER_HOST
+              payload: timeshift-machine-4
+          - alias: Wait for Machine 4 backup result
             wait_for_trigger:
               - trigger: mqtt
-                topic: homeassistant/timeshift-btrfs-sync/MSI-Z170-Gaming-M7/status
+                topic: example/timeshift-btrfs-sync/machine-4/status
             timeout: '12:00:00'
             continue_on_timeout: true
-          - alias: Read MSI Z170 backup result
+          - alias: Read Machine 4 backup result
             variables:
               backup_status: |-
                 {% if wait.trigger is none %}
@@ -575,7 +580,7 @@ actions:
                      | string
                      | lower }}
                 {% endif %}
-          - alias: Handle MSI Z170 backup result
+          - alias: Handle Machine 4 backup result
             choose:
               - conditions:
                   - condition: template
@@ -584,13 +589,13 @@ actions:
                          ['success', 'successful', 'ok',
                           'complete', 'completed'] }}
                 sequence:
-                  - alias: Report MSI Z170 backup success
+                  - alias: Report Machine 4 backup success
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ✅ Backup completed - MSI Z170 Gaming M7
+                      title: ✅ Backup completed - Machine 4
                       message: >-
-                        MSI Z170 Gaming M7 Timeshift backup completed
+                        Machine 4 Timeshift backup completed
                         successfully.
 
                         The queue will continue with the next backup.
@@ -603,13 +608,13 @@ actions:
                       {{ backup_status in
                          ['failure', 'failed', 'fail', 'error'] }}
                 sequence:
-                  - alias: Report MSI Z170 backup failure
+                  - alias: Report Machine 4 backup failure
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ❌ Backup failed - MSI Z170 Gaming M7
+                      title: ❌ Backup failed - Machine 4
                       message: >-
-                        MSI Z170 Gaming M7 reported backup status: {{
+                        Machine 4 reported backup status: {{
                         backup_status }}.
 
                         The queue will continue with the next backup.
@@ -620,13 +625,13 @@ actions:
                   - condition: template
                     value_template: '{{ backup_status == ''timeout'' }}'
                 sequence:
-                  - alias: Report MSI Z170 backup timeout
+                  - alias: Report Machine 4 backup timeout
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ⚠️ Backup timed out - MSI Z170 Gaming M7
+                      title: ⚠️ Backup timed out - Machine 4
                       message: >-
-                        MSI Z170 Gaming M7 did not report an MQTT result within
+                        Machine 4 did not report an MQTT result within
                         12 hours.
 
                         The queue will continue with the next backup.
@@ -642,13 +647,13 @@ actions:
                           'failure', 'failed', 'fail', 'error',
                           'timeout'] }}
                 sequence:
-                  - alias: Report unknown MSI Z170 result
+                  - alias: Report unknown Machine 4 result
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ⚠️ Unknown backup result - MSI Z170 Gaming M7
+                      title: ⚠️ Unknown backup result - Machine 4
                       message: >-
-                        MSI Z170 Gaming M7 returned the MQTT status: {{
+                        Machine 4 returned the MQTT status: {{
                         backup_status }}.
 
                         The queue will continue with the next backup.
@@ -656,13 +661,13 @@ actions:
                         priority: 0
                         sound: pushover
         else:
-          - alias: Report skipped MSI Z170 backup
+          - alias: Report skipped Machine 4 backup
             action: notify.pushover
             continue_on_error: true
             data:
-              title: ⚠️ Backup skipped - MSI Z170 Gaming M7
+              title: ⚠️ Backup skipped - Machine 4
               message: >-
-                MSI Z170 Gaming M7 did not become available within 20 minutes.
+                Machine 4 did not become available within 20 minutes.
 
                 Its backup has been skipped and the queue will continue with the
                 next machine.
@@ -672,36 +677,36 @@ actions:
       - alias: Delay before next backup
         delay: '00:01:00'
     continue_on_error: true
-  - alias: 5. MSI Z87 G43 Gaming backup
+  - alias: 5. Machine 5 backup
     sequence:
-      - alias: 'OPTIONAL: Power on MSI Z87 using WOL or smart plug'
+      - alias: 'OPTIONAL: Power on Machine 5 using Wake-on-LAN or smart plug'
         enabled: true
         action: switch.turn_on
         continue_on_error: true
         target:
-          entity_id: switch.msi_z87_g43_gaming
-      - alias: 'OPTIONAL: Wait for MSI Z87 only if online entity is currently offline'
+          entity_id: switch.example_machine_5_power
+      - alias: 'OPTIONAL: Wait for Machine 5 only if online entity is currently offline'
         enabled: true
         if:
           - condition: not
             conditions:
               - condition: state
-                entity_id: switch.msi_z87_g43_gaming
+                entity_id: switch.example_machine_5_power
                 state: 'on'
         then:
-          - alias: Wait up to 20 minutes for MSI Z87
+          - alias: Wait up to 20 minutes for Machine 5
             wait_for_trigger:
               - trigger: state
-                entity_id: switch.msi_z87_g43_gaming
+                entity_id: switch.example_machine_5_power
                 to: 'on'
             timeout: '00:20:00'
             continue_on_timeout: true
       - alias: Delay before next backup
         delay: '00:01:00'
-      - alias: Run MSI Z87 backup only if machine is online
+      - alias: Run Machine 5 backup only if machine is online
         if:
           - condition: state
-            entity_id: switch.msi_z87_g43_gaming
+            entity_id: switch.example_machine_5_power
             state: 'on'
         then:
           - delay:
@@ -712,23 +717,23 @@ actions:
           - alias: 'OPTIONAL: Fixed boot delay when Ping is not used'
             enabled: false
             delay: '00:05:00'
-          - alias: Start MSI Z87 backup
+          - alias: Start Machine 5 backup
             action: mqtt.publish
             continue_on_error: true
             data:
               evaluate_payload: false
               qos: 0
               retain: false
-              topic: homeassistant/mqtt-listener/asusn14e
-              payload: timeshift-msi-z87-g43-gaming
-          - alias: Wait for MSI Z87 backup result
+              topic: example/mqtt-listener/REPLACE_WITH_LISTENER_HOST
+              payload: timeshift-machine-5
+          - alias: Wait for Machine 5 backup result
             wait_for_trigger:
               - trigger: mqtt
                 topic: >-
-                  homeassistant/timeshift-btrfs-sync/msi-z87-g43-gaming-timeshift/status
+                  example/timeshift-btrfs-sync/machine-5/status
             timeout: '12:00:00'
             continue_on_timeout: true
-          - alias: Read MSI Z87 backup result
+          - alias: Read Machine 5 backup result
             variables:
               backup_status: |-
                 {% if wait.trigger is none %}
@@ -744,7 +749,7 @@ actions:
                      | string
                      | lower }}
                 {% endif %}
-          - alias: Handle MSI Z87 backup result
+          - alias: Handle Machine 5 backup result
             choose:
               - conditions:
                   - condition: template
@@ -753,13 +758,13 @@ actions:
                          ['success', 'successful', 'ok',
                           'complete', 'completed'] }}
                 sequence:
-                  - alias: Report MSI Z87 backup success
+                  - alias: Report Machine 5 backup success
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ✅ Backup completed - MSI Z87 G43 Gaming
+                      title: ✅ Backup completed - Machine 5
                       message: >-
-                        MSI Z87 G43 Gaming Timeshift backup completed
+                        Machine 5 Timeshift backup completed
                         successfully.
 
                         The queue will continue with the next backup.
@@ -772,13 +777,13 @@ actions:
                       {{ backup_status in
                          ['failure', 'failed', 'fail', 'error'] }}
                 sequence:
-                  - alias: Report MSI Z87 backup failure
+                  - alias: Report Machine 5 backup failure
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ❌ Backup failed - MSI Z87 G43 Gaming
+                      title: ❌ Backup failed - Machine 5
                       message: >-
-                        MSI Z87 G43 Gaming reported backup status: {{
+                        Machine 5 reported backup status: {{
                         backup_status }}.
 
                         The queue will continue with the next backup.
@@ -789,13 +794,13 @@ actions:
                   - condition: template
                     value_template: '{{ backup_status == ''timeout'' }}'
                 sequence:
-                  - alias: Report MSI Z87 backup timeout
+                  - alias: Report Machine 5 backup timeout
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ⚠️ Backup timed out - MSI Z87 G43 Gaming
+                      title: ⚠️ Backup timed out - Machine 5
                       message: >-
-                        MSI Z87 G43 Gaming did not report an MQTT result within
+                        Machine 5 did not report an MQTT result within
                         12 hours.
 
                         The queue will continue with the next backup.
@@ -811,13 +816,13 @@ actions:
                           'failure', 'failed', 'fail', 'error',
                           'timeout'] }}
                 sequence:
-                  - alias: Report unknown MSI Z87 result
+                  - alias: Report unknown Machine 5 result
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ⚠️ Unknown backup result - MSI Z87 G43 Gaming
+                      title: ⚠️ Unknown backup result - Machine 5
                       message: >-
-                        MSI Z87 G43 Gaming returned the MQTT status: {{
+                        Machine 5 returned the MQTT status: {{
                         backup_status }}.
 
                         The queue will continue with the next backup.
@@ -825,13 +830,13 @@ actions:
                         priority: 0
                         sound: pushover
         else:
-          - alias: Report skipped MSI Z87 backup
+          - alias: Report skipped Machine 5 backup
             action: notify.pushover
             continue_on_error: true
             data:
-              title: ⚠️ Backup skipped - MSI Z87 G43 Gaming
+              title: ⚠️ Backup skipped - Machine 5
               message: >-
-                MSI Z87 G43 Gaming did not become available within 20 minutes.
+                Machine 5 did not become available within 20 minutes.
 
                 Its backup has been skipped and the queue will continue with the
                 next machine.
@@ -839,36 +844,36 @@ actions:
                 priority: 0
                 sound: pushover
     continue_on_error: true
-  - alias: 6. Jonsbo N3 backup
+  - alias: 6. Machine 6 backup
     sequence:
-      - alias: 'OPTIONAL: Power on Jonsbo N3 using WOL or smart plug'
+      - alias: 'OPTIONAL: Power on Machine 6 using Wake-on-LAN or smart plug'
         enabled: true
         action: switch.turn_on
         continue_on_error: true
         target:
-          entity_id: switch.jonsbo_n3_cwwk_n355_10gbe_nas_2
+          entity_id: switch.example_machine_6_power
       - alias: >-
-          OPTIONAL: Wait for Jonsbo N3 only if online entity is currently
+          OPTIONAL: Wait for Machine 6 only if online entity is currently
           offline
         enabled: true
         if:
           - condition: not
             conditions:
               - condition: state
-                entity_id: switch.jonsbo_n3_cwwk_n355_10gbe_nas_2
+                entity_id: switch.example_machine_6_power
                 state: 'on'
         then:
-          - alias: Wait up to 20 minutes for Jonsbo N3
+          - alias: Wait up to 20 minutes for Machine 6
             wait_for_trigger:
               - trigger: state
-                entity_id: switch.jonsbo_n3_cwwk_n355_10gbe_nas_2
+                entity_id: switch.example_machine_6_power
                 to: 'on'
             timeout: '00:20:00'
             continue_on_timeout: true
-      - alias: Run Jonsbo N3 backup only if machine is online
+      - alias: Run Machine 6 backup only if machine is online
         if:
           - condition: state
-            entity_id: switch.jonsbo_n3_cwwk_n355_10gbe_nas_2
+            entity_id: switch.example_machine_6_power
             state: 'on'
         then:
           - delay:
@@ -879,22 +884,22 @@ actions:
           - alias: 'OPTIONAL: Fixed boot delay when Ping is not used'
             enabled: false
             delay: '00:05:00'
-          - alias: Start Jonsbo N3 backup
+          - alias: Start Machine 6 backup
             action: mqtt.publish
             continue_on_error: true
             data:
               evaluate_payload: false
               qos: 0
               retain: false
-              topic: homeassistant/mqtt-listener/asusn14e
-              payload: timeshift-jonsbo-n3
-          - alias: Wait for Jonsbo N3 backup result
+              topic: example/mqtt-listener/REPLACE_WITH_LISTENER_HOST
+              payload: timeshift-machine-6
+          - alias: Wait for Machine 6 backup result
             wait_for_trigger:
               - trigger: mqtt
-                topic: homeassistant/timeshift-btrfs-sync/JonsBo-N3/status
+                topic: example/timeshift-btrfs-sync/machine-6/status
             timeout: '12:00:00'
             continue_on_timeout: true
-          - alias: Read Jonsbo N3 backup result
+          - alias: Read Machine 6 backup result
             variables:
               backup_status: |-
                 {% if wait.trigger is none %}
@@ -910,7 +915,7 @@ actions:
                      | string
                      | lower }}
                 {% endif %}
-          - alias: Handle Jonsbo N3 backup result
+          - alias: Handle Machine 6 backup result
             choose:
               - conditions:
                   - condition: template
@@ -919,13 +924,13 @@ actions:
                          ['success', 'successful', 'ok',
                           'complete', 'completed'] }}
                 sequence:
-                  - alias: Report Jonsbo N3 backup success
+                  - alias: Report Machine 6 backup success
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ✅ Backup completed - Jonsbo N3
+                      title: ✅ Backup completed - Machine 6
                       message: |-
-                        Jonsbo N3 Timeshift backup completed successfully.
+                        Machine 6 Timeshift backup completed successfully.
                         The queue will continue with the next backup.
                       data:
                         priority: 0
@@ -936,13 +941,13 @@ actions:
                       {{ backup_status in
                          ['failure', 'failed', 'fail', 'error'] }}
                 sequence:
-                  - alias: Report Jonsbo N3 backup failure
+                  - alias: Report Machine 6 backup failure
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ❌ Backup failed - Jonsbo N3
+                      title: ❌ Backup failed - Machine 6
                       message: |-
-                        Jonsbo N3 reported backup status: {{ backup_status }}.
+                        Machine 6 reported backup status: {{ backup_status }}.
                         The queue will continue with the next backup.
                       data:
                         priority: 0
@@ -951,13 +956,13 @@ actions:
                   - condition: template
                     value_template: '{{ backup_status == ''timeout'' }}'
                 sequence:
-                  - alias: Report Jonsbo N3 backup timeout
+                  - alias: Report Machine 6 backup timeout
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ⚠️ Backup timed out - Jonsbo N3
+                      title: ⚠️ Backup timed out - Machine 6
                       message: |-
-                        Jonsbo N3 did not report an MQTT result within 12 hours.
+                        Machine 6 did not report an MQTT result within 12 hours.
                         The queue will continue with the next backup.
                       data:
                         priority: 0
@@ -971,25 +976,25 @@ actions:
                           'failure', 'failed', 'fail', 'error',
                           'timeout'] }}
                 sequence:
-                  - alias: Report unknown Jonsbo N3 result
+                  - alias: Report unknown Machine 6 result
                     action: notify.pushover
                     continue_on_error: true
                     data:
-                      title: ⚠️ Unknown backup result - Jonsbo N3
+                      title: ⚠️ Unknown backup result - Machine 6
                       message: |-
-                        Jonsbo N3 returned the MQTT status: {{ backup_status }}.
+                        Machine 6 returned the MQTT status: {{ backup_status }}.
                         The queue will continue with the next backup.
                       data:
                         priority: 0
                         sound: pushover
         else:
-          - alias: Report skipped Jonsbo N3 backup
+          - alias: Report skipped Machine 6 backup
             action: notify.pushover
             continue_on_error: true
             data:
-              title: ⚠️ Backup skipped - Jonsbo N3
+              title: ⚠️ Backup skipped - Machine 6
               message: >-
-                Jonsbo N3 did not become available within 20 minutes.
+                Machine 6 did not become available within 20 minutes.
 
                 Its backup has been skipped and the queue will continue with the
                 next machine.
