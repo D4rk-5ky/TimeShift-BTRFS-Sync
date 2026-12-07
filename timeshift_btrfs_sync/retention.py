@@ -523,47 +523,34 @@ def _source_app_retention_delete_names(
     source_timeshift_index: dict[str, SnapshotMeta],
     *,
     state: dict | None = None,
-    backup_plan: PrunePlan | None = None,
 ) -> set[str]:
-    """Return current app-created source O snapshots outside the retention rules.
+    """Return the app's own Timeshift snapshots beyond ``manual_snapshot.retention_count``.
 
-    A date the backup knows (a proven pair in ``state``) is decided by the
-    backup plan alone: the app's own snapshot is a candidate exactly when
-    ``backup_plan`` deletes it. Deciding it a second time from Timeshift's
-    list gave a different answer whenever the two populations differ (the
-    backup keeps last-known tags of dates Timeshift already removed, and
-    Timeshift never untags commented snapshots, the app's own included), so
-    the date was held back on every run.
+    The Timeshift snapshot folder is Timeshift's, except for the on-demand
+    snapshots this app created (tag O plus the marker in the comment). Those
+    are retired by count alone: the newest ``retention_count`` stay, every
+    older one is a candidate. Tags (H/D/W/M/B) do not matter here, and the
+    backup's retention rules do not either: the backup and send-cache copies
+    follow the retention rules on their own.
 
-    Dates the backup does not know (legacy source leftovers) are still
-    decided from Timeshift's list. Tracked dates (in the cache or backup but
-    not proven) never lose their Timeshift original here.
+    A tracked date (in the cache or backup but not a proven pair) and a date
+    in ``retention.protected_snapshots`` are never candidates. A candidate is
+    still deleted only after its backup is proven complete (see
+    ``_authorized_source_timeshift_delete_names``).
     """
 
     if not config.manual_snapshot.cleanup_enabled:
         return set()
     marker = config.manual_snapshot.marker
-    known = set((state or {}).get("snapshots", {}))
-    tracked = set((state or {}).get("tracked_dates", {}))
-    candidates: set[str] = set()
-    if backup_plan is not None:
-        candidates |= {
-            name
-            for name in backup_plan.delete
-            if name in known
-            and name in source_timeshift_index
-            and _is_current_source_app_created_ondemand(source_timeshift_index[name], marker)
-        }
-    source_plan = build_prune_plan(config, source_snapshot_state(source_timeshift_index.values()))
-    candidates |= {
+    app_names = sorted(
         name
-        for name in source_plan.delete
-        if name in source_timeshift_index
-        and (backup_plan is None or name not in known)
-        and name not in tracked
-        and _is_current_source_app_created_ondemand(source_timeshift_index[name], marker)
-    }
-    return candidates
+        for name, snapshot in source_timeshift_index.items()
+        if _is_current_source_app_created_ondemand(snapshot, marker)
+    )
+    count = config.manual_snapshot.retention_count
+    kept = set(app_names[-count:]) if count > 0 else set()
+    excluded = set((state or {}).get("tracked_dates", {})) | set(config.retention.protected_snapshots)
+    return {name for name in app_names if name not in kept and name not in excluded}
 
 
 def _authorized_source_timeshift_delete_names(
@@ -838,8 +825,15 @@ def _delete_prune_item(
     *,
     source_cache_index: inventory.BtrfsIndex | None = None,
     cleanup_result: PruneResult | None = None,
+    source_timeshift_delete_candidates: set[str] | None = None,
 ) -> bool:
-    """Execute one prune item and remove state only after every required side is gone."""
+    """Execute one prune item and remove state only after every required side is gone.
+
+    The backup and send-cache copies follow the retention rules. The app's own
+    Timeshift original goes too only when it is beyond the app-snapshot count
+    (``source_timeshift_delete_candidates``); within the count it stays in
+    Timeshift and only the backup/cache copies are removed.
+    """
 
     snapshot_state = state.get("snapshots", {}).get(name, {})
     delete_source_timeshift = (
@@ -852,9 +846,17 @@ def _delete_prune_item(
         and config.source.cache_root
     )
 
+    timeshift_kept_by_count = False
     if delete_source_timeshift and source_timeshift_index is not None:
         current = source_timeshift_index.get(name)
-        if current is not None and name not in source_timeshift_delete_allowed:
+        if (
+            current is not None
+            and source_timeshift_delete_candidates is not None
+            and name not in source_timeshift_delete_candidates
+        ):
+            delete_source_timeshift = False
+            timeshift_kept_by_count = True
+        elif current is not None and name not in source_timeshift_delete_allowed:
             print()
             print("RETENTION DELETE")
             print(f"  snapshot: {name}")
@@ -868,6 +870,9 @@ def _delete_prune_item(
     print(f"  tags:     {tags_text(snapshot_state.get('tags', []))}")
     for reason in _delete_reasons(plan, name):
         print(f"  why:      {reason}")
+    if timeshift_kept_by_count:
+        print(f"  Timeshift: original kept (among the newest manual_snapshot.retention_count="
+              f"{config.manual_snapshot.retention_count} app snapshots)")
 
     workflow = plan_prune_snapshot(
         name,
@@ -1131,9 +1136,7 @@ def forecast_cleanup(config, state, source_by_name, cache_index, destination_ind
                 snapshots.setdefault(name, {}).update(tags=list(meta.tags), comment=meta.comment)
         plan = prune_plan if prune_plan is not None else build_prune_plan(config, projected)
         progress.plan("paired", plan.delete, estimated=True)
-        source_only = _source_app_retention_delete_names(
-            config, source_by_name, state=projected, backup_plan=plan,
-        ) - set(snapshots)
+        source_only = _source_app_retention_delete_names(config, source_by_name, state=projected) - plan.delete
         progress.plan("source", source_only, estimated=True)
         for name in plan.delete:
             snapshots.pop(name, None)
@@ -1200,9 +1203,7 @@ def prune(
             print()
             print("Refreshing current source Timeshift metadata for app-snapshot retention...")
             source_timeshift_index = _load_source_timeshift_index(config, source_runner)
-        source_delete_candidates = _source_app_retention_delete_names(
-            config, source_timeshift_index, state=state, backup_plan=plan,
-        )
+        source_delete_candidates = _source_app_retention_delete_names(config, source_timeshift_index, state=state)
 
         if source_delete_candidates:
             destination_index = inventory.build_local_btrfs_index(
@@ -1228,16 +1229,20 @@ def prune(
             )
 
     if source_delete_candidates:
-        legacy_source_only_candidates = {
-            name for name in source_delete_candidates if name not in state_names_before_prune
-        }
-        legacy_candidates = sorted(legacy_source_only_candidates)
+        # Candidates the backup plan does not delete lose only their Timeshift
+        # original: their backup/cache copies stay while retention keeps them,
+        # and legacy source leftovers have no backup entry at all.
+        legacy_source_only_candidates = source_delete_candidates - plan.delete
+        legacy_candidates = sorted(name for name in legacy_source_only_candidates if name not in state_names_before_prune)
         print("SOURCE TIMESHIFT APP-SNAPSHOT RETENTION")
         print("=======================================")
         print(f"  current app-created O snapshots: {sum(1 for s in (source_timeshift_index or {}).values() if _is_current_source_app_created_ondemand(s, config.manual_snapshot.marker))}")
         print(f"  configured retention_count:      {config.manual_snapshot.retention_count}")
         print(f"  source delete candidates:        {len(source_delete_candidates)}")
         print(f"  safely authorized now:           {len(source_delete_allowed)}")
+        kept_in_backup = len(legacy_source_only_candidates) - len(legacy_candidates)
+        if kept_in_backup:
+            print(f"  Timeshift only (backup keeps):   {kept_in_backup}")
         if legacy_candidates:
             print(f"  legacy source-only candidates:   {len(legacy_candidates)}")
             print(f"  newest retained backup window:   {'proven' if retained_window_proven else 'NOT PROVEN'}")
@@ -1325,6 +1330,7 @@ def prune(
             name,
             source_cache_index=source_cache_index,
             cleanup_result=cleanup_result,
+            source_timeshift_delete_candidates=source_delete_candidates,
         )
         if progress:
             progress.complete("paired", name, confirmed)
@@ -1355,23 +1361,31 @@ def prune(
         for name in sorted(legacy_source_only_candidates):
             if progress:
                 progress.current("source", name)
+            in_backup = name in state_names_before_prune
+            label = "SOURCE TIMESHIFT APP-SNAPSHOT" if in_backup else "SOURCE TIMESHIFT LEGACY"
             if name not in source_delete_allowed:
                 if progress:
                     progress.complete("source", name, False)
                 print()
-                print(f"SOURCE TIMESHIFT LEGACY RETENTION SKIP: {name}")
-                print("  reason: newest retained app-snapshot backup window is not fully proven")
+                print(f"{label} RETENTION SKIP: {name}")
+                if in_backup:
+                    print("  reason: the backup copy is not proven complete (state plus every live backup payload)")
+                else:
+                    print("  reason: newest retained app-snapshot backup window is not fully proven")
                 legacy_not_deleted.append(name)
                 continue
             print()
-            print(f"SOURCE TIMESHIFT LEGACY RETENTION DELETE: {name}")
+            print(f"{label} RETENTION DELETE: {name}")
+            if in_backup:
+                print(f"  beyond manual_snapshot.retention_count={config.manual_snapshot.retention_count}; "
+                      "the backup and send-cache copies stay while the retention rules keep them")
             confirmed = _delete_source_timeshift_snapshot_for_prune(
                 config,
                 state,
                 source_runner,
                 source_timeshift_index,
                 name,
-                require_synced_state=False,
+                require_synced_state=in_backup,
             )
             if progress:
                 progress.complete("source", name, confirmed)

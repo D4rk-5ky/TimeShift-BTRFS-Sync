@@ -1,6 +1,34 @@
 # Versioning
 
-Current source version: **0.2.23**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+Current source version: **0.2.24**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+
+## 0.2.24 — 2026-12-07
+
+The Timeshift side and the backup side are now decided separately.
+
+- **Change (Timeshift snapshot folder):** the app deletes only its own on-demand snapshots there (tag O plus `manual_snapshot.marker`), by count alone. The newest `manual_snapshot.retention_count` stay, and every older one is deleted through `timeshift --delete`, whatever its H/D/W/M/B tags. Every other Timeshift snapshot is left to Timeshift.
+  - Complete-backup proof is still required first (state plus every live backup payload), and Timeshift must still list the snapshot with tag O and the marker.
+  - Tracked dates and `protected_snapshots` are never deleted from Timeshift.
+  - Without proof nothing is deleted there, and the run ends as completed with warnings.
+- **Change (backup and send cache):** they follow the retention rules on their own; the Timeshift side has no say.
+  - An app snapshot beyond the count leaves Timeshift while its backup and cache copies stay as long as a rule keeps them (`SOURCE TIMESHIFT APP-SNAPSHOT RETENTION DELETE`).
+  - A date the backup retires leaves the backup and the cache even when its app snapshot is still within the count in Timeshift (`Timeshift: original kept`).
+  - A date outside both goes from Timeshift first, then the backup, the cache and `state.json`, as before.
+- **Why:** 0.2.22 decided the app's Timeshift snapshots a second time from Timeshift's list, and 0.2.23 from the backup plan. Both mixed in H/D/W/M tags, which Timeshift never removes from a commented snapshot (the app's own included), so the two sides could disagree, and in 0.2.22 the date was held back on every run.
+- **The reported run, replayed with 0.2.24:**
+  - Timeshift loses the 7 app snapshots beyond the newest 10.
+  - The backup and cache lose 6 of them.
+  - They keep 2026-09-12_18-57-04, which the monthly rule keeps.
+  - Nothing is held back.
+- **Docs:** README describes the two sides, and the `retention_count` reference row and every config template comment are rewritten.
+- **Code:**
+  - `retention._source_app_retention_delete_names(config, index, *, state=None)` is count only (the `backup_plan` argument from 0.2.23 is gone);
+  - `retention._delete_prune_item(..., source_timeshift_delete_candidates=)`;
+  - the source-only loop in `prune` also deletes the Timeshift original of a date the backup keeps, with `require_synced_state` set for it.
+- **Tests:** new `tests/test_app_snapshot_count.py` (9 tests); five of them fail on 0.2.23. The 0.2.23 class built on the backup-plan rule is removed from `tests/test_run_report_regressions.py`. Full suite: 771 passed, 7 skipped.
+- **Behaviour changes to be aware of:**
+  - An app snapshot beyond the count is now deleted from Timeshift even when an H/D/W/M tag would have kept it; its backup copy still follows the retention rules.
+  - The `retention_count` template comment now describes this.
 
 ## 0.2.23 — 2026-12-07
 

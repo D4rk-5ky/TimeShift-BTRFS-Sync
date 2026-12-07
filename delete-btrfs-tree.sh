@@ -9,7 +9,7 @@
 set -Eeuo pipefail
 
 PROGRAM_NAME="${0##*/}"
-RELEASE_VERSION="0.2.23"
+RELEASE_VERSION="0.2.24"
 MODE="dry-run"
 DESTINATION=""
 

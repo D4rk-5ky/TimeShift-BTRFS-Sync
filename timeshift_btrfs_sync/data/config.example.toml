@@ -1,4 +1,4 @@
-# timeshift-btrfs-sync v0.2.23 config
+# timeshift-btrfs-sync v0.2.24 config
 # Profile: sync. Primary command: sync.
 # Run on: Backup/destination host.
 # Backup direction: SSH Timeshift -> local backup.
@@ -370,14 +370,15 @@ cleanup_enabled = true
 comment = "ts-btrfs-sync automatic on-demand snapshot"
 marker = "ts-btrfs-sync"
 
-# Paired source+destination retention for app-created on-demand snapshots recognized
-# by marker. Default 10. This is independent from [retention].ondemand.
-# With ordinary app snapshots that have only tag O and no explicit protection, a
-# successful real prune converges to this many app-created snapshots on both ends.
-# A snapshot carrying another retained tag or listed in protected_snapshots can be
-# intentionally kept in addition to this count. Set 0 to retire all matching app
-# snapshots except globally protected/newest safeguards. Set cleanup_enabled=false
-# to keep them all.
+# How many of the newest app-created on-demand snapshots (recognized by marker)
+# stay in the Timeshift folder. Default 10. Older ones are deleted through
+# timeshift --delete once their backup is proven complete, whatever their
+# H/D/W/M/B tags; they are the only snapshots the app deletes from Timeshift.
+# On the backup and in the send cache, app-created snapshots are kept by this
+# count and also while any [retention] rule keeps them. Dates listed in
+# protected_snapshots are never deleted from Timeshift. Set 0 to retire every
+# app snapshot from Timeshift once backed up. Set cleanup_enabled=false to keep
+# them all. Independent from [retention].ondemand.
 retention_count = 10
 
 # Sync path preflight:

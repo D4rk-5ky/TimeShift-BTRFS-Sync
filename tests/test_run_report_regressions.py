@@ -2,10 +2,10 @@
 
 * A "now tracked for retention" warning is withdrawn when the same run prunes
   that date from both places (25 of the 26 items).
-* The app's own Timeshift snapshot follows the backup plan: when the backup
-  plan deletes it, ``timeshift --delete`` is a candidate even if a plan built
-  from Timeshift's own list would keep it (the other 6 items, repeated on
-  every run). Complete-backup proof is still required.
+* The other 6 items (the app's own Timeshift snapshots held back on every
+  run) are covered by ``test_app_snapshot_count.py``: since 0.2.24 the
+  Timeshift side is retired by count alone and the backup side by the
+  retention rules, so the two can no longer disagree.
 * A failed mail/MQTT notification is listed in the warning block also when
   the run already ends with exit code 4, and is written once to .err and once
   to .log.
@@ -22,7 +22,6 @@ import contextlib
 import io
 import tempfile
 import unittest
-from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -30,12 +29,10 @@ from timeshift_btrfs_sync import cli, retention, run_status
 from timeshift_btrfs_sync.config import load_config
 from timeshift_btrfs_sync.log import RunLogger, compact_command_output
 from timeshift_btrfs_sync.mail import MailConfig, _filter_attachments
-from timeshift_btrfs_sync.models import SnapshotMeta
 
-from test_manual_snapshot_retention import _config, _destination_index, _synced_state_entry
+from test_manual_snapshot_retention import _config
 
 TEMPLATE = Path(__file__).resolve().parents[1] / "timeshift_btrfs_sync" / "data" / "config.example.toml"
-APP_COMMENT = "ts-btrfs-sync automatic on-demand snapshot"
 
 
 class TrackedWarningWithdrawnTests(unittest.TestCase):
@@ -66,99 +63,6 @@ class TrackedWarningWithdrawnTests(unittest.TestCase):
         items = run_status.collected()
         self.assertTrue(any("now tracked" in item and name in item for item in items))
         self.assertTrue(any("could not" in item or "kept" in item for item in items if "now tracked" not in item))
-
-
-def _snap(name: str, tags: list[str], *, app: bool) -> SnapshotMeta:
-    return SnapshotMeta(name=name, path=f"/timeshift/snapshots/{name}", tags=tags,
-                        comment=APP_COMMENT if app else None, created=name)
-
-
-def _entry(name: str, tags: list[str], *, app: bool) -> dict:
-    entry = _synced_state_entry(name, app=app)
-    entry["tags"] = list(tags)
-    entry["comment"] = APP_COMMENT if app else None
-    return entry
-
-
-class BackupPlanGovernsAppSnapshotTests(unittest.TestCase):
-    """The user's case: Timeshift holds exactly ``hourly`` H tags, the backup holds more."""
-
-    def setUp(self) -> None:
-        base = _config(retention_count=1)
-        self.config = replace(base, retention=replace(base.retention, hourly=3, timeshift_age_rule=True, keep_commented=True))
-        self.old_app, self.new_app, self.plain = "2025-01-01_01-00-00", "2025-01-05_01-00-00", "2025-01-02_01-00-00"
-        # Timeshift: 3 H tags (= hourly), so a plan from its list keeps every one of them.
-        self.source = {s.name: s for s in (
-            _snap(self.old_app, ["O", "H"], app=True),
-            _snap(self.plain, ["H"], app=False),
-            _snap(self.new_app, ["O", "H"], app=True),
-        )}
-        # The backup also keeps two hourly dates Timeshift already removed (last-known tag H).
-        stale = ["2025-01-03_01-00-00", "2025-01-04_01-00-00"]
-        self.state = {"version": 4, "snapshots": {
-            self.old_app: _entry(self.old_app, ["O", "H"], app=True),
-            self.plain: _entry(self.plain, ["H"], app=False),
-            self.new_app: _entry(self.new_app, ["O", "H"], app=True),
-            **{n: _entry(n, ["H"], app=False) for n in stale},
-        }}
-
-    def test_the_two_plans_disagree_exactly_as_in_the_report(self) -> None:
-        backup_plan = retention.build_prune_plan(self.config, self.state)
-        self.assertIn(self.old_app, backup_plan.delete)
-        self.assertEqual(retention._source_app_retention_delete_names(self.config, self.source), set(),
-                         "a plan from Timeshift's list alone keeps it, which held it back on every run")
-
-    def test_backup_plan_makes_the_app_snapshot_a_timeshift_delete_candidate(self) -> None:
-        backup_plan = retention.build_prune_plan(self.config, self.state)
-        candidates = retention._source_app_retention_delete_names(
-            self.config, self.source, state=self.state, backup_plan=backup_plan)
-        self.assertEqual(candidates, {self.old_app})
-
-    def test_complete_backup_proof_is_still_required(self) -> None:
-        backup_plan = retention.build_prune_plan(self.config, self.state)
-        candidates = retention._source_app_retention_delete_names(
-            self.config, self.source, state=self.state, backup_plan=backup_plan)
-        proven, _ = retention._authorized_source_timeshift_delete_names(
-            self.config, self.state, self.source, _destination_index(list(self.state["snapshots"])), candidates)
-        self.assertEqual(proven, {self.old_app})
-        missing = [n for n in self.state["snapshots"] if n != self.old_app]
-        unproven, _ = retention._authorized_source_timeshift_delete_names(
-            self.config, self.state, self.source, _destination_index(missing), candidates)
-        self.assertEqual(unproven, set())
-
-    def test_a_date_the_backup_plan_keeps_is_never_a_candidate(self) -> None:
-        keep_all = retention.PrunePlan(keep=set(self.state["snapshots"]))
-        self.assertEqual(retention._source_app_retention_delete_names(
-            self.config, self.source, state=self.state, backup_plan=keep_all), set())
-
-    def test_dates_the_backup_does_not_know_still_follow_timeshifts_list(self) -> None:
-        legacy = "2024-06-01_01-00-00"
-        source = {**self.source, legacy: _snap(legacy, ["O"], app=True)}
-        plan = retention.build_prune_plan(self.config, self.state)
-        candidates = retention._source_app_retention_delete_names(self.config, source, state=self.state, backup_plan=plan)
-        self.assertIn(legacy, candidates)
-        tracked_state = {**self.state, "tracked_dates": {legacy: {"name": legacy}}}
-        candidates = retention._source_app_retention_delete_names(self.config, source, state=tracked_state, backup_plan=plan)
-        self.assertNotIn(legacy, candidates, "a tracked date never loses its Timeshift original")
-
-    def test_prune_authorizes_and_deletes_the_app_snapshot(self) -> None:
-        seen: dict[str, set] = {}
-
-        def item(_config, _state, plan, _runner, _index, allowed, name, **_kwargs):
-            seen[name] = set(allowed)
-            return True
-
-        with contextlib.redirect_stdout(io.StringIO()), \
-                patch.object(retention.inventory, "build_local_btrfs_index",
-                             return_value=_destination_index(list(self.state["snapshots"]))), \
-                patch.object(retention, "_delete_prune_item", side_effect=item), \
-                patch.object(retention.SourceRunner, "from_config"), \
-                patch.object(retention, "save_state"):
-            run_status.reset()
-            retention.prune(self.config, self.state, dry_run=False, yes_delete=True, source_timeshift_index=dict(self.source))
-        self.assertIn(self.old_app, seen)
-        self.assertIn(self.old_app, seen[self.old_app], "timeshift --delete is authorized for it")
-        self.assertFalse(any("not deleted" in item for item in run_status.collected()))
 
 
 class NotificationFailureReportTests(unittest.TestCase):

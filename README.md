@@ -29,7 +29,7 @@ You are responsible for reviewing the code, testing it in a safe environment, ma
 
 ## Choose the current source application
 
-This source release is **0.2.23**. With Python **3.11 or newer**, run the normal Python script from the extracted project root:
+This source release is **0.2.24**. With Python **3.11 or newer**, run the normal Python script from the extracted project root:
 
 ```bash
 python3 timeshift_btrfs_sync.py --version
@@ -877,7 +877,14 @@ Every held-back item is listed in a final `COMPLETED WITH WARNINGS` block in the
 
 Retention decides about **every date the app holds**: the proven pairs in `state.json` and the tracked dates (below). A date is kept if any of its tags keeps it, using Timeshift's own rule by default (`timeshift_age_rule = true`). For hourly, daily, weekly and monthly, a tag is dropped only while more than *N* snapshots carry it **and** the snapshot is older than *N* hours, days, weeks or months; the oldest go first. This is the same logic as Timeshift's own retention in every release from 24.01.1 to 26.11.2. With `keep_commented = true`, a snapshot with a comment never loses its H/D/W/M tags, as in Timeshift. App-created on-demand snapshots (comment with `manual_snapshot.marker`) are excluded from that protection and follow `manual_snapshot.retention_count`. Boot snapshots keep the newest *N* by count. Age is measured from the current time, or from the newest snapshot when its name is later (a source clock that runs ahead). The backup counts are configured separately from Timeshift's, so the backup can keep more or fewer dates than Timeshift.
 
-Everything outside the rules is deleted from the backup and the send cache, also when Timeshift still has the date: Timeshift originals stay Timeshift's own business (except app-created on-demand snapshots, which are retired through `timeshift --delete`). Kept regardless of tags:
+There are two separate sides, decided separately:
+
+- **Backup and send cache:** everything outside the retention rules is deleted, also when Timeshift still has the date. The send-cache copies are made from the Timeshift snapshots and follow the same rules as the backup.
+- **Timeshift snapshot folder:** the app deletes nothing there except its own on-demand snapshots (tag `O` with `manual_snapshot.marker` in the comment), and those by count alone: the newest `manual_snapshot.retention_count` stay, every older one is deleted through `timeshift --delete` once its backup is proven complete. Their H/D/W/M/B tags do not matter on this side. Every other Timeshift snapshot is left to Timeshift.
+
+So an app snapshot beyond the count leaves Timeshift while its backup and cache copies stay as long as a retention rule keeps them (for example its `M` tag); and a date the backup retires leaves the backup and the cache even when its app snapshot is still within the count in Timeshift.
+
+Kept on the backup side regardless of tags:
 
 - `keep_latest`: the newest synced snapshot;
 - `keep_latest_common_parent`: the newest snapshot proven on both sides. The next sync sends incrementally from it; without it, the app refuses a full send onto an existing backup, so it is never deleted;
@@ -898,7 +905,7 @@ Tags come from Timeshift when it still lists the date; otherwise from the backup
 
 Tracked dates are kept or pruned by the same rules as proven pairs. They never count as the newest synced snapshot, never become the common parent and are never used as an incremental parent. When a tracked date is deleted, the backup copy goes first (same checks as paired deletion), then the cache copy (only below `cache_root`, never below `snapshot_root`), then the `state.json` entry. A date that is first tracked is reported once as held back; if the same run then transfers it completely (for example after an interrupted receive), it becomes a proven pair and the report is withdrawn. Every sync and prune prints the current list under `TRACKED DATES`.
 
-A date selected for deletion is removed as one unit: the app-created source Timeshift snapshot (when applicable, through Timeshift), then the backup copy, then the send-cache copy, then the `state.json` entry. Each step must be confirmed before the next runs. A date stays for the next prune when a step cannot be confirmed:
+A date selected for deletion is removed as one unit: the app-created source Timeshift snapshot (only when it is also beyond the app-snapshot count, through Timeshift), then the backup copy, then the send-cache copy, then the `state.json` entry. Each step must be confirmed before the next runs. A date stays for the next prune when a step cannot be confirmed:
 
 - a Btrfs delete fails or a subvolume remains;
 - the date folder holds something unexpected (anything other than the configured payloads and `info.json`);
@@ -909,13 +916,13 @@ A date selected for deletion is removed as one unit: the app-created source Time
 The reason is printed under `RETENTION DELETE`, and the run ends as completed with warnings, listing every date that is outside the rules but still present.
 
 
-Pruning applies the backup retention rules and, when `[manual_snapshot].cleanup_enabled = true`, paired retention for app-created on-demand snapshots. For those app-created snapshots, `manual_snapshot.retention_count` is the target count on **both ends**: the source Timeshift repository and the backup destination. With ordinary app snapshots carrying only tag `O` and no explicit protection, `retention_count = 10` converges to 10 matching app-created snapshots on each end after a successful real prune. A snapshot can intentionally remain in addition to that count when another active Timeshift tag rule or `protected_snapshots` protects it.
+Pruning applies the backup retention rules to the backup and the send cache and, when `[manual_snapshot].cleanup_enabled = true`, the app-snapshot count to the Timeshift folder. With app snapshots arriving regularly, `retention_count = 10` converges to the 10 newest app-created snapshots in Timeshift after a successful real prune, whatever their tags. On the backup, app-created snapshots are kept by `retention_count` too, and in addition while any other retention rule keeps them. A date in `protected_snapshots` is never deleted from Timeshift.
 
-Which app-created source snapshots are deleted is decided by the backup plan: a date the backup knows is a source deletion candidate exactly when the backup plan deletes it. Timeshift's own list is not used to decide it a second time: Timeshift never removes tags from a snapshot with a comment, the app's own snapshots included, and the backup keeps the last-known tags of dates Timeshift already removed, so a plan from Timeshift's list alone can keep a snapshot the backup plan retires.
+Until 0.2.23 the Timeshift side was not separate. 0.2.22 decided it a second time from Timeshift's list and 0.2.23 from the backup plan; both mixed in H/D/W/M tags, which Timeshift never removes from a commented snapshot (the app's own included). 0.2.22 could hold such a date back on every run.
 
-Source deletion is still narrower than destination pruning. Before deleting an app-created source snapshot, the app re-reads the current Timeshift list and requires the snapshot to still have tag `O` and `manual_snapshot.marker`. For a normally tracked snapshot, state plus the live destination must prove every configured subvolume is fully backed up. The app then deletes the source snapshot with `timeshift --delete --snapshot <name> --scripted --yes`; it never raw-deletes the Timeshift snapshot with Btrfs or `rm`. The source Timeshift deletion happens **before** deleting the old backup/cache copy, after backup proof has succeeded. If Timeshift deletion fails, the destination backup is left untouched so a later prune can safely re-prove and retry.
+Timeshift deletion is still narrower than backup pruning. Before deleting an app-created source snapshot, the app re-reads the current Timeshift list and requires the snapshot to still have tag `O` and `manual_snapshot.marker`. For a normally tracked snapshot, state plus the live destination must prove every configured subvolume is fully backed up. The app then deletes the source snapshot with `timeshift --delete --snapshot <name> --scripted --yes`; it never raw-deletes the Timeshift snapshot with Btrfs or `rm`. When the backup copy is deleted too, the source Timeshift deletion happens **before** it, after backup proof has succeeded; if Timeshift deletion fails, the destination backup is left untouched so a later prune can safely re-prove and retry. When the backup keeps the date, only the Timeshift original is deleted (`SOURCE TIMESHIFT APP-SNAPSHOT RETENTION DELETE`). Without complete backup proof nothing is deleted from Timeshift and the run ends as completed with warnings.
 
-If old app-created source snapshots exist without matching state entries—for example after backup-side cleanup happened separately—the app treats them as source-only cleanup candidates, decided from Timeshift's list. A tracked date (in the cache or backup but not a proven pair) never loses its Timeshift original this way. Such an old source snapshot is eligible only when the complete newest `retention_count` app-created source window is independently proven present in current state and on the live destination. If that retained backup window cannot be proven, source-only deletion is blocked. Normal/user-created Timeshift tag `O` snapshots are never included in this source-app cleanup; `[retention].cleanup_ondemand` continues to control only their backup-side retention.
+If old app-created source snapshots exist without matching state entries—for example after backup-side cleanup happened separately—the app treats them as source-only cleanup candidates by the same count. A tracked date (in the cache or backup but not a proven pair) never loses its Timeshift original this way. Such an old source snapshot is eligible only when the complete newest `retention_count` app-created source window is independently proven present in current state and on the live destination. If that retained backup window cannot be proven, source-only deletion is blocked. Normal/user-created Timeshift tag `O` snapshots are never included in this source-app cleanup; `[retention].cleanup_ondemand` continues to control only their backup-side retention.
 
 Pruning can be enabled from config with `prune_after_sync = true` or from CLI with `sync --prune`. Real deletion requires all of these:
 
@@ -1532,7 +1539,7 @@ Timeshift's native timestamp path remains an ordinary directory. Restore mode ch
 | `cleanup_enabled` | Enables paired retention for old app-created tag `O` snapshots recognized by marker on the source Timeshift repository and backup destination. | Keeps app-created snapshots from growing forever on either end. Source retirement uses Timeshift only and requires fresh ownership + backup proof. Real deletion still needs prune plus `--yes-delete`. |
 | `comment` | Comment passed to `timeshift --create --comments`. | Makes the snapshot recognizable in Timeshift and should include the marker. |
 | `marker` | Text used to recognize app-created on-demand snapshots. | Separates app-created on-demand snapshots from your normal manual Timeshift snapshots. |
-| `retention_count` | Target number of app-created on-demand snapshots to keep by marker on both ends. | Gives app-created snapshots independent paired retention from normal/user `O` snapshots; other retained tags or explicit protection can intentionally keep extras. |
+| `retention_count` | Number of the newest app-created on-demand snapshots (by marker) kept in the Timeshift folder; older ones are deleted through `timeshift --delete` once their backup is proven, whatever their tags. On the backup, app-created snapshots are kept by this count and by any other retention rule. | The only snapshots the app deletes from Timeshift; normal/user `O` snapshots are never touched there. `protected_snapshots` are never deleted from Timeshift. |
 
 ### `[source]`
 

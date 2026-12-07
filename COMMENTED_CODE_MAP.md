@@ -1,4 +1,4 @@
-# Commented code map — TimeShift-BTRFS-Sync 0.2.23
+# Commented code map — TimeShift-BTRFS-Sync 0.2.24
 
 This file explains every Python class, function, method and nested callback in the current project, plus application commands and supplied shell/integration commands. Line numbers refer to this release. COMMENTED_CODE_MAP.md is the canonical code map; VERSIONING.md is the canonical version ledger. Only these capitalized files are maintained; there are no lowercase copies.
 
@@ -42,6 +42,50 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 - `RealTimeshiftLabTests.run_script` (function/method, line 29): Run one lab script with stdin closed, capture and print its combined output.
 
 - `RealTimeshiftLabTests.test_all_real_timeshift_scenarios` (function/method, line 42): Set up a fresh lab, run all scenarios, require `0 failed` and exit 0; tear down only when `TS_LAB_TEARDOWN=1`. Setup runs inside the `try`, so a failed setup is torn down too; an incomplete teardown fails an otherwise passing run without hiding an earlier failure.
+
+## `tests/test_app_snapshot_count.py`
+
+**Role:** Regression tests for 0.2.24: the Timeshift side and the backup side are decided separately.
+
+**Why:** In the Timeshift folder the app deletes only its own on-demand snapshots, by count alone and after backup proof; the backup and send cache follow the retention rules. Five of the tests fail on 0.2.23.
+
+- `snap` (function/method, line 31): Build a Timeshift snapshot with the app comment unless another is given.
+
+- `entry` (function/method, line 35): Build a proven state entry with given tags and comment.
+
+- `config` (function/method, line 41): Test config with an app-snapshot count, hourly 3, monthly 12 and no send-cache cleanup.
+
+- `CountOnlyCandidateTests` (class, line 53): Which Timeshift snapshots are candidates.
+
+- `CountOnlyCandidateTests.setUp` (function/method, line 54): Four app snapshots with different tags and one user O snapshot.
+
+- `CountOnlyCandidateTests.test_oldest_app_snapshots_beyond_the_count_whatever_their_tags` (function/method, line 60): Regression assertion: the two oldest app snapshots, one with H and one with M, are the candidates for count 2.
+
+- `CountOnlyCandidateTests.test_a_users_own_on_demand_snapshot_is_never_a_candidate` (function/method, line 63): Regression assertion: a user O snapshot is not a candidate even at count 0.
+
+- `CountOnlyCandidateTests.test_count_zero_retires_every_app_snapshot` (function/method, line 66): Regression assertion: count 0 makes every app snapshot a candidate.
+
+- `CountOnlyCandidateTests.test_tracked_and_protected_dates_are_never_candidates` (function/method, line 69): Regression assertion: tracked and `protected_snapshots` dates are excluded.
+
+- `CountOnlyCandidateTests.test_cleanup_disabled_retires_nothing` (function/method, line 74): Regression assertion: `cleanup_enabled = false` gives no candidates.
+
+- `PruneSidesTests` (class, line 80): End to end through `prune` with Timeshift and backup deletions recorded.
+
+- `PruneSidesTests.setUp` (function/method, line 83): Reset held-back items.
+
+- `PruneSidesTests._prune` (function/method, line 86): Run a real prune with recorded deletions and a destination index proving the given dates.
+
+- `PruneSidesTests._prune.timeshift_delete` (function/method, line 89): Record a Timeshift deletion and drop it from the index.
+
+- `PruneSidesTests._prune.backup_delete` (function/method, line 94): Record a backup deletion.
+
+- `PruneSidesTests.test_backup_keeps_a_monthly_date_while_its_timeshift_original_goes_by_count` (function/method, line 108): Regression assertion: the reported case; only the Timeshift original goes, after backup proof, and the backup keeps the date by its M tag.
+
+- `PruneSidesTests.test_a_date_outside_both_goes_everywhere_timeshift_first` (function/method, line 118): Regression assertion: a date beyond the count and outside the backup rules goes from Timeshift first, then the backup.
+
+- `PruneSidesTests.test_backup_retires_a_date_timeshift_keeps_by_count` (function/method, line 127): Regression assertion: the backup and cache copies go while the Timeshift original within the count stays.
+
+- `PruneSidesTests.test_an_unproven_backup_blocks_the_timeshift_deletion_and_is_reported` (function/method, line 139): Regression assertion: without complete backup proof nothing leaves Timeshift and the date is reported.
 
 ## `tests/test_btrfs_only_layout.py`
 
@@ -1476,75 +1520,53 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 
 **Role:** Regression tests for 0.2.23, from a real run that ended "completed with warnings" with 26 held-back items.
 
-**Why:** Keeps the four fixes in place: withdrawn tracked-date warnings, the backup plan governing the app's own Timeshift snapshots, complete notification-failure reporting, and short `.log` command output, plus the default mail attachment cap. Twelve of the tests fail on 0.2.22.
+**Why:** Keeps three of the four fixes in place: withdrawn tracked-date warnings, complete notification-failure reporting and short `.log` command output, plus the default mail attachment cap. The app-snapshot fix moved to `tests/test_app_snapshot_count.py` in 0.2.24.
 
-- `TrackedWarningWithdrawnTests` (class, line 41): A "now tracked" warning and a same-run deletion of that date.
+- `TrackedWarningWithdrawnTests` (class, line 38): A "now tracked" warning and a same-run deletion of that date.
 
-- `TrackedWarningWithdrawnTests.setUp` (function/method, line 42): Reset held-back items.
+- `TrackedWarningWithdrawnTests.setUp` (function/method, line 39): Reset held-back items.
 
-- `TrackedWarningWithdrawnTests._prune_tracked` (function/method, line 45): Run `prune` on one cache-only tracked date whose cache deletion succeeds or fails.
+- `TrackedWarningWithdrawnTests._prune_tracked` (function/method, line 42): Run `prune` on one cache-only tracked date whose cache deletion succeeds or fails.
 
-- `TrackedWarningWithdrawnTests.test_warning_is_withdrawn_when_the_date_is_pruned_in_the_same_run` (function/method, line 60): Regression assertion: no held-back item remains after the date is pruned.
+- `TrackedWarningWithdrawnTests.test_warning_is_withdrawn_when_the_date_is_pruned_in_the_same_run` (function/method, line 57): Regression assertion: no held-back item remains after the date is pruned.
 
-- `TrackedWarningWithdrawnTests.test_warning_stays_when_the_date_could_not_be_pruned` (function/method, line 64): Regression assertion: the warning stays, next to the retry item, when deletion fails.
+- `TrackedWarningWithdrawnTests.test_warning_stays_when_the_date_could_not_be_pruned` (function/method, line 61): Regression assertion: the warning stays, next to the retry item, when deletion fails.
 
-- `_snap` (function/method, line 71): Build a Timeshift snapshot, app-created or not.
+- `NotificationFailureReportTests` (class, line 68): Failed mail reporting through `_with_logging` with real run logs.
 
-- `_entry` (function/method, line 76): Build a proven state entry with given tags and comment.
+- `NotificationFailureReportTests.setUp` (function/method, line 69): Template config with mail on and a temporary `log_dir`.
 
-- `BackupPlanGovernsAppSnapshotTests` (class, line 83): The reported case: Timeshift holds exactly `hourly` H tags, the backup holds more.
+- `NotificationFailureReportTests.tearDown` (function/method, line 81): Remove the temporary log directory.
 
-- `BackupPlanGovernsAppSnapshotTests.setUp` (function/method, line 86): Three H snapshots in Timeshift; the backup also has two hourly dates Timeshift already removed.
+- `NotificationFailureReportTests._run` (function/method, line 84): Run `_with_logging` with a mail transport that refuses the message; return exit code, terminal output and the run's files.
 
-- `BackupPlanGovernsAppSnapshotTests.test_the_two_plans_disagree_exactly_as_in_the_report` (function/method, line 105): Regression assertion: the backup plan deletes the oldest app snapshot and a plan from Timeshift's list keeps it.
+- `NotificationFailureReportTests._run.refuse` (function/method, line 85): Raise like a refused mail message.
 
-- `BackupPlanGovernsAppSnapshotTests.test_backup_plan_makes_the_app_snapshot_a_timeshift_delete_candidate` (function/method, line 111): Regression assertion: with `state` and `backup_plan`, it is the one source candidate.
+- `NotificationFailureReportTests.test_failed_mail_joins_the_block_when_the_run_already_has_warnings` (function/method, line 93): Regression assertion: with exit 4 already set, the block lists 2 items in the terminal, `.log` and `.succes`; the failure is once in `.err`, once on the terminal and also in `.log`.
 
-- `BackupPlanGovernsAppSnapshotTests.test_complete_backup_proof_is_still_required` (function/method, line 117): Regression assertion: authorized with a complete backup, refused when its backup payloads are missing.
+- `NotificationFailureReportTests.test_failed_mail_joins_the_block_when_the_run_already_has_warnings.work` (function/method, line 94): Hold back one retention item.
 
-- `BackupPlanGovernsAppSnapshotTests.test_a_date_the_backup_plan_keeps_is_never_a_candidate` (function/method, line 129): Regression assertion: a plan that keeps every date yields no candidate.
+- `NotificationFailureReportTests.test_failed_mail_turns_a_clean_run_into_warnings` (function/method, line 106): Regression assertion: a clean run with failed mail ends with exit 4 and one item.
 
-- `BackupPlanGovernsAppSnapshotTests.test_dates_the_backup_does_not_know_still_follow_timeshifts_list` (function/method, line 134): Regression assertion: a legacy source-only app snapshot is still a candidate; a tracked one is not.
+- `_b64` (function/method, line 112): Base64-encode a text.
 
-- `BackupPlanGovernsAppSnapshotTests.test_prune_authorizes_and_deletes_the_app_snapshot` (function/method, line 144): Regression assertion: `prune` passes the app snapshot to deletion with `timeshift --delete` authorized and holds nothing back.
+- `LogCompactionTests` (class, line 116): `compact_command_output` and its use in `RunLogger.completed`.
 
-- `BackupPlanGovernsAppSnapshotTests.test_prune_authorizes_and_deletes_the_app_snapshot.item` (function/method, line 147): Record which names each prune item was allowed to delete in Timeshift.
+- `LogCompactionTests.test_long_subvolume_list_becomes_a_count` (function/method, line 119): Regression assertion: 300 listing lines become one count line between the kept markers.
 
-- `NotificationFailureReportTests` (class, line 164): Failed mail reporting through `_with_logging` with real run logs.
+- `LogCompactionTests.test_short_listing_and_other_lines_are_kept` (function/method, line 124): Regression assertion: two listing lines and other output are unchanged.
 
-- `NotificationFailureReportTests.setUp` (function/method, line 165): Template config with mail on and a temporary `log_dir`.
+- `LogCompactionTests.test_long_base64_probe_field_becomes_its_size` (function/method, line 128): Regression assertion: a whole-filesystem probe field becomes its byte and line count.
 
-- `NotificationFailureReportTests.tearDown` (function/method, line 177): Remove the temporary log directory.
+- `LogCompactionTests.test_subvolume_show_payload_and_non_base64_text_are_kept` (function/method, line 134): Regression assertion: a `subvolume show` payload and long plain text are kept.
 
-- `NotificationFailureReportTests._run` (function/method, line 180): Run `_with_logging` with a mail transport that refuses the message; return exit code, terminal output and the run's files.
+- `LogCompactionTests.test_run_logger_writes_the_compact_form_to_log` (function/method, line 140): Regression assertion: `.log` holds the count line, not the listing.
 
-- `NotificationFailureReportTests._run.refuse` (function/method, line 181): Raise like a refused mail message.
+- `AttachmentCapDefaultTests` (class, line 150): The 5000000-byte default attachment cap.
 
-- `NotificationFailureReportTests.test_failed_mail_joins_the_block_when_the_run_already_has_warnings` (function/method, line 189): Regression assertion: with exit 4 already set, the block lists 2 items in the terminal, `.log` and `.succes`; the failure is once in `.err`, once on the terminal and also in `.log`.
+- `AttachmentCapDefaultTests.test_default_cap_is_five_million_bytes` (function/method, line 151): Regression assertion: `MailConfig` and the template default to 5000000.
 
-- `NotificationFailureReportTests.test_failed_mail_joins_the_block_when_the_run_already_has_warnings.work` (function/method, line 190): Hold back one retention item.
-
-- `NotificationFailureReportTests.test_failed_mail_turns_a_clean_run_into_warnings` (function/method, line 202): Regression assertion: a clean run with failed mail ends with exit 4 and one item.
-
-- `_b64` (function/method, line 208): Base64-encode a text.
-
-- `LogCompactionTests` (class, line 212): `compact_command_output` and its use in `RunLogger.completed`.
-
-- `LogCompactionTests.test_long_subvolume_list_becomes_a_count` (function/method, line 215): Regression assertion: 300 listing lines become one count line between the kept markers.
-
-- `LogCompactionTests.test_short_listing_and_other_lines_are_kept` (function/method, line 220): Regression assertion: two listing lines and other output are unchanged.
-
-- `LogCompactionTests.test_long_base64_probe_field_becomes_its_size` (function/method, line 224): Regression assertion: a whole-filesystem probe field becomes its byte and line count.
-
-- `LogCompactionTests.test_subvolume_show_payload_and_non_base64_text_are_kept` (function/method, line 230): Regression assertion: a `subvolume show` payload and long plain text are kept.
-
-- `LogCompactionTests.test_run_logger_writes_the_compact_form_to_log` (function/method, line 236): Regression assertion: `.log` holds the count line, not the listing.
-
-- `AttachmentCapDefaultTests` (class, line 246): The 5000000-byte default attachment cap.
-
-- `AttachmentCapDefaultTests.test_default_cap_is_five_million_bytes` (function/method, line 247): Regression assertion: `MailConfig` and the template default to 5000000.
-
-- `AttachmentCapDefaultTests.test_a_larger_file_is_left_out_and_named` (function/method, line 251): Regression assertion: a file one byte over the cap is left out and named; a small one is attached.
+- `AttachmentCapDefaultTests.test_a_larger_file_is_left_out_and_named` (function/method, line 155): Regression assertion: a file one byte over the cap is left out and named; a small one is attached.
 
 ## `tests/test_runtime_safety.py`
 
@@ -3262,52 +3284,52 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `_destination_snapshot_is_proven_complete` (function/method, line 504): Prove that state and the live destination contain every configured payload. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_source_app_retention_delete_names` (function/method, line 521): Return current app-created source O snapshots outside the same retention rules. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.23:** takes `state` and `backup_plan`; a date in state is a candidate exactly when the backup plan deletes it (a second plan from Timeshift's list had kept it, so it was held back on every run); dates not in state still follow Timeshift's list; tracked dates are never candidates.
+- `_source_app_retention_delete_names` (function/method, line 521): Return current app-created source O snapshots outside the same retention rules. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.23:** takes `state` and `backup_plan`; a date in state is a candidate exactly when the backup plan deletes it (a second plan from Timeshift's list had kept it, so it was held back on every run); dates not in state still follow Timeshift's list; tracked dates are never candidates. **0.2.24:** count only: the app's own Timeshift snapshots beyond the newest `retention_count` are candidates whatever their tags; the backup plan is no longer consulted; tracked and `protected_snapshots` dates are excluded.
 
-- `_authorized_source_timeshift_delete_names` (function/method, line 569): Authorize source deletion from direct backup proof or a backed retained window. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_authorized_source_timeshift_delete_names` (function/method, line 556): Authorize source deletion from direct backup proof or a backed retained window. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
 - `_LEVEL_UNITS` (constant): H/D/W/M to hours/days/weeks/months.
 
-- `_snapshot_time` (function/method, line 615): Parse a snapshot name to a datetime, or None.
+- `_snapshot_time` (function/method, line 602): Parse a snapshot name to a datetime, or None.
 
-- `_minus_units` (function/method, line 622): Subtract hours/days/weeks/months; months clamp the day like GLib's `add_months`. **Why:** Same limit Timeshift computes.
+- `_minus_units` (function/method, line 609): Subtract hours/days/weeks/months; months clamp the day like GLib's `add_months`. **Why:** Same limit Timeshift computes.
 
-- `_retention_now` (function/method, line 638): Age reference: the current time, or the newest snapshot when its name is later. **Why:** A source clock that runs ahead must not make every snapshot look young or old by accident; also matches a faked lab clock.
+- `_retention_now` (function/method, line 625): Age reference: the current time, or the newest snapshot when its name is later. **Why:** A source clock that runs ahead must not make every snapshot look young or old by accident; also matches a faked lab clock.
 
-- `timeshift_level_survivors` (function/method, line 646): Which snapshots keep one H/D/W/M tag under Timeshift's `SnapshotRepo.auto_remove` (oldest first, only while more than N remain and only when older than N units; commented ones skipped but counted). **Why:** The backup keeps what Timeshift would keep with the configured counts; checked against the Timeshift source 24.01.1 to 26.11.2.
+- `timeshift_level_survivors` (function/method, line 633): Which snapshots keep one H/D/W/M tag under Timeshift's `SnapshotRepo.auto_remove` (oldest first, only while more than N remain and only when older than N units; commented ones skipped but counted). **Why:** The backup keeps what Timeshift would keep with the configured counts; checked against the Timeshift source 24.01.1 to 26.11.2.
 
-- `retention_records` (function/method, line 673): Tracked dates plus proven pairs (pairs win). **Why:** Retention decides about every date the app holds.
+- `retention_records` (function/method, line 660): Tracked dates plus proven pairs (pairs win). **Why:** Retention decides about every date the app holds.
 
-- `build_prune_plan` (function/method, line 679): Build retention plan from state without deleting anything. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** covers proven pairs and tracked dates (`retention_records`); H/D/W/M use Timeshift's rule (`timeshift_level_survivors`) unless `timeshift_age_rule = false`; commented snapshots keep their H/D/W/M tags (`keep_commented`, app-created excluded); a tracked backup with unreadable tags is kept; keep_latest and the common parent come only from proven pairs; tracked dates outside the rules go to `delete_tracked`.
+- `build_prune_plan` (function/method, line 666): Build retention plan from state without deleting anything. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** covers proven pairs and tracked dates (`retention_records`); H/D/W/M use Timeshift's rule (`timeshift_level_survivors`) unless `timeshift_age_rule = false`; commented snapshots keep their H/D/W/M tags (`keep_commented`, app-created excluded); a tracked backup with unreadable tags is kept; keep_latest and the common parent come only from proven pairs; tracked dates outside the rules go to `delete_tracked`.
 
-- `_delete_destination_snapshot_for_prune` (function/method, line 804): Delete one destination date through the shared tree engine. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_destination_snapshot_for_prune` (function/method, line 791): Delete one destination date through the shared tree engine. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_delete_prune_item` (function/method, line 830): Execute one prune item and remove state only after every required side is gone. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_prune_item` (function/method, line 817): Execute one prune item and remove state only after every required side is gone. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.24:** takes `source_timeshift_delete_candidates`; an app date the backup retires but whose Timeshift original is within the count loses only its backup and cache copies (`Timeshift: original kept`).
 
-- `_delete_prune_item.delete_source_timeshift_action` (function/method, line 880): Delete only freshly authorized app-created Timeshift snapshots before removing their proven backups. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item.delete_source_timeshift_action` (function/method, line 885): Delete only freshly authorized app-created Timeshift snapshots before removing their proven backups. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_delete_prune_item.delete_destination` (function/method, line 897): Delete the exact managed backup date using the shared Btrfs-only tree workflow. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item.delete_destination` (function/method, line 902): Delete the exact managed backup date using the shared Btrfs-only tree workflow. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_delete_prune_item.delete_cache_action` (function/method, line 910): Delete the matching app-owned cache date after destination removal succeeds. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item.delete_cache_action` (function/method, line 915): Delete the matching app-owned cache date after destination removal succeeds. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_delete_prune_item.remove_state` (function/method, line 931): Remove the state record only after preceding required deletion actions complete. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item.remove_state` (function/method, line 936): Remove the state record only after preceding required deletion actions complete. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `print_prune_plan` (function/method, line 950): Write an easy-to-read retention summary to terminal and .succes. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** counts tracked dates and lists tracked deletions with their backup/cache paths, tag source and why they are not a proven pair.
+- `print_prune_plan` (function/method, line 955): Write an easy-to-read retention summary to terminal and .succes. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** counts tracked dates and lists tracked deletions with their backup/cache paths, tag source and why they are not a proven pair.
 
-- `_tracked_places` (function/method, line 1017): "in the backup and in the send cache" style text for a tracked date.
+- `_tracked_places` (function/method, line 1022): "in the backup and in the send cache" style text for a tracked date.
 
-- `_delete_tracked_date` (function/method, line 1022): Delete a tracked date's backup copy (paired-deletion checks), then its cache copy (below cache_root, never below snapshot_root), then its state entry; a failed step keeps the entry with the remaining places. **Why:** Everything in the cache or backup stays in state.json until it is gone from both. **0.2.23:** withdraws the run's `state-date` and `unknown-tags` warnings for the date once it is gone from both places.
+- `_delete_tracked_date` (function/method, line 1027): Delete a tracked date's backup copy (paired-deletion checks), then its cache copy (below cache_root, never below snapshot_root), then its state entry; a failed step keeps the entry with the remaining places. **Why:** Everything in the cache or backup stays in state.json until it is gone from both. **0.2.23:** withdraws the run's `state-date` and `unknown-tags` warnings for the date once it is gone from both places.
 
-- `_confirmed_prune_parent` (function/method, line 1075): Prove a complete live send/receive anchor before pruning its siblings. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_confirmed_prune_parent` (function/method, line 1080): Prove a complete live send/receive anchor before pruning its siblings. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `prune` (function/method, line 1158): Apply paired retention; CLI callers enable inventory reconciliation and bounded extra cache cleanup. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.20:** after a real prune, every date outside the rules that was not deleted (paired, legacy source-only, untracked cache/backup) is held back, so the run ends as completed with warnings. **0.2.21:** deletes tracked dates outside the rules after the paired items, opens the source connection when a tracked cache copy must go, and reports tracked backups with unreadable tags.
+- `prune` (function/method, line 1161): Apply paired retention; CLI callers enable inventory reconciliation and bounded extra cache cleanup. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.20:** after a real prune, every date outside the rules that was not deleted (paired, legacy source-only, untracked cache/backup) is held back, so the run ends as completed with warnings. **0.2.21:** deletes tracked dates outside the rules after the paired items, opens the source connection when a tracked cache copy must go, and reports tracked backups with unreadable tags.
 
-- `_apply_redundant_cache_cleanup` (function/method, line 1433): Merge cache-only counters without falsely increasing paired destination/state deletions. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_apply_redundant_cache_cleanup` (function/method, line 1447): Merge cache-only counters without falsely increasing paired destination/state deletions. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_apply_redundant_destination_cleanup` (function/method, line 1449): Merge receiver-only counts without changing paired retention/state deletion totals. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_apply_redundant_destination_cleanup` (function/method, line 1463): Merge receiver-only counts without changing paired retention/state deletion totals. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
 
-- `forecast_cleanup` (function/method, line 1117): Estimate post-send date jobs from existing inventory; never probe, authorize or delete. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `forecast_cleanup` (function/method, line 1122): Estimate post-send date jobs from existing inventory; never probe, authorize or delete. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 ## `timeshift_btrfs_sync/run_status.py`
 
 **Role:** Current source/build entry. Items a run held back for a retry or that need checking, so the run never ends as a plain success.
@@ -4019,7 +4041,7 @@ Opt-in, root-only scripts that test the app against real Timeshift 24.01 on a vi
 - No prebuilt executable is distributed. `scripts/build_pyinstaller.py` builds `dist/ts-btrfs` locally; `dist/` is ignored by Git and excluded from the project ZIP.
 - The older nested project and its duplicate docs/tests/helpers were removed in an earlier release. Root documents describe current usage.
 
-Coverage: 708 current source/build symbols; 1238 test symbols (unit suite and the opt-in integration wrapper).
+Coverage: 708 current source/build symbols; 1246 test symbols (unit suite and the opt-in integration wrapper).
 
 ## Python environment installation
 
