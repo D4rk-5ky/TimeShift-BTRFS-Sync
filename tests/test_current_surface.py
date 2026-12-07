@@ -17,9 +17,9 @@ EXPECTED_COMMANDS = {
 }
 EXPECTED_MODULES = {
     "__init__", "__main__", "btrfs_ops", "cache_ops", "cli", "commands",
-    "config", "destroy", "endpoint", "executor", "inventory", "lock", "log",
+    "config", "destroy", "endpoint", "executor", "filesystem_identity", "inventory", "lock", "log",
     "mail", "maintenance", "models", "monitor", "mqtt", "notify", "paths", "listing",
-    "payload_stats", "planning", "preflight", "restore", "retention",
+    "payload_stats", "planning", "preflight", "restore", "retention", "run_status",
     "source", "ssh", "state", "sync", "timeshift", "topology", "reconciliation", "transfer_size", "tree_ops",
 }
 EXPECTED_STATE_FIELDS = {
@@ -44,7 +44,7 @@ class CurrentPublicSurfaceTests(unittest.TestCase):
         self.assertEqual(modules, EXPECTED_MODULES)
 
     def test_state_schema_contains_only_current_fields(self):
-        self.assertEqual(STATE_VERSION, 3)
+        self.assertEqual(STATE_VERSION, 4)  # 0.2.20: optional tracked_dates; version 3 files are upgraded
         self.assertEqual(STATE_SUBVOLUME_KEYS, EXPECTED_STATE_FIELDS)
 
     def test_local_config_does_not_construct_ssh_settings(self):

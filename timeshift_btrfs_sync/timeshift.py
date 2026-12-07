@@ -244,10 +244,31 @@ def create_remote_manual_snapshot_cmd(sudo: str, timeshift_command: str, comment
     return quote_join(base) + " " + remote_double_quote(comment)
 
 
-def create_source_manual_snapshot(source: SourceRunner, *, sudo: str, timeshift_command: str, comment: str) -> None:
-    """Create a source Timeshift on-demand snapshot through SSH or locally."""
+class TimeshiftSnapshotsPausedError(RuntimeError):
+    """Timeshift (26.11 and later) refuses scripted snapshots while snapshots are paused."""
 
-    run_source_timeshift_command(source, create_remote_manual_snapshot_cmd(sudo, timeshift_command, comment))
+
+TIMESHIFT_PAUSED_RE = re.compile(r"snapshots are currently paused", re.IGNORECASE)
+
+
+def create_source_manual_snapshot(source: SourceRunner, *, sudo: str, timeshift_command: str, comment: str) -> None:
+    """Create a source Timeshift on-demand snapshot through SSH or locally.
+
+    ``timeshift --create`` returns only after the snapshot and its info.json
+    are written (every release 24.01.1 to 26.11.2), or with a failure. Waiting
+    for a busy Timeshift is handled by :func:`run_source_timeshift_command`.
+    """
+
+    try:
+        run_source_timeshift_command(source, create_remote_manual_snapshot_cmd(sudo, timeshift_command, comment))
+    except CommandError as exc:
+        if TIMESHIFT_PAUSED_RE.search(f"{exc.stdout}\n{exc.stderr}"):
+            raise TimeshiftSnapshotsPausedError(
+                "Timeshift refused to create the on-demand snapshot because snapshots are paused on the source "
+                "(Timeshift's pause/resume setting). No snapshot was created. Resume snapshots in Timeshift, "
+                "or disable manual_snapshot for this run."
+            ) from exc
+        raise
 
 
 def delete_remote_manual_snapshot_cmd(

@@ -8,7 +8,8 @@ from typing import Iterable
 import os
 import shlex
 
-from .btrfs_ops import BtrfsOps, _parse_listed_subvolumes
+from .btrfs_ops import BtrfsOps, _descendant_list_paths, _parse_listed_subvolumes, parse_subvolume_show
+import base64
 from .models import SubvolumeMeta
 from .paths import is_same_or_under, listed_path_to_absolute, sort_deepest_first
 
@@ -89,7 +90,9 @@ def _path_exists(ops: BtrfsOps, path: str) -> tuple[bool | None, str]:
     return None, detail
 
 
-def discover_subvolume_tree(ops: BtrfsOps, root: str, *, include_root: bool = True) -> tuple[list[str], list[str]]:
+def discover_subvolume_tree(
+    ops: BtrfsOps, root: str, *, include_root: bool = True, probe: "_TreeProbe | None" = None,
+) -> tuple[list[str], list[str]]:
     """Discover a complete nested Btrfs tree in one endpoint list command.
 
     The Btrfs facade requests the filesystem-wide ``-a -p`` view and follows
@@ -97,8 +100,17 @@ def discover_subvolume_tree(ops: BtrfsOps, root: str, *, include_root: bool = Tr
     selected raw path is then resolved through the central mount-aware mapper.
     This includes payload grandchildren such
     as ``<date>/@`` and ``<date>/@home`` before parent deletion is planned.
+
+    With ``probe`` (the deletion engine's one-call read of this root), its
+    ``show`` and parent graph are reused instead of being read again.
     """
 
+    if probe is not None:
+        if not probe.descendants_read and probe.meta is not None and probe.meta.subvolume_id is not None:
+            probe.descendants = ops.list_children(root, root_id=probe.meta.subvolume_id)
+            probe.descendants_read = True
+        planned, errors = _discover_from_probe(probe, root)
+        return (planned if include_root else [path for path in planned if path != root]), errors
     root_meta = ops.meta(root, required=False)
     if root_meta is None:
         return [], []
@@ -189,6 +201,147 @@ def _resolve_physical_paths(ops: BtrfsOps, paths: list[str]) -> tuple[list[str] 
     return lines, ""
 
 
+@dataclass(slots=True)
+class _TreeProbe:
+    """Everything the deletion engine reads about one tree, from ONE endpoint call.
+
+    Before 0.2.16 each item was its own command (one SSH session each in SSH
+    mode): existence, physical paths, ``subvolume show``, the parent graph and
+    the direct entries. The probe runs the same read-only commands in one shell
+    and returns each result framed and base64-encoded, so the deletion logic
+    below is unchanged and only the number of endpoint calls drops.
+    """
+
+    exists: bool | None
+    exists_error: str
+    physical: list[str] | None
+    physical_error: str
+    meta: SubvolumeMeta | None
+    descendants: list[str] | None
+    entries: list[str]
+    entries_error: str
+    # False only for the local probe: there the parent graph is read on first
+    # use, exactly as before, so a plan that needs no discovery reads nothing.
+    descendants_read: bool = True
+
+
+def _probe_tree_individually(ops: BtrfsOps, root: str, resolve: list[str] | None) -> _TreeProbe:
+    """Local endpoint: the same reads through the individual helpers (no SSH to save)."""
+
+    exists, exists_error = _path_exists(ops, root)
+    physical, physical_error = (None, "")
+    if resolve is not None:
+        physical, physical_error = _resolve_physical_paths(ops, resolve)
+    meta = ops.meta(root, required=False)
+    entries, entries_error = list_direct_entries(ops, root)
+    return _TreeProbe(exists, exists_error, physical, physical_error, meta, None, entries, entries_error,
+                      descendants_read=False)
+
+
+def _probe_tree(ops: BtrfsOps, root: str, *, resolve: list[str] | None = None) -> _TreeProbe:
+    """Run the read-only probes for ``root``: one endpoint command over SSH."""
+
+    if ops.endpoint.source is None:
+        return _probe_tree_individually(ops, root, resolve)
+    root_q = shlex.quote(root)
+    show = ops.endpoint.shell_command(ops.argv(["subvolume", "show", root]))
+    children = ops.endpoint.shell_command(ops.argv(["subvolume", "list", "-a", "-p", root]))
+    remote_resolve = resolve is not None and ops.endpoint.source is not None
+    if resolve is not None and any("\n" in path for path in resolve):
+        remote_resolve = False
+    resolve_cmd = "realpath -m -- " + " ".join(shlex.quote(path) for path in resolve or [])
+    script = f"""
+emit() {{ printf 'TSBTRFS_TREE_PROBE\\t%s\\t%s\\t%s\\n' "$1" "$2" "$(printf '%s' "$3" | base64 | tr -d '\\n')"; }}
+test -e {root_q}; emit exists "$?" ""
+{f'out=$({resolve_cmd} 2>&1); emit realpath "$?" "$out"' if remote_resolve else ":"}
+out=$({show} 2>&1); show_status=$?; emit show "$show_status" "$out"
+if [ "$show_status" -eq 0 ]; then out=$({children} 2>&1); emit children "$?" "$out"; fi
+out=$(for entry in {root_q}/* {root_q}/.[!.]* {root_q}/..?*; do [ -e "$entry" ] || continue; printf '%s\\n' "$entry"; done); emit entries "$?" "$out"
+exit 0
+""".strip()
+    result = ops.endpoint.run_shell(script, check=False, log_stderr=False, mirror_stderr=False)
+    found: dict[str, tuple[int, str]] = {}
+    for line in result.stdout.splitlines():
+        fields = line.split("\t")
+        if len(fields) != 4 or fields[0] != "TSBTRFS_TREE_PROBE":
+            continue
+        try:
+            found[fields[1]] = (int(fields[2]), base64.b64decode(fields[3]).decode("utf-8", "replace"))
+        except (ValueError, UnicodeError):
+            continue
+    failure = result.stderr.strip() or result.stdout.strip() or f"return code {result.returncode}"
+
+    exists_status, exists_text = found.get("exists", (-1, failure))
+    exists = True if exists_status == 0 else False if exists_status == 1 else None
+
+    physical: list[str] | None = None
+    physical_error = ""
+    if resolve is not None:
+        if any("\n" in path for path in resolve):
+            physical_error = "a path contains a newline"
+        elif ops.endpoint.source is None:
+            physical = [os.path.realpath(path) for path in resolve]
+        else:
+            status, text = found.get("realpath", (-1, failure))
+            lines = text.splitlines()
+            if status == 0 and len(lines) == len(resolve) and all(line.startswith("/") for line in lines):
+                physical = lines
+            else:
+                physical_error = text.strip() or f"return code {status}"
+
+    show_status, show_text = found.get("show", (-1, ""))
+    meta = parse_subvolume_show(show_text, Path(root).name, root) if show_status == 0 else None
+    descendants: list[str] | None = None
+    if meta is not None and meta.subvolume_id is not None:
+        children_status, children_text = found.get("children", (-1, ""))
+        if children_status == 0:
+            descendants = _descendant_list_paths(children_text, meta.subvolume_id)
+    entries_status, entries_text = found.get("entries", (-1, failure))
+    return _TreeProbe(
+        exists=exists, exists_error=exists_text.strip() or failure,
+        physical=physical, physical_error=physical_error,
+        meta=meta, descendants=descendants,
+        entries=[line for line in entries_text.splitlines() if line] if entries_status == 0 else [],
+        entries_error="" if entries_status == 0 else (entries_text.strip() or failure),
+    )
+
+
+def _discover_from_probe(probe: _TreeProbe, root: str) -> tuple[list[str], list[str]]:
+    """Same result as :func:`discover_subvolume_tree`, from an existing probe."""
+
+    if probe.meta is None:
+        return [], []
+    discovered: set[str] = {root}
+    if probe.descendants is None:
+        return sort_deepest_first(list(discovered)), [f"could not list Btrfs children below {root}"]
+    for raw in probe.descendants:
+        absolute = listed_path_to_absolute(root, raw)
+        if absolute != root and is_same_or_under(absolute, root):
+            discovered.add(absolute)
+    return sort_deepest_first(list(discovered)), []
+
+
+def _verify_absent_probed(result: TreeDeleteResult, ops: BtrfsOps) -> None:
+    """:func:`_verify_absent` with existence, show and remaining tree in one SSH call."""
+
+    if ops.endpoint.source is None:
+        _verify_absent(result, ops)
+        return
+    probe = _probe_tree(ops, result.root)
+    if probe.exists is None:
+        result.errors.append(f"final configured-root existence check failed: {probe.exists_error}")
+        return
+    if not probe.exists and probe.meta is None:
+        result.verified_root_absent = True
+        return
+    result.errors.append(f"configured root still exists after deletion: {result.root}")
+    remaining, errors = _discover_from_probe(probe, result.root)
+    result.remaining = remaining
+    result.errors.extend(errors)
+    if remaining:
+        result.errors.append(f"remaining Btrfs subvolumes: {len(remaining)}")
+
+
 def _protected_root_error(root_text: str, protected: str, root_physical: str, protected_physical: str) -> str | None:
     """Refuse a root that is, contains or lies inside a protected root."""
 
@@ -228,8 +381,17 @@ def delete_subvolume_tree(
         if error:
             result.errors.append(error)
             return result
+    # Native ID-based deletion must never use ordinary path readers (test -e,
+    # entry listing), so it keeps its exact previous reads. Every other tree is
+    # probed once; over SSH that is one session instead of one per read.
+    probe = None if native_cache_proof is not None else _probe_tree(
+        ops, root_text, resolve=[root_text, *protected_texts] if protected_texts else None,
+    )
     if protected_texts:
-        physical, resolve_error = _resolve_physical_paths(ops, [root_text, *protected_texts])
+        if probe is not None:
+            physical, resolve_error = probe.physical, probe.physical_error
+        else:
+            physical, resolve_error = _resolve_physical_paths(ops, [root_text, *protected_texts])
         if physical is None:
             result.errors.append(
                 f"refusing to delete {root_text}: cannot resolve its physical path against the protected roots "
@@ -251,9 +413,11 @@ def delete_subvolume_tree(
             result.errors.append("native deletion proof does not identify the date container")
             return result
         exists, existence_error = True, ""
+        meta = ops.meta(root_text, required=False)
     else:
-        exists, existence_error = _path_exists(ops, root_text)
-    meta = ops.meta(root_text, required=False)
+        assert probe is not None
+        exists, existence_error = probe.exists, probe.exists_error
+        meta = probe.meta
     if exists is None:
         result.errors.append(f"could not check path existence: {existence_error}")
         return result
@@ -273,7 +437,8 @@ def delete_subvolume_tree(
                 + root_text
             )
             return result
-        entries, entry_error = list_direct_entries(ops, root_text)
+        assert probe is not None
+        entries, entry_error = probe.entries, probe.entries_error
         if entry_error:
             result.errors.append(f"could not inspect ordinary configured root: {entry_error}")
             return result
@@ -290,10 +455,12 @@ def delete_subvolume_tree(
         if removed.returncode != 0:
             detail = removed.stderr.strip() or removed.stdout.strip() or f"return code {removed.returncode}"
             result.errors.append(f"failed removing empty ordinary root {root_text}: {detail}")
-        _verify_absent(result, ops)
+        _verify_absent_probed(result, ops)
         return result
 
-    planned, errors = discover_subvolume_tree(ops, root_text, include_root=True)
+    # The probe already holds this root's show and parent graph (one SSH call
+    # remotely; the same two helper reads locally), so discovery reuses it.
+    planned, errors = discover_subvolume_tree(ops, root_text, include_root=True, probe=probe)
     result.planned = planned
     result.errors.extend(errors)
     if native_cache_proof is not None:
@@ -350,7 +517,10 @@ def delete_subvolume_tree(
                     "managed Btrfs root contains unexpected subvolume(s); manual inspection is required: "
                     + ", ".join(sorted(unexpected_subvolumes))
                 )
-        entries, entry_error = list_direct_entries(ops, root_text)
+        if probe is not None:
+            entries, entry_error = probe.entries, probe.entries_error
+        else:
+            entries, entry_error = list_direct_entries(ops, root_text)
         if entry_error:
             result.errors.append(f"could not inspect direct root entries: {entry_error}")
         else:
@@ -372,5 +542,5 @@ def delete_subvolume_tree(
     result.confirmed = confirmed
     result.errors.extend(delete_errors)
     _validate_confirmations(result)
-    _verify_absent(result, ops)
+    _verify_absent_probed(result, ops)
     return result

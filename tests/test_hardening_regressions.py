@@ -69,22 +69,46 @@ class SymlinkProtectionTests(unittest.TestCase):
         result = _delete(other, [self.snapshots])
         self.assertFalse(any("protected" in error for error in result.errors), result.errors)
 
-    def test_remote_paths_are_resolved_on_their_own_host_without_sudo(self) -> None:
+    def remote_endpoint(self, realpath_status: int, realpath_output: str) -> MagicMock:
+        """A remote endpoint whose one probe call answers like the source host would."""
+
+        import base64
+
+        def frame(key: str, status: int, text: str) -> str:
+            return f"TSBTRFS_TREE_PROBE\t{key}\t{status}\t{base64.b64encode(text.encode()).decode()}\n"
+
         endpoint = MagicMock(spec=CommandEndpoint)
         endpoint.label = endpoint.location = "remote"
         endpoint.source = object()
-        endpoint.run_argv.return_value = Completed(0, "/snaps/2026-01-01_00-00-00\n/snaps\n", "")
-        result = _delete("/backup-link/2026-01-01_00-00-00", ["/snaps"], endpoint=endpoint)
+        endpoint.shell_command.side_effect = lambda argv: " ".join(argv)
+        endpoint.run_shell.return_value = Completed(
+            0,
+            frame("exists", 0, "") + frame("realpath", realpath_status, realpath_output)
+            + frame("show", 1, "not a subvolume") + frame("entries", 0, ""),
+            "",
+        )
+        return endpoint
+
+    def test_remote_paths_are_resolved_on_their_own_host_without_sudo(self) -> None:
+        endpoint = self.remote_endpoint(0, "/snaps/2026-01-01_00-00-00\n/snaps\n")
+        ops = BtrfsOps(endpoint, "sudo -n", "btrfs")
+        result = tree_ops.delete_subvolume_tree(
+            ops, "/backup-link/2026-01-01_00-00-00", protected_roots=["/snaps"],
+            allow_empty_ordinary_root=True, dry_run=True,
+        )
         self.assertTrue(any("protected" in error for error in result.errors), result.errors)
-        argv = endpoint.run_argv.call_args.args[0]
-        self.assertEqual(argv, ["realpath", "-m", "--", "/backup-link/2026-01-01_00-00-00", "/snaps"])
+        script = endpoint.run_shell.call_args.args[0]
+        self.assertIn("realpath -m -- /backup-link/2026-01-01_00-00-00 /snaps", script)
+        self.assertNotIn("sudo -n realpath", script)
+        self.assertEqual(endpoint.run_shell.call_count, 1, "resolution must share the single probe call")
 
     def test_unresolvable_remote_paths_fail_closed(self) -> None:
-        endpoint = MagicMock(spec=CommandEndpoint)
-        endpoint.label = endpoint.location = "remote"
-        endpoint.source = object()
-        endpoint.run_argv.return_value = Completed(127, "", "realpath: not found")
-        result = _delete("/cache/2026-01-01_00-00-00", ["/snaps"], endpoint=endpoint)
+        endpoint = self.remote_endpoint(127, "realpath: not found")
+        ops = BtrfsOps(endpoint, "", "btrfs")
+        result = tree_ops.delete_subvolume_tree(
+            ops, "/cache/2026-01-01_00-00-00", protected_roots=["/snaps"],
+            allow_empty_ordinary_root=True, dry_run=True,
+        )
         self.assertTrue(any("cannot resolve" in error for error in result.errors), result.errors)
 
     def write_local_config(self, *, target: Path, cache: Path) -> Path:

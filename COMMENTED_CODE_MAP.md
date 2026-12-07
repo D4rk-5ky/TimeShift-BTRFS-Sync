@@ -1,4 +1,4 @@
-# Commented code map — TimeShift-BTRFS-Sync 0.2.15
+# Commented code map — TimeShift-BTRFS-Sync 0.2.21
 
 This file explains every Python class, function, method and nested callback in the current project, plus application commands and supplied shell/integration commands. Line numbers refer to this release. COMMENTED_CODE_MAP.md is the canonical code map; VERSIONING.md is the canonical version ledger. Only these capitalized files are maintained; there are no lowercase copies.
 
@@ -299,65 +299,65 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 
 - `SymlinkProtectionTests.test_separate_physical_paths_are_still_allowed` (function/method, line 66): Genuinely separate paths are not refused.
 
-- `SymlinkProtectionTests.test_remote_paths_are_resolved_on_their_own_host_without_sudo` (function/method, line 72): Remote paths are resolved with one unprivileged `realpath -m --` on the remote endpoint.
+- `SymlinkProtectionTests.test_remote_paths_are_resolved_on_their_own_host_without_sudo` (function/method, line 92): Remote paths are resolved with one unprivileged `realpath -m --` on the remote endpoint.
 
-- `SymlinkProtectionTests.test_unresolvable_remote_paths_fail_closed` (function/method, line 82): If remote resolution fails, deletion is refused.
+- `SymlinkProtectionTests.test_unresolvable_remote_paths_fail_closed` (function/method, line 105): If remote resolution fails, deletion is refused.
 
-- `SymlinkProtectionTests.write_local_config` (function/method, line 90): Write a local-mode config with the given target and cache roots.
+- `SymlinkProtectionTests.write_local_config` (function/method, line 114): Write a local-mode config with the given target and cache roots.
 
-- `SymlinkProtectionTests.test_local_config_rejects_target_resolving_inside_snapshots` (function/method, line 101): A local target root that resolves into the snapshots is rejected.
+- `SymlinkProtectionTests.test_local_config_rejects_target_resolving_inside_snapshots` (function/method, line 125): A local target root that resolves into the snapshots is rejected.
 
-- `SymlinkProtectionTests.test_local_config_rejects_cache_containing_snapshots_through_symlink` (function/method, line 107): A local cache root that physically contains the snapshots is rejected.
+- `SymlinkProtectionTests.test_local_config_rejects_cache_containing_snapshots_through_symlink` (function/method, line 131): A local cache root that physically contains the snapshots is rejected.
 
-- `SymlinkProtectionTests.test_local_config_with_separate_roots_still_loads` (function/method, line 113): Separate local roots still load.
+- `SymlinkProtectionTests.test_local_config_with_separate_roots_still_loads` (function/method, line 137): Separate local roots still load.
 
-- `_RecordingSMTP` (class, line 118): SMTP stand-in that records constructor and STARTTLS arguments; no network.
+- `_RecordingSMTP` (class, line 142): SMTP stand-in that records constructor and STARTTLS arguments; no network.
 
-- `_RecordingSMTP.__init__` (function/method, line 121): Record constructor keyword arguments.
+- `_RecordingSMTP.__init__` (function/method, line 145): Record constructor keyword arguments.
 
-- `_RecordingSMTP.__enter__` (function/method, line 126): Context-manager entry returning itself.
+- `_RecordingSMTP.__enter__` (function/method, line 150): Context-manager entry returning itself.
 
-- `_RecordingSMTP.__exit__` (function/method, line 129): Context-manager exit.
+- `_RecordingSMTP.__exit__` (function/method, line 153): Context-manager exit.
 
-- `_RecordingSMTP.starttls` (function/method, line 132): Record STARTTLS arguments.
+- `_RecordingSMTP.starttls` (function/method, line 156): Record STARTTLS arguments.
 
-- `_RecordingSMTP.login` (function/method, line 135): Accept a login.
+- `_RecordingSMTP.login` (function/method, line 159): Accept a login.
 
-- `_RecordingSMTP.send_message` (function/method, line 138): Accept a message.
+- `_RecordingSMTP.send_message` (function/method, line 162): Accept a message.
 
-- `_verifies` (function/method, line 142): True for a context that requires a valid certificate and checks the host name.
+- `_verifies` (function/method, line 166): True for a context that requires a valid certificate and checks the host name.
 
-- `SmtpTlsVerificationTests` (class, line 146): SMTP TLS verification regressions.
+- `SmtpTlsVerificationTests` (class, line 170): SMTP TLS verification regressions.
 
-- `SmtpTlsVerificationTests.setUp` (function/method, line 147): Reset recorded connections.
+- `SmtpTlsVerificationTests.setUp` (function/method, line 171): Reset recorded connections.
 
-- `SmtpTlsVerificationTests.send` (function/method, line 150): Send one status mail through the recording SMTP class.
+- `SmtpTlsVerificationTests.send` (function/method, line 174): Send one status mail through the recording SMTP class.
 
-- `SmtpTlsVerificationTests.test_implicit_tls_verifies_certificate_and_hostname` (function/method, line 158): Implicit TLS gets a verifying context.
+- `SmtpTlsVerificationTests.test_implicit_tls_verifies_certificate_and_hostname` (function/method, line 182): Implicit TLS gets a verifying context.
 
-- `SmtpTlsVerificationTests.test_starttls_verifies_certificate_and_hostname` (function/method, line 162): STARTTLS gets a verifying context.
+- `SmtpTlsVerificationTests.test_starttls_verifies_certificate_and_hostname` (function/method, line 186): STARTTLS gets a verifying context.
 
-- `SmtpTlsVerificationTests.test_private_ca_file_is_trusted_without_disabling_verification` (function/method, line 166): `tls_ca_file` is loaded and verification stays on.
+- `SmtpTlsVerificationTests.test_private_ca_file_is_trusted_without_disabling_verification` (function/method, line 190): `tls_ca_file` is loaded and verification stays on.
 
-- `SmtpTlsVerificationTests.test_tls_ca_file_must_exist` (function/method, line 173): A missing CA file is a config error.
+- `SmtpTlsVerificationTests.test_tls_ca_file_must_exist` (function/method, line 197): A missing CA file is a config error.
 
-- `RestoreInterruptRollbackTests` (class, line 189): Ctrl+C and SIGTERM during a restore still remove the partial receive.
+- `RestoreInterruptRollbackTests` (class, line 213): Ctrl+C and SIGTERM during a restore still remove the partial receive.
 
-- `RestoreInterruptRollbackTests.interrupt_receive` (function/method, line 197): Run a single-snapshot restore whose receive is interrupted; return the cleanup mock.
+- `RestoreInterruptRollbackTests.interrupt_receive` (function/method, line 221): Run a single-snapshot restore whose receive is interrupted; return the cleanup mock.
 
-- `RestoreInterruptRollbackTests.test_ctrl_c_during_receive_rolls_back` (function/method, line 220): Ctrl+C rolls back and is re-raised.
+- `RestoreInterruptRollbackTests.test_ctrl_c_during_receive_rolls_back` (function/method, line 244): Ctrl+C rolls back and is re-raised.
 
-- `RestoreInterruptRollbackTests.test_sigterm_during_receive_rolls_back` (function/method, line 225): SIGTERM (`TerminationRequested`) rolls back and is re-raised.
+- `RestoreInterruptRollbackTests.test_sigterm_during_receive_rolls_back` (function/method, line 249): SIGTERM (`TerminationRequested`) rolls back and is re-raised.
 
-- `PipelineStartupTests` (class, line 230): Pipeline startup failure regressions.
+- `PipelineStartupTests` (class, line 254): Pipeline startup failure regressions.
 
-- `PipelineStartupTests.test_sender_is_stopped_when_stream_buffer_cannot_start` (function/method, line 231): A real sender process is stopped when the buffer executable is missing.
+- `PipelineStartupTests.test_sender_is_stopped_when_stream_buffer_cannot_start` (function/method, line 255): A real sender process is stopped when the buffer executable is missing.
 
-- `PipelineStartupTests.test_sender_is_stopped_when_stream_buffer_cannot_start.tracking_popen` (function/method, line 235): Record started processes while delegating to the real `Popen`.
+- `PipelineStartupTests.test_sender_is_stopped_when_stream_buffer_cannot_start.tracking_popen` (function/method, line 259): Record started processes while delegating to the real `Popen`.
 
-- `RuntimeLogIgnoreTests` (class, line 255): Git ignores every split run log.
+- `RuntimeLogIgnoreTests` (class, line 279): Git ignores every split run log.
 
-- `RuntimeLogIgnoreTests.test_every_split_run_log_suffix_is_ignored` (function/method, line 256): `.log`, `.err`, `.btrfs`, `.mbuffer` and `.succes` are in `.gitignore`.
+- `RuntimeLogIgnoreTests.test_every_split_run_log_suffix_is_ignored` (function/method, line 280): `.log`, `.err`, `.btrfs`, `.mbuffer` and `.succes` are in `.gitignore`.
 
 ## `tests/test_incremental_parent_recovery.py`
 
@@ -1033,83 +1033,83 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 
 **Why:** Keeps test fixtures and assertions close to the behavior they verify so regressions can be reproduced without production data.
 
-- `FakeRunner` (class, line 22): Groups FakeRunner regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `FakeRunner` (class, line 23): Groups FakeRunner regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `FakeRunner.__init__` (function/method, line 23): Test support: init; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeRunner` to use its existing endpoint, state or callback context.
+- `FakeRunner.__init__` (function/method, line 24): Test support: init; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeRunner` to use its existing endpoint, state or callback context.
 
-- `FakeRunner.command` (function/method, line 29): Test support: command; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeRunner` to use its existing endpoint, state or callback context.
+- `FakeRunner.command` (function/method, line 30): Test support: command; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeRunner` to use its existing endpoint, state or callback context.
 
-- `FakeRunner.run` (function/method, line 32): Test support: run; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeRunner` to use its existing endpoint, state or callback context.
+- `FakeRunner.run` (function/method, line 33): Test support: run; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeRunner` to use its existing endpoint, state or callback context.
 
-- `FakeRunner.environment` (function/method, line 40): Test support: environment; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeRunner` to use its existing endpoint, state or callback context.
+- `FakeRunner.environment` (function/method, line 41): Test support: environment; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeRunner` to use its existing endpoint, state or callback context.
 
-- `FakeEndpoint` (class, line 44): Groups FakeEndpoint regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `FakeEndpoint` (class, line 45): Groups FakeEndpoint regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `FakeEndpoint.__init__` (function/method, line 45): Test support: init; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeEndpoint` to use its existing endpoint, state or callback context.
+- `FakeEndpoint.__init__` (function/method, line 46): Test support: init; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeEndpoint` to use its existing endpoint, state or callback context.
 
-- `FakeEndpoint.run_shell` (function/method, line 51): Test support: run shell; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeEndpoint` to use its existing endpoint, state or callback context.
+- `FakeEndpoint.run_shell` (function/method, line 52): Test support: run shell; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeEndpoint` to use its existing endpoint, state or callback context.
 
-- `FakeEndpoint.run_argv` (function/method, line 55): Test support: run argv; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeEndpoint` to use its existing endpoint, state or callback context.
+- `FakeEndpoint.run_argv` (function/method, line 56): Test support: run argv; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeEndpoint` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests` (class, line 60): Groups RemoteBackupRestore regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `RemoteBackupRestoreTests` (class, line 61): Groups RemoteBackupRestore regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `RemoteBackupRestoreTests.make_config` (function/method, line 61): Test support: make config; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.make_config` (function/method, line 62): Test support: make config; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.plan` (function/method, line 85): Test support: plan; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.plan` (function/method, line 86): Test support: plan; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.source_meta` (function/method, line 109): Test support: source meta; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.source_meta` (function/method, line 110): Test support: source meta; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_remote_backup_streams_ssh_send_into_local_receive` (function/method, line 128): Regression assertion: remote backup streams ssh send into local receive. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_remote_backup_streams_ssh_send_into_local_receive` (function/method, line 129): Regression assertion: remote backup streams ssh send into local receive. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_remote_backup_streams_ssh_send_into_local_receive.capture` (function/method, line 142): Test support: capture; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_remote_backup_streams_ssh_send_into_local_receive` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_remote_backup_streams_ssh_send_into_local_receive.capture` (function/method, line 143): Test support: capture; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_remote_backup_streams_ssh_send_into_local_receive` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_remote_backup_all_uses_remote_incremental_parent_paths` (function/method, line 183): Regression assertion: remote backup all uses remote incremental parent paths. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_remote_backup_all_uses_remote_incremental_parent_paths` (function/method, line 184): Regression assertion: remote backup all uses remote incremental parent paths. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_remote_backup_all_uses_remote_incremental_parent_paths.capture` (function/method, line 220): Test support: capture; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_remote_backup_all_uses_remote_incremental_parent_paths` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_remote_backup_all_uses_remote_incremental_parent_paths.capture` (function/method, line 221): Test support: capture; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_remote_backup_all_uses_remote_incremental_parent_paths` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_remote_backup_mode_ignores_sync_source_mode_and_targets_local_timeshift` (function/method, line 258): Regression assertion: remote backup mode ignores sync source mode and targets local timeshift. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_remote_backup_mode_ignores_sync_source_mode_and_targets_local_timeshift` (function/method, line 259): Regression assertion: remote backup mode ignores sync source mode and targets local timeshift. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_pull_restore_indexes_snapshot_and_cache_on_local_timeshift_runner` (function/method, line 279): Regression assertion: pull restore indexes snapshot and cache on local timeshift runner. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_pull_restore_indexes_snapshot_and_cache_on_local_timeshift_runner` (function/method, line 280): Regression assertion: pull restore indexes snapshot and cache on local timeshift runner. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_pull_restore_live_common_proof_probes_local_timeshift_cache_path` (function/method, line 306): Regression assertion: pull restore live common proof probes local timeshift cache path. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_pull_restore_live_common_proof_probes_local_timeshift_cache_path` (function/method, line 308): Regression assertion: pull restore live common proof probes local timeshift cache path. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_pull_restore_live_common_proof_probes_local_timeshift_cache_path.CapturingOps` (class, line 315): Groups CapturingOps regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `RemoteBackupRestoreTests.test_pull_restore_live_common_proof_probes_local_timeshift_cache_path.CapturingOps` (class, line 317): Groups CapturingOps regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `RemoteBackupRestoreTests.test_pull_restore_live_common_proof_probes_local_timeshift_cache_path.CapturingOps.__init__` (function/method, line 316): Test support: init; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_pull_restore_live_common_proof_probes_local_timeshift_cache_path.CapturingOps` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_pull_restore_live_common_proof_probes_local_timeshift_cache_path.CapturingOps.__init__` (function/method, line 318): Test support: init; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_pull_restore_live_common_proof_probes_local_timeshift_cache_path.CapturingOps` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_pull_restore_live_common_proof_probes_local_timeshift_cache_path.CapturingOps.meta` (function/method, line 319): Test support: meta; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_pull_restore_live_common_proof_probes_local_timeshift_cache_path.CapturingOps` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_pull_restore_live_common_proof_probes_local_timeshift_cache_path.CapturingOps.meta` (function/method, line 321): Test support: meta; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_pull_restore_live_common_proof_probes_local_timeshift_cache_path.CapturingOps` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_remote_backup_scan_never_uses_local_timeshift_cache_root` (function/method, line 352): Regression assertion: remote backup scan never uses local timeshift cache root. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_remote_backup_scan_never_uses_local_timeshift_cache_root` (function/method, line 354): Regression assertion: remote backup scan never uses local timeshift cache root. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_timeshift_path_probe_uses_source_privilege_prefix` (function/method, line 371): Regression assertion: timeshift path probe uses source privilege prefix. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_timeshift_path_probe_uses_source_privilege_prefix` (function/method, line 373): Regression assertion: timeshift path probe uses source privilege prefix. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_repository_scan_uses_configured_privilege_prefix` (function/method, line 389): Regression assertion: repository scan uses configured privilege prefix. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_repository_scan_uses_configured_privilege_prefix` (function/method, line 391): Regression assertion: repository scan uses configured privilege prefix. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_local_physical_scanner_executes_and_preserves_info_json` (function/method, line 411): Regression assertion: local physical scanner executes and preserves info json. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_local_physical_scanner_executes_and_preserves_info_json` (function/method, line 413): Regression assertion: local physical scanner executes and preserves info json. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_remote_backup_scan_reads_entries_and_info_in_one_command` (function/method, line 435): Regression assertion: remote backup scan reads entries and info in one command. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_remote_backup_scan_reads_entries_and_info_in_one_command` (function/method, line 437): Regression assertion: remote backup scan reads entries and info in one command. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_privileged_file_reader_executes_and_preserves_content` (function/method, line 454): Regression assertion: privileged file reader executes and preserves content. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_privileged_file_reader_executes_and_preserves_content` (function/method, line 456): Regression assertion: privileged file reader executes and preserves content. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_remote_backup_state_is_read_and_validated_on_backup_endpoint` (function/method, line 469): Regression assertion: remote backup state is read and validated on backup endpoint. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_remote_backup_state_is_read_and_validated_on_backup_endpoint` (function/method, line 471): Regression assertion: remote backup state is read and validated on backup endpoint. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_restore_mode_ssh_loads_ssh_even_when_sync_source_mode_is_local` (function/method, line 481): Regression assertion: restore mode ssh loads ssh even when sync source mode is local. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_restore_mode_ssh_loads_ssh_even_when_sync_source_mode_is_local` (function/method, line 483): Regression assertion: restore mode ssh loads ssh even when sync source mode is local. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock` (function/method, line 492): Regression assertion: real pull restore uses local process lock. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock` (function/method, line 494): Regression assertion: real pull restore uses local process lock. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock` (class, line 500): Groups FakeLock regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock` (class, line 502): Groups FakeLock regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock.__init__` (function/method, line 501): Test support: init; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock.__init__` (function/method, line 503): Test support: init; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock.__enter__` (function/method, line 504): Test support: enter; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock.__enter__` (function/method, line 506): Test support: enter; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock.__exit__` (function/method, line 508): Test support: exit; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock.__exit__` (function/method, line 510): Test support: exit; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests.test_real_pull_restore_uses_local_process_lock.FakeLock` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_pull_restore_does_not_require_remote_lock_directory` (function/method, line 542): Regression assertion: pull restore does not require remote lock directory. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_pull_restore_does_not_require_remote_lock_directory` (function/method, line 544): Regression assertion: pull restore does not require remote lock directory. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_restore_refuses_missing_local_lock_directory` (function/method, line 574): Regression assertion: restore refuses missing local lock directory. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_restore_refuses_missing_local_lock_directory` (function/method, line 576): Regression assertion: restore refuses missing local lock directory. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
-- `RemoteBackupRestoreTests.test_restore_cli_uses_config_selected_transport` (function/method, line 597): Regression assertion: restore cli uses config selected transport. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
+- `RemoteBackupRestoreTests.test_restore_cli_uses_config_selected_transport` (function/method, line 599): Regression assertion: restore cli uses config selected transport. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteBackupRestoreTests` to use its existing endpoint, state or callback context.
 
 ## `tests/test_restore_snapshot.py`
 
@@ -1117,121 +1117,121 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 
 **Why:** Keeps test fixtures and assertions close to the behavior they verify so regressions can be reproduced without production data.
 
-- `info` (function/method, line 21): Test support: info; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `info` (function/method, line 22): Test support: info; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `FakeSource` (class, line 29): Groups FakeSource regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `FakeSource` (class, line 30): Groups FakeSource regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `FakeSource.__init__` (function/method, line 30): Test support: init; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeSource` to use its existing endpoint, state or callback context.
+- `FakeSource.__init__` (function/method, line 31): Test support: init; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeSource` to use its existing endpoint, state or callback context.
 
-- `FakeSource.command` (function/method, line 36): Test support: command; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeSource` to use its existing endpoint, state or callback context.
+- `FakeSource.command` (function/method, line 37): Test support: command; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeSource` to use its existing endpoint, state or callback context.
 
-- `FakeSource.run` (function/method, line 39): Test support: run; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeSource` to use its existing endpoint, state or callback context.
+- `FakeSource.run` (function/method, line 40): Test support: run; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeSource` to use its existing endpoint, state or callback context.
 
-- `FakeSource.environment` (function/method, line 49): Test support: environment; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeSource` to use its existing endpoint, state or callback context.
+- `FakeSource.environment` (function/method, line 50): Test support: environment; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `FakeSource` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests` (class, line 53): Groups RestoreSnapshot regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `RestoreSnapshotTests` (class, line 54): Groups RestoreSnapshot regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `RestoreSnapshotTests.make_config` (function/method, line 54): Test support: make config; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.make_config` (function/method, line 55): Test support: make config; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.backup` (function/method, line 84): Test support: backup; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.backup` (function/method, line 85): Test support: backup; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.single_plan` (function/method, line 97): Test support: single plan; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.single_plan` (function/method, line 98): Test support: single plan; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.chain_plan` (function/method, line 108): Test support: chain plan; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.chain_plan` (function/method, line 109): Test support: chain plan; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.meta_side_effect` (function/method, line 119): Test support: meta side effect; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.meta_side_effect` (function/method, line 120): Test support: meta side effect; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.run_execution` (function/method, line 137): Test support: run execution; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.run_execution` (function/method, line 138): Test support: run execution; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.run_execution.capture_pipeline` (function/method, line 141): Test support: capture pipeline; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.run_execution` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.run_execution.capture_pipeline` (function/method, line 142): Test support: capture pipeline; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.run_execution` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_single_local_restore_uses_full_receive_then_writable_cow_snapshot` (function/method, line 170): Regression assertion: single local restore uses full receive then writable cow snapshot. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_single_local_restore_uses_full_receive_then_writable_cow_snapshot` (function/method, line 171): Regression assertion: single local restore uses full receive then writable cow snapshot. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_single_remote_restore_uses_same_flow_over_ssh` (function/method, line 185): Regression assertion: single remote restore uses same flow over ssh. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_single_remote_restore_uses_same_flow_over_ssh` (function/method, line 186): Regression assertion: single remote restore uses same flow over ssh. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_restore_cli_requires_exactly_one_selection_and_exposes_no_common_override` (function/method, line 198): Regression assertion: restore cli requires exactly one selection and exposes no common override. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_restore_cli_requires_exactly_one_selection_and_exposes_no_common_override` (function/method, line 199): Regression assertion: restore cli requires exactly one selection and exposes no common override. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_common_parent_chain_full_seeds_common_then_sends_incrementals` (function/method, line 216): Regression assertion: common parent chain full seeds common then sends incrementals. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_common_parent_chain_full_seeds_common_then_sends_incrementals` (function/method, line 217): Regression assertion: common parent chain full seeds common then sends incrementals. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_no_common_parent_full_restores_oldest_then_incrementals` (function/method, line 235): Regression assertion: no common parent full restores oldest then incrementals. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_no_common_parent_full_restores_oldest_then_incrementals` (function/method, line 236): Regression assertion: no common parent full restores oldest then incrementals. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_no_common_parent_real_restore_requires_explicit_override` (function/method, line 248): Regression assertion: no common parent real restore requires explicit override. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_no_common_parent_real_restore_requires_explicit_override` (function/method, line 249): Regression assertion: no common parent real restore requires explicit override. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_all_with_one_backup_still_warns_when_no_common_parent_exists` (function/method, line 269): Regression assertion: all with one backup still warns when no common parent exists. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_all_with_one_backup_still_warns_when_no_common_parent_exists` (function/method, line 270): Regression assertion: all with one backup still warns when no common parent exists. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_restore_retention_confirmation_sentence_is_exact` (function/method, line 288): Regression assertion: restore retention confirmation sentence is exact. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_restore_retention_confirmation_sentence_is_exact` (function/method, line 289): Regression assertion: restore retention confirmation sentence is exact. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_restore_plan_warns_that_timeshift_retention_can_delete_restored_snapshots` (function/method, line 294): Regression assertion: restore plan warns that timeshift retention can delete restored snapshots. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_restore_plan_warns_that_timeshift_retention_can_delete_restored_snapshots` (function/method, line 295): Regression assertion: restore plan warns that timeshift retention can delete restored snapshots. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_real_restore_rejects_missing_retention_risk_sentence_before_streaming` (function/method, line 315): Regression assertion: real restore rejects missing retention risk sentence before streaming. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_real_restore_rejects_missing_retention_risk_sentence_before_streaming` (function/method, line 316): Regression assertion: real restore rejects missing retention risk sentence before streaming. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_dry_run_warns_without_common_parent_and_does_not_stream` (function/method, line 340): Regression assertion: dry run warns without common parent and does not stream. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_dry_run_warns_without_common_parent_and_does_not_stream` (function/method, line 341): Regression assertion: dry run warns without common parent and does not stream. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_build_all_plan_restores_only_snapshots_after_newest_common_parent` (function/method, line 368): Regression assertion: build all plan restores only snapshots after newest common parent. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_build_all_plan_restores_only_snapshots_after_newest_common_parent` (function/method, line 369): Regression assertion: build all plan restores only snapshots after newest common parent. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_build_all_plan_with_retained_cache_full_seeds_exact_common_backup` (function/method, line 413): Destination-only reset keeps cache but still needs a receiver-side full seed. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_build_all_plan_with_retained_cache_full_seeds_exact_common_backup` (function/method, line 414): Destination-only reset keeps cache but still needs a receiver-side full seed. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_same_date_info_identity_fallback_ignores_changed_tags_and_comments` (function/method, line 471): Regression assertion: same date info identity fallback ignores changed tags and comments. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_same_date_info_identity_fallback_ignores_changed_tags_and_comments` (function/method, line 472): Regression assertion: same date info identity fallback ignores changed tags and comments. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_invalid_state_is_ignored_when_same_date_info_proves_common_parent` (function/method, line 511): Regression assertion: invalid state is ignored when same date info proves common parent. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_invalid_state_is_ignored_when_same_date_info_proves_common_parent` (function/method, line 512): Regression assertion: invalid state is ignored when same date info proves common parent. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_older_unreadable_dates_do_not_hide_newest_same_date_common_parent` (function/method, line 553): Old source metadata failures must not overwrite a newer valid overlap. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_older_unreadable_dates_do_not_hide_newest_same_date_common_parent` (function/method, line 554): Old source metadata failures must not overwrite a newer valid overlap. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_build_all_plan_with_newest_common_parent_has_nothing_to_restore` (function/method, line 598): Regression assertion: build all plan with newest common parent has nothing to restore. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_build_all_plan_with_newest_common_parent_has_nothing_to_restore` (function/method, line 599): Regression assertion: build all plan with newest common parent has nothing to restore. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_latest_common_parent_uses_state_and_live_endpoint_uuid_identity` (function/method, line 642): Regression assertion: latest common parent uses state and live endpoint uuid identity. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_latest_common_parent_uses_state_and_live_endpoint_uuid_identity` (function/method, line 643): Regression assertion: latest common parent uses state and live endpoint uuid identity. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_latest_common_parent_rejects_newer_candidate_when_uuid_and_info_proofs_both_fail` (function/method, line 718): Regression assertion: latest common parent rejects newer candidate when uuid and info proofs both fail. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_latest_common_parent_rejects_newer_candidate_when_uuid_and_info_proofs_both_fail` (function/method, line 719): Regression assertion: latest common parent rejects newer candidate when uuid and info proofs both fail. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_latest_common_parent_does_not_fail_on_info_json_provenance_change` (function/method, line 770): Scheduled/retained metadata must not overrule exact Btrfs lineage. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_latest_common_parent_does_not_fail_on_info_json_provenance_change` (function/method, line 771): Scheduled/retained metadata must not overrule exact Btrfs lineage. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_uuid_proven_common_parent_overrides_repository_info_json_mismatch` (function/method, line 835): Regression assertion: uuid proven common parent overrides repository info json mismatch. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_uuid_proven_common_parent_overrides_repository_info_json_mismatch` (function/method, line 836): Regression assertion: uuid proven common parent overrides repository info json mismatch. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_existing_restore_target_is_never_overwritten` (function/method, line 901): Regression assertion: existing restore target is never overwritten. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_existing_restore_target_is_never_overwritten` (function/method, line 902): Regression assertion: existing restore target is never overwritten. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_real_timeshift_info_json_without_date_is_accepted` (function/method, line 923): Regression assertion: real timeshift info json without date is accepted. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_real_timeshift_info_json_without_date_is_accepted` (function/method, line 924): Regression assertion: real timeshift info json without date is accepted. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_real_timeshift_info_json_without_date_is_accepted.meta` (function/method, line 935): Test support: meta; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_real_timeshift_info_json_without_date_is_accepted` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_real_timeshift_info_json_without_date_is_accepted.meta` (function/method, line 936): Test support: meta; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_real_timeshift_info_json_without_date_is_accepted` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_restore_all_discovers_multiple_real_timeshift_info_files_without_date` (function/method, line 950): Regression assertion: restore all discovers multiple real timeshift info files without date. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_restore_all_discovers_multiple_real_timeshift_info_files_without_date` (function/method, line 951): Regression assertion: restore all discovers multiple real timeshift info files without date. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_restore_all_discovers_multiple_real_timeshift_info_files_without_date.meta` (function/method, line 962): Test support: meta; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_restore_all_discovers_multiple_real_timeshift_info_files_without_date` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_restore_all_discovers_multiple_real_timeshift_info_files_without_date.meta` (function/method, line 963): Test support: meta; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_restore_all_discovers_multiple_real_timeshift_info_files_without_date` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_common_parent_always_full_seeds_hidden_chain_in_local_and_ssh_target_modes` (function/method, line 979): Regression assertion: common parent always full seeds hidden chain in local and ssh target modes. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_common_parent_always_full_seeds_hidden_chain_in_local_and_ssh_target_modes` (function/method, line 980): Regression assertion: common parent always full seeds hidden chain in local and ssh target modes. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_restore_inventory_includes_physical_snapshot_omitted_by_timeshift_list` (function/method, line 1013): Regression assertion: restore inventory includes physical snapshot omitted by timeshift list. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_restore_inventory_includes_physical_snapshot_omitted_by_timeshift_list` (function/method, line 1014): Regression assertion: restore inventory includes physical snapshot omitted by timeshift list. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_ssh_target_inventory_keeps_snapshot_and_cache_on_same_remote_runner` (function/method, line 1055): Regression assertion: ssh target inventory keeps snapshot and cache on same remote runner. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_ssh_target_inventory_keeps_snapshot_and_cache_on_same_remote_runner` (function/method, line 1057): Regression assertion: ssh target inventory keeps snapshot and cache on same remote runner. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_live_common_proof_requires_exact_readonly_cache_parent_chain` (function/method, line 1084): Regression assertion: live common proof requires exact readonly cache parent chain. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_live_common_proof_requires_exact_readonly_cache_parent_chain` (function/method, line 1087): Regression assertion: live common proof requires exact readonly cache parent chain. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full` (function/method, line 1135): Regression assertion: missing clone source retries only exact payload once as full. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full` (function/method, line 1138): Regression assertion: missing clone source retries only exact payload once as full. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps` (class, line 1144): Groups FakeOps regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps` (class, line 1147): Groups FakeOps regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps.__init__` (function/method, line 1145): Test support: init; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps.__init__` (function/method, line 1148): Test support: init; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps.meta` (function/method, line 1150): Test support: meta; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps.meta` (function/method, line 1153): Test support: meta; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps.delete` (function/method, line 1173): Test support: delete; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps.delete` (function/method, line 1176): Test support: delete; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_missing_clone_source_retries_only_exact_payload_once_as_full.FakeOps` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_unrelated_incremental_receive_failure_is_not_retried_as_full` (function/method, line 1205): Regression assertion: unrelated incremental receive failure is not retried as full. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_unrelated_incremental_receive_failure_is_not_retried_as_full` (function/method, line 1208): Regression assertion: unrelated incremental receive failure is not retried as full. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_unrelated_incremental_receive_failure_is_not_retried_as_full.FakeOps` (class, line 1213): Groups FakeOps regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `RestoreSnapshotTests.test_unrelated_incremental_receive_failure_is_not_retried_as_full.FakeOps` (class, line 1216): Groups FakeOps regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `RestoreSnapshotTests.test_unrelated_incremental_receive_failure_is_not_retried_as_full.FakeOps.meta` (function/method, line 1216): Test support: meta; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_unrelated_incremental_receive_failure_is_not_retried_as_full.FakeOps` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_unrelated_incremental_receive_failure_is_not_retried_as_full.FakeOps.meta` (function/method, line 1219): Test support: meta; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_unrelated_incremental_receive_failure_is_not_retried_as_full.FakeOps` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_unrelated_incremental_receive_failure_is_not_retried_as_full.FakeOps.delete` (function/method, line 1226): Test support: delete; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_unrelated_incremental_receive_failure_is_not_retried_as_full.FakeOps` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_unrelated_incremental_receive_failure_is_not_retried_as_full.FakeOps.delete` (function/method, line 1229): Test support: delete; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests.test_unrelated_incremental_receive_failure_is_not_retried_as_full.FakeOps` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_info_json_os_identity_ignores_snapshot_specific_fields` (function/method, line 1250): Regression assertion: info json os identity ignores snapshot specific fields. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_info_json_os_identity_ignores_snapshot_specific_fields` (function/method, line 1253): Regression assertion: info json os identity ignores snapshot specific fields. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_real_restore_requires_explicit_override_when_info_json_os_identity_is_not_proven` (function/method, line 1266): Regression assertion: real restore requires explicit override when info json os identity is not proven. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_real_restore_requires_explicit_override_when_info_json_os_identity_is_not_proven` (function/method, line 1269): Regression assertion: real restore requires explicit override when info json os identity is not proven. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_os_identity_override_requires_exact_sentence_before_streaming` (function/method, line 1289): Regression assertion: os identity override requires exact sentence before streaming. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_os_identity_override_requires_exact_sentence_before_streaming` (function/method, line 1292): Regression assertion: os identity override requires exact sentence before streaming. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_effective_send_uuid_prefers_received_uuid_for_received_backups` (function/method, line 1320): Regression assertion: effective send uuid prefers received uuid for received backups. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_effective_send_uuid_prefers_received_uuid_for_received_backups` (function/method, line 1323): Regression assertion: effective send uuid prefers received uuid for received backups. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
-- `RestoreSnapshotTests.test_btrfs_snapshot_operation_builds_writable_and_readonly_commands` (function/method, line 1326): Regression assertion: btrfs snapshot operation builds writable and readonly commands. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
+- `RestoreSnapshotTests.test_btrfs_snapshot_operation_builds_writable_and_readonly_commands` (function/method, line 1329): Regression assertion: btrfs snapshot operation builds writable and readonly commands. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestoreSnapshotTests` to use its existing endpoint, state or callback context.
 
 ## `tests/test_restore_timeshift_layout.py`
 
@@ -1317,17 +1317,17 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 
 - `RestrictedSnapshotListingTests.test_btrfs_discovery_queries_nested_date_containers_with_only_approved_commands.batches` (function/method, line 171): Simulate root-only enumeration and second-level readonly payloads. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestrictedSnapshotListingTests.test_btrfs_discovery_queries_nested_date_containers_with_only_approved_commands` to use its existing endpoint, state or callback context.
 
-- `RestrictedSnapshotListingTests.test_denied_ls_does_not_prevent_complete_btrfs_inventory` (function/method, line 191): Regression assertion: denied ls does not prevent complete btrfs inventory. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestrictedSnapshotListingTests` to use its existing endpoint, state or callback context.
+- `RestrictedSnapshotListingTests.test_denied_ls_does_not_prevent_complete_btrfs_inventory` (function/method, line 201): Regression assertion: denied ls does not prevent complete btrfs inventory. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestrictedSnapshotListingTests` to use its existing endpoint, state or callback context.
 
-- `RestrictedSnapshotListingTests.test_failed_date_query_retains_other_dates_and_reports_partial_inventory` (function/method, line 205): Regression assertion: failed date query retains other dates and reports partial inventory. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestrictedSnapshotListingTests` to use its existing endpoint, state or callback context.
+- `RestrictedSnapshotListingTests.test_failed_date_query_retains_other_dates_and_reports_partial_inventory` (function/method, line 215): Regression assertion: failed date query retains other dates and reports partial inventory. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestrictedSnapshotListingTests` to use its existing endpoint, state or callback context.
 
-- `RestrictedSnapshotListingTests.test_failed_date_query_retains_other_dates_and_reports_partial_inventory.batches` (function/method, line 207): Simulate one vanished date without losing a different successful date. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestrictedSnapshotListingTests.test_failed_date_query_retains_other_dates_and_reports_partial_inventory` to use its existing endpoint, state or callback context.
+- `RestrictedSnapshotListingTests.test_failed_date_query_retains_other_dates_and_reports_partial_inventory.batches` (function/method, line 217): Simulate one vanished date without losing a different successful date. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestrictedSnapshotListingTests.test_failed_date_query_retains_other_dates_and_reports_partial_inventory` to use its existing endpoint, state or callback context.
 
-- `RestrictedSnapshotListingTests.test_df_denial_falls_back_to_sudo_btrfs_usage` (function/method, line 224): Regression assertion: df denial falls back to sudo btrfs usage. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestrictedSnapshotListingTests` to use its existing endpoint, state or callback context.
+- `RestrictedSnapshotListingTests.test_df_denial_falls_back_to_sudo_btrfs_usage` (function/method, line 234): Regression assertion: df denial falls back to sudo btrfs usage. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestrictedSnapshotListingTests` to use its existing endpoint, state or callback context.
 
-- `RestrictedSnapshotListingTests.test_json_reads_are_unprivileged_and_refuse_symlinks` (function/method, line 238): Regression assertion: json reads are unprivileged and refuse symlinks. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestrictedSnapshotListingTests` to use its existing endpoint, state or callback context.
+- `RestrictedSnapshotListingTests.test_json_reads_are_unprivileged_and_refuse_symlinks` (function/method, line 248): Regression assertion: json reads are unprivileged and refuse symlinks. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestrictedSnapshotListingTests` to use its existing endpoint, state or callback context.
 
-- `RestrictedSnapshotListingTests.test_unconfirmed_timeshift_dates_are_visible_and_not_counted_as_verified` (function/method, line 255): Regression assertion: unconfirmed timeshift dates are visible and not counted as verified. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestrictedSnapshotListingTests` to use its existing endpoint, state or callback context.
+- `RestrictedSnapshotListingTests.test_unconfirmed_timeshift_dates_are_visible_and_not_counted_as_verified` (function/method, line 265): Regression assertion: unconfirmed timeshift dates are visible and not counted as verified. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RestrictedSnapshotListingTests` to use its existing endpoint, state or callback context.
 
 ## `tests/test_retention_cleanup_accounting.py`
 
@@ -1417,55 +1417,57 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 
 - `TimeshiftListParsingTests.test_misparsed_tags_no_longer_take_a_daily_retention_slot` (function/method, line 70): With `daily = 2` both real dailies are kept.
 
-- `ProtectedAncestorDeletionTests` (class, line 89): Groups protected-root deletion regressions.
+- `ProtectedAncestorDeletionTests` (class, line 91): Groups protected-root deletion regressions.
 
-- `ProtectedAncestorDeletionTests.test_ancestor_of_protected_root_is_refused_without_running_commands` (function/method, line 92): An ancestor of a protected root is refused before any Btrfs or shell command.
+- `ProtectedAncestorDeletionTests.test_ancestor_of_protected_root_is_refused_without_running_commands` (function/method, line 94): An ancestor of a protected root is refused before any Btrfs or shell command.
 
-- `ProtectedAncestorDeletionTests.test_equal_and_descendant_paths_remain_refused` (function/method, line 102): Existing refusals are unchanged.
+- `ProtectedAncestorDeletionTests.test_equal_and_descendant_paths_remain_refused` (function/method, line 104): Existing refusals are unchanged.
 
-- `ConfigRootSafetyTests` (class, line 111): Groups configuration root-safety regressions.
+- `ConfigRootSafetyTests` (class, line 113): Groups configuration root-safety regressions.
 
-- `ConfigRootSafetyTests.load` (function/method, line 114): Write and load one minimal TOML configuration.
+- `ConfigRootSafetyTests.load` (function/method, line 116): Write and load one minimal TOML configuration.
 
-- `ConfigRootSafetyTests.assert_rejected` (function/method, line 125): Assert a ConfigError containing a fragment.
+- `ConfigRootSafetyTests.assert_rejected` (function/method, line 127): Assert a ConfigError containing a fragment.
 
-- `ConfigRootSafetyTests.test_relative_roots_are_rejected` (function/method, line 130): Relative snapshot, cache and target roots are rejected.
+- `ConfigRootSafetyTests.test_relative_roots_are_rejected` (function/method, line 132): Relative snapshot, cache and target roots are rejected.
 
-- `ConfigRootSafetyTests.test_cache_root_must_not_contain_snapshot_root` (function/method, line 135): Cache root may be neither inside nor above the snapshot root.
+- `ConfigRootSafetyTests.test_cache_root_must_not_contain_snapshot_root` (function/method, line 137): Cache root may be neither inside nor above the snapshot root.
 
-- `ConfigRootSafetyTests.test_local_target_root_must_not_overlap_source_storage` (function/method, line 139): Local-mode target root may not overlap source storage.
+- `ConfigRootSafetyTests.test_local_target_root_must_not_overlap_source_storage` (function/method, line 141): Local-mode target root may not overlap source storage.
 
-- `ConfigRootSafetyTests.test_ssh_source_paths_live_on_another_machine_and_may_match_lexically` (function/method, line 144): SSH-mode remote paths are not compared with local paths.
+- `ConfigRootSafetyTests.test_ssh_source_paths_live_on_another_machine_and_may_match_lexically` (function/method, line 146): SSH-mode remote paths are not compared with local paths.
 
-- `ConfigRootSafetyTests.test_booleans_are_not_accepted_as_integers` (function/method, line 148): `true` is not accepted for integer settings.
+- `ConfigRootSafetyTests.test_booleans_are_not_accepted_as_integers` (function/method, line 150): `true` is not accepted for integer settings.
 
-- `ConfigRootSafetyTests.test_all_shipped_profiles_still_load` (function/method, line 152): All eight bundled profiles still load.
+- `ConfigRootSafetyTests.test_all_shipped_profiles_still_load` (function/method, line 154): All eight bundled profiles still load.
 
-- `ReceivedPayloadVerificationTests` (class, line 159): Groups received-payload proof regressions.
+- `ReceivedPayloadVerificationTests` (class, line 161): Groups received-payload proof regressions.
 
-- `ReceivedPayloadVerificationTests.test_missing_writable_or_mismatched_receives_are_rejected` (function/method, line 162): Missing, writable, UUID-less and wrong-stream receives are rejected.
+- `ReceivedPayloadVerificationTests.test_missing_writable_or_mismatched_receives_are_rejected` (function/method, line 164): Missing, writable, UUID-less and wrong-stream receives are rejected.
 
-- `ReceivedPayloadVerificationTests.test_complete_receive_is_accepted` (function/method, line 174): A read-only receive with the matching Received UUID is accepted.
+- `ReceivedPayloadVerificationTests.test_complete_receive_is_accepted` (function/method, line 176): A read-only receive with the matching Received UUID is accepted. **0.2.20:** no longer accepts a missing send side.
 
-- `NestedLocalIndexTests` (class, line 181): Groups nested local index regressions.
+- `ReceivedPayloadVerificationTests.test_unreadable_send_side_is_never_verified` (function/method, line 181): An unreadable send side or one without UUID is "not verified" (fails on 0.2.19).
 
-- `NestedLocalIndexTests.test_payloads_below_date_containers_are_indexed_with_flags` (function/method, line 184): Payloads below date subvolumes are indexed with read-only flag and Received UUID.
+- `NestedLocalIndexTests` (class, line 190): Groups nested local index regressions.
 
-- `NestedLocalIndexTests.test_payloads_below_date_containers_are_indexed_with_flags.run_argv` (function/method, line 190): Fake `btrfs subvolume list` responses shaped like real btrfs-progs output.
+- `NestedLocalIndexTests.test_payloads_below_date_containers_are_indexed_with_flags` (function/method, line 193): Payloads below date subvolumes are indexed with read-only flag and Received UUID.
 
-- `RestoreCommitRaceTests` (class, line 217): Reuses the restore harness helpers without re-collecting its tests.
+- `NestedLocalIndexTests.test_payloads_below_date_containers_are_indexed_with_flags.run_argv` (function/method, line 199): Fake `btrfs subvolume list` responses shaped like real btrfs-progs output.
 
-- `RestoreCommitRaceTests.run_commit` (function/method, line 226): Run one patched single-snapshot restore; the target can appear only after receive.
+- `RestoreCommitRaceTests` (class, line 226): Reuses the restore harness helpers without re-collecting its tests.
 
-- `RestoreCommitRaceTests.test_target_appearing_before_commit_is_refused_without_moving` (function/method, line 260): A target appearing after planning is refused; nothing is moved or committed.
+- `RestoreCommitRaceTests.run_commit` (function/method, line 235): Run one patched single-snapshot restore; the target can appear only after receive.
 
-- `RestoreCommitRaceTests.test_normal_commit_uses_no_target_directory_move` (function/method, line 267): A normal commit renames with `mv -T`.
+- `RestoreCommitRaceTests.test_target_appearing_before_commit_is_refused_without_moving` (function/method, line 269): A target appearing after planning is refused; nothing is moved or committed.
 
-- `DurabilityAndLockTests` (class, line 274): Groups durability and lock regressions.
+- `RestoreCommitRaceTests.test_normal_commit_uses_no_target_directory_move` (function/method, line 276): A normal commit renames with `mv -T`.
 
-- `DurabilityAndLockTests.test_save_state_fsyncs_file_and_directory` (function/method, line 275): State writes fsync file and directory.
+- `DurabilityAndLockTests` (class, line 283): Groups durability and lock regressions.
 
-- `DurabilityAndLockTests.test_failed_lock_acquisition_closes_its_file_handle` (function/method, line 283): A failed lock acquisition leaves no open handle.
+- `DurabilityAndLockTests.test_save_state_fsyncs_file_and_directory` (function/method, line 284): State writes fsync file and directory.
+
+- `DurabilityAndLockTests.test_failed_lock_acquisition_closes_its_file_handle` (function/method, line 292): A failed lock acquisition leaves no open handle.
 
 ## `tests/test_runtime_safety.py`
 
@@ -1711,51 +1713,53 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 
 - `SyncContinuationTests.test_failed_send_rebuilds_inventory_recovers_version_and_continues.SyncSource.run` (function/method, line 322): Test support: run; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `SyncContinuationTests.test_failed_send_rebuilds_inventory_recovers_version_and_continues.SyncSource` to use its existing endpoint, state or callback context.
 
-- `wait_inventory_reply` (function/method, line 360): Model the real remote inventory protocol with independently dated UUIDs. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `wait_inventory_reply` (function/method, line 372): Model the real remote inventory protocol with independently dated UUIDs. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `TimeshiftWaitTests` (class, line 378): Groups TimeshiftWait regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
+- `startup_reply` (function/method, line 360): Frame an inventory reply as the SSH startup session of `sync` returns it.
 
-- `TimeshiftWaitTests.test_startup_denial_recognized_in_either_stream_with_color_and_timestamp` (function/method, line 379): Regression assertion: startup denial recognized in either stream with color and timestamp. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests` (class, line 390): Groups TimeshiftWait regression cases and their isolated fixtures. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed.
 
-- `TimeshiftWaitTests.test_success_and_transport_exit_codes_never_classified_as_busy` (function/method, line 386): Regression assertion: success and transport exit codes never classified as busy. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_startup_denial_recognized_in_either_stream_with_color_and_timestamp` (function/method, line 391): Regression assertion: startup denial recognized in either stream with color and timestamp. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_unrelated_busy_messages_and_missing_pid_do_not_retry` (function/method, line 390): Regression assertion: unrelated busy messages and missing pid do not retry. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_success_and_transport_exit_codes_never_classified_as_busy` (function/method, line 398): Regression assertion: success and transport exit codes never classified as busy. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_multiple_polls_are_exactly_one_minute_and_log_resume` (function/method, line 394): Regression assertion: multiple polls are exactly one minute and log resume. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_unrelated_busy_messages_and_missing_pid_do_not_retry` (function/method, line 402): Regression assertion: unrelated busy messages and missing pid do not retry. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_ctrl_c_during_wait_propagates_without_retry` (function/method, line 404): Regression assertion: ctrl c during wait propagates without retry. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_multiple_polls_are_exactly_one_minute_and_log_resume` (function/method, line 406): Regression assertion: multiple polls are exactly one minute and log resume. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_different_failure_after_busy_stops_immediately` (function/method, line 411): Regression assertion: different failure after busy stops immediately. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_ctrl_c_during_wait_propagates_without_retry` (function/method, line 416): Regression assertion: ctrl c during wait propagates without retry. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.build` (function/method, line 419): Test support: build; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_different_failure_after_busy_stops_immediately` (function/method, line 423): Regression assertion: different failure after busy stops immediately. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_ssh_discards_busy_inventory_and_refreshes_dates_tags_json_and_uuid` (function/method, line 422): Regression assertion: ssh discards busy inventory and refreshes dates tags json and uuid. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.build` (function/method, line 431): Test support: build; prepares, simulates or formats the isolated data used by these regression cases. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_optional_ssh_inventory_still_waits_for_known_busy` (function/method, line 454): Regression assertion: optional ssh inventory still waits for known busy. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_ssh_discards_busy_inventory_and_refreshes_dates_tags_json_and_uuid` (function/method, line 434): Regression assertion: ssh discards busy inventory and refreshes dates tags json and uuid. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_ssh_transport_error_is_fatal_even_if_old_busy_text_is_present` (function/method, line 461): Regression assertion: ssh transport error is fatal even if old busy text is present. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_optional_ssh_inventory_still_waits_for_known_busy` (function/method, line 466): Regression assertion: optional ssh inventory still waits for known busy. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_ssh_other_timeshift_error_is_fatal_without_polling` (function/method, line 469): Regression assertion: ssh other timeshift error is fatal without polling. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_ssh_transport_error_is_fatal_even_if_old_busy_text_is_present` (function/method, line 473): Regression assertion: ssh transport error is fatal even if old busy text is present. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_ssh_busy_then_permission_error_does_not_use_the_old_index` (function/method, line 476): Regression assertion: ssh busy then permission error does not use the old index. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_ssh_other_timeshift_error_is_fatal_without_polling` (function/method, line 481): Regression assertion: ssh other timeshift error is fatal without polling. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_local_reads_native_metadata_only_after_timeshift_becomes_available` (function/method, line 485): Regression assertion: local reads native metadata only after timeshift becomes available. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_ssh_busy_then_permission_error_does_not_use_the_old_index` (function/method, line 488): Regression assertion: ssh busy then permission error does not use the old index. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_local_nonbusy_error_never_reads_native_metadata_or_sleeps` (function/method, line 496): Regression assertion: local nonbusy error never reads native metadata or sleeps. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_local_reads_native_metadata_only_after_timeshift_becomes_available` (function/method, line 497): Regression assertion: local reads native metadata only after timeshift becomes available. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_local_interrupt_does_not_read_native_metadata` (function/method, line 505): Regression assertion: local interrupt does not read native metadata. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_local_nonbusy_error_never_reads_native_metadata_or_sleeps` (function/method, line 508): Regression assertion: local nonbusy error never reads native metadata or sleeps. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_single_list_command_waits_and_parses_only_new_output` (function/method, line 514): Regression assertion: single list command waits and parses only new output. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_local_interrupt_does_not_read_native_metadata` (function/method, line 517): Regression assertion: local interrupt does not read native metadata. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_on_demand_create_retries_only_startup_denial` (function/method, line 523): Regression assertion: on demand create retries only startup denial. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_single_list_command_waits_and_parses_only_new_output` (function/method, line 526): Regression assertion: single list command waits and parses only new output. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_on_demand_create_other_failure_is_not_repeated` (function/method, line 533): Regression assertion: on demand create other failure is not repeated. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_on_demand_create_retries_only_startup_denial` (function/method, line 535): Regression assertion: on demand create retries only startup denial. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_actual_sync_dry_planner_runs_after_wait_with_only_refreshed_dates` (function/method, line 542): Regression assertion: actual sync dry planner runs after wait with only refreshed dates. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_on_demand_create_other_failure_is_not_repeated` (function/method, line 545): Regression assertion: on demand create other failure is not repeated. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_cli_busy_interrupt_returns_130` (function/method, line 576): Regression assertion: cli busy interrupt returns 130. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_actual_sync_dry_planner_runs_after_wait_with_only_refreshed_dates` (function/method, line 554): Regression assertion: actual sync dry planner runs after wait with only refreshed dates. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
-- `TimeshiftWaitTests.test_combined_destructive_delete_verification_is_never_replayed` (function/method, line 586): Regression assertion: combined destructive delete verification is never replayed. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+- `TimeshiftWaitTests.test_cli_busy_interrupt_returns_130` (function/method, line 590): Regression assertion: cli busy interrupt returns 130. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
+
+- `TimeshiftWaitTests.test_combined_destructive_delete_verification_is_never_replayed` (function/method, line 600): Regression assertion: combined destructive delete verification is never replayed. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `TimeshiftWaitTests` to use its existing endpoint, state or callback context.
 
 ## `tests/test_ssh_auth_regressions.py`
 
@@ -1824,6 +1828,38 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 - `SSHIdentityPassphraseConfigTests.test_loader_requires_identity_file` (function/method, line 212): Regression assertion: loader requires identity file. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `SSHIdentityPassphraseConfigTests` to use its existing endpoint, state or callback context.
 
 - `SSHIdentityPassphraseConfigTests.test_loader_rejects_batch_mode_with_identity_passphrase` (function/method, line 218): Regression assertion: loader rejects batch mode with identity passphrase. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `SSHIdentityPassphraseConfigTests` to use its existing endpoint, state or callback context.
+
+## `tests/test_startup_session.py`
+
+**Role:** Regression tests for 0.2.17: one SSH session starts a sync.
+
+**Why:** Pins the single startup session (connection marker, source path checks, inventory) by running the real script through `sh` behind a fake SSH source, so no root, SSH or Btrfs is needed.
+
+- `ScriptSource` (class, line 30): An SSH-looking source that runs each command locally with `sh` and counts it.
+
+- `ScriptSource.__init__` (function/method, line 36): Optional banner text printed before the real output.
+
+- `ScriptSource.run` (function/method, line 40): Run one command locally and record it.
+
+- `StartupSessionTests` (class, line 46): The combined startup session with the real script and fake `btrfs`/`timeshift`.
+
+- `StartupSessionTests.setUp` (function/method, line 47): Create Timeshift-like folders, the fakes and a config.
+
+- `StartupSessionTests.write_fakes` (function/method, line 68): Write fake `btrfs` and `timeshift` that log calls and answer like the real tools.
+
+- `StartupSessionTests.run_startup` (function/method, line 94): Run the startup session for the test config.
+
+- `StartupSessionTests.test_connection_paths_and_inventory_in_one_session` (function/method, line 106): One session yields passing path checks and a full inventory.
+
+- `StartupSessionTests.test_failed_path_check_stops_before_any_inventory_read` (function/method, line 122): A failed snapshot-root check stops the session before `timeshift --list` or any listing.
+
+- `StartupSessionTests.test_login_banner_before_the_marker_is_reported` (function/method, line 138): Text before the marker raises a login-banner error.
+
+- `StartupSessionTests.test_ssh_failure_is_a_command_error` (function/method, line 142): An SSH failure raises `CommandError` with its exit code and message.
+
+- `SyncStartTests` (class, line 151): `sync_once` start sequence.
+
+- `SyncStartTests.test_sync_uses_the_startup_session_instead_of_three` (function/method, line 152): `sync` never calls the connection test, opens one session, and passes its path results to the preflight.
 
 ## `tests/test_state_path_portability.py`
 
@@ -2071,15 +2107,15 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `CacheManager.__init__` (function/method, line 64): Store the shared Btrfs endpoint, cache root and cache-creation policy. **Why:** Keeps cache ownership, read-only status and Parent UUID proof together so writable Timeshift originals can be sent without being changed or creating nested cache snapshots. Scoped within `CacheManager` to use its existing endpoint, state or callback context.
 
-- `CacheManager._ensure_subvolume` (function/method, line 69): Reuse indexed or exact-probed cache containers, create absent Btrfs containers, and reject existing ordinary paths. **Why:** Keeps cache ownership, read-only status and Parent UUID proof together so writable Timeshift originals can be sent without being changed or creating nested cache snapshots. Scoped within `CacheManager` to use its existing endpoint, state or callback context.
+- `CacheManager._ensure_subvolume` (function/method, line 69): Reuse indexed or exact-probed cache containers, create absent Btrfs containers, and reject existing ordinary paths. **Why:** Keeps cache ownership, read-only status and Parent UUID proof together so writable Timeshift originals can be sent without being changed or creating nested cache snapshots. Scoped within `CacheManager` to use its existing endpoint, state or callback context. **0.2.16:** show, create when absent and verify run in one endpoint command (one SSH session) instead of three; a date created here is added to `children_proven`, because it is empty. **0.2.18:** also accepts the index's `root_meta` for the cache root itself.
 
-- `CacheManager._probe_existing_from_parent` (function/method, line 96): Find one exact cache child from an authoritative parent-scoped list. **Why:** Keeps cache ownership, read-only status and Parent UUID proof together so writable Timeshift originals can be sent without being changed or creating nested cache snapshots. Scoped within `CacheManager` to use its existing endpoint, state or callback context.
+- `CacheManager._probe_existing_from_parent` (function/method, line 145): Find one exact cache child from an authoritative parent-scoped list. **Why:** Keeps cache ownership, read-only status and Parent UUID proof together so writable Timeshift originals can be sent without being changed or creating nested cache snapshots. Scoped within `CacheManager` to use its existing endpoint, state or callback context.
 
-- `CacheManager._probe_create_verify` (function/method, line 192): Probe, create if absent, and verify exact cache path in one command. **Why:** Keeps cache ownership, read-only status and Parent UUID proof together so writable Timeshift originals can be sent without being changed or creating nested cache snapshots. Scoped within `CacheManager` to use its existing endpoint, state or callback context.
+- `CacheManager._probe_create_verify` (function/method, line 241): Probe, create if absent, and verify exact cache path in one command. **Why:** Keeps cache ownership, read-only status and Parent UUID proof together so writable Timeshift originals can be sent without being changed or creating nested cache snapshots. Scoped within `CacheManager` to use its existing endpoint, state or callback context.
 
-- `CacheManager._probe_create_verify.meta` (function/method, line 272): Parse a framed probe result into exact cache metadata, or return None when the probe failed. **Why:** Keeps cache ownership, read-only status and Parent UUID proof together so writable Timeshift originals can be sent without being changed or creating nested cache snapshots. Scoped within `CacheManager._probe_create_verify` to use its existing endpoint, state or callback context.
+- `CacheManager._probe_create_verify.meta` (function/method, line 321): Parse a framed probe result into exact cache metadata, or return None when the probe failed. **Why:** Keeps cache ownership, read-only status and Parent UUID proof together so writable Timeshift originals can be sent without being changed or creating nested cache snapshots. Scoped within `CacheManager._probe_create_verify` to use its existing endpoint, state or callback context.
 
-- `CacheManager.ensure_send_snapshot` (function/method, line 305): Return original read-only source or create/reuse one exact cache child. **Why:** Keeps cache ownership, read-only status and Parent UUID proof together so writable Timeshift originals can be sent without being changed or creating nested cache snapshots. Scoped within `CacheManager` to use its existing endpoint, state or callback context.
+- `CacheManager.ensure_send_snapshot` (function/method, line 354): Return original read-only source or create/reuse one exact cache child. **Why:** Keeps cache ownership, read-only status and Parent UUID proof together so writable Timeshift originals can be sent without being changed or creating nested cache snapshots. Scoped within `CacheManager` to use its existing endpoint, state or callback context. **0.2.16:** skips the scoped parent probe only when the cache index has proven every child of that date; `_probe_create_verify` still shows the exact path and refuses an existing one before creating.
 
 ## `timeshift_btrfs_sync/cli.py`
 
@@ -2087,111 +2123,115 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Connects user flags to existing workflow functions, logging and explicit confirmation gates before real operations.
 
-- `add_version_arg` (function/method, line 42): Expose the installed package version from the top level and every subcommand. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `add_version_arg` (function/method, line 43): Expose the installed package version from the top level and every subcommand. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `new_subparser` (function/method, line 53): Create one self-contained command parser with version and troubleshooting help. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `new_subparser` (function/method, line 54): Create one self-contained command parser with version and troubleshooting help. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `add_config_arg` (function/method, line 76): Add the required TOML --config/-c option consistently to config-based commands. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `add_config_arg` (function/method, line 77): Add the required TOML --config/-c option consistently to config-based commands. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `add_run_mode_args` (function/method, line 90): Add mutually exclusive --dry-run and --run options with command-specific help. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `add_run_mode_args` (function/method, line 91): Add mutually exclusive --dry-run and --run options with command-specific help. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `add_yes_delete_arg` (function/method, line 96): Add the separate retention deletion authorization flag. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `add_yes_delete_arg` (function/method, line 97): Add the separate retention deletion authorization flag. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_load_config_state` (function/method, line 100): Load state and resolve all root-relative paths against this config. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_load_config_state` (function/method, line 101): Load state and resolve all root-relative paths against this config. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_failure_exit_code` (function/method, line 106): Return a stable CLI exit code for failure notifications. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_failure_exit_code` (function/method, line 107): Return a stable CLI exit code for failure notifications. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_stderr_tail_for_exception` (function/method, line 122): Return the best available recent stderr text for failure notifications. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_stderr_tail_for_exception` (function/method, line 123): Return the best available recent stderr text for failure notifications. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_send_notifications` (function/method, line 132): Send optional MQTT/email status without changing the command exit code. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_send_notifications` (function/method, line 155): Send optional MQTT/email status without changing the command exit code. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. **0.2.20:** takes `state` (success/warning/failure) and `warnings`; returns the failed channels, reports each on the terminal and in the run log, and through the other channel (mail carries an MQTT failure, a mail failure is published again on MQTT).
 
-- `_mail_attachment_paths` (function/method, line 172): Return current run log paths for optional email attachment. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_notification_wanted` (function/method, line 133): Whether a channel sends this state; a warning is sent when either success or failure notifications are on.
 
-- `_safe_destroy_log_dir` (function/method, line 182): Return a log directory that will survive a destructive cleanup. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_report_notification_failure` (function/method, line 143): Put a failed notification on stderr and in `.log`/`.err`. **Why:** A notification failure is a bug to report, not something to swallow.
 
-- `_with_logging` (function/method, line 223): Run a command with optional logging, notifications, and final summary. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_mail_attachment_paths` (function/method, line 218): Return current run log paths for optional email attachment. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_with_logging._summary_text` (function/method, line 244): Call the terminal finalizer safely and report formatting failures without hiding the original outcome. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_safe_destroy_log_dir` (function/method, line 228): Return a log directory that will survive a destructive cleanup. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_with_logging._mail_summary_text` (function/method, line 253): Call the mail finalizer safely, falling back to the normal summary. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_with_logging` (function/method, line 269): Run a command with optional logging, notifications, and final summary. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. **0.2.20:** resets the held-back list (plus `initial_warnings` found before the run started), turns exit 0 into 4 when items were held back or a notification failed, appends the `COMPLETED WITH WARNINGS` block to the summaries and includes the items in failure notifications too.
 
-- `_with_logging._stage` (function/method, line 262): Stage nonempty final summaries in the log and success-mail streams. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_with_logging._summary_text` (function/method, line 298): Call the terminal finalizer safely and report formatting failures without hiding the original outcome. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_with_logging._emit_terminal` (function/method, line 266): Emit the final terminal summary after notification handling. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_with_logging._mail_summary_text` (function/method, line 307): Call the mail finalizer safely, falling back to the normal summary. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_resolve_dry_run` (function/method, line 327): Prefer explicit --dry-run or --run and otherwise use config.default_dry_run. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_with_logging._stage` (function/method, line 316): Stage nonempty final summaries in the log and success-mail streams. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_init_config` (function/method, line 335): Write the selected packaged config profile; refuse overwriting an existing file without --force. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_with_logging._emit_terminal` (function/method, line 320): Emit the final terminal summary after notification handling. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_test_source` (function/method, line 350): Load config and run source connectivity, Timeshift listing and Btrfs version checks with logging. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_resolve_dry_run` (function/method, line 398): Prefer explicit --dry-run or --run and otherwise use config.default_dry_run. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_test_source._run` (function/method, line 353): Test SSH when selected, then run source Timeshift listing and Btrfs version through configured privilege. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_init_config` (function/method, line 406): Write the selected packaged config profile; refuse overwriting an existing file without --force. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_refresh_state_metadata_from_timeshift` (function/method, line 371): Refresh mutable state metadata and return the same current Timeshift index. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_test_source` (function/method, line 421): Load config and run source connectivity, Timeshift listing and Btrfs version checks with logging. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_list_snapshots` (function/method, line 380): Report repositories and pair differences using configured storage readers without state writes. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_test_source._run` (function/method, line 424): Test SSH when selected, then run source Timeshift listing and Btrfs version through configured privilege. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_list_source` (function/method, line 394): List snapshots on the source machine. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_refresh_state_metadata_from_timeshift` (function/method, line 442): Refresh mutable state metadata and return the same current Timeshift index. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_list_source._run` (function/method, line 404): Discover and print source snapshots with the requested optional Btrfs verification. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_list_snapshots` (function/method, line 451): Report repositories and pair differences using configured storage readers without state writes. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_format_cleanup_summary` (function/method, line 417): Return overall retention and separate destination/cache cleanup summaries. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_list_source` (function/method, line 465): List snapshots on the source machine. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_format_failed_sync_summary` (function/method, line 487): Return a final sync block when sync failed before a normal summary existed. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_list_source._run` (function/method, line 475): Discover and print source snapshots with the requested optional Btrfs verification. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_sync` (function/method, line 504): Reject invalid sync topology, resolve run mode, coordinate the local lock and run shared sync/optional retention with final summaries. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. A real run that finishes with clock-skew-skipped snapshots raises `SyncError` after any requested cleanup, so exit code, logs, mail and MQTT report failure instead of success.
+- `_format_cleanup_summary` (function/method, line 488): Return overall retention and separate destination/cache cleanup summaries. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_sync._final_blocks` (function/method, line 525): Finalize elapsed time and produce transfer, sync and cleanup blocks, including early failures. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_format_failed_sync_summary` (function/method, line 558): Return a final sync block when sync failed before a normal summary existed. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_sync._finalize` (function/method, line 551): Join final terminal blocks in transfer-list, sync-summary, cleanup-summary order. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_sync` (function/method, line 575): Reject invalid sync topology, resolve run mode, coordinate the local lock and run shared sync/optional retention with final summaries. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. A real run that finishes with clock-skew-skipped snapshots raises `SyncError` after any requested cleanup, so exit code, logs, mail and MQTT report failure instead of success.
 
-- `cmd_sync._mail_finalize` (function/method, line 555): Place the configured job name and sync/cleanup summaries before the transfer list in mail. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_sync._final_blocks` (function/method, line 596): Finalize elapsed time and produce transfer, sync and cleanup blocks, including early failures. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_sync._run_dry` (function/method, line 569): Run sync and optional retention previews using in-memory state without acquiring a mutation lock. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_sync._finalize` (function/method, line 622): Join final terminal blocks in transfer-list, sync-summary, cleanup-summary order. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_sync._run_locked` (function/method, line 585): Run real sync and requested retention against state while the caller holds the local lock. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_sync._mail_finalize` (function/method, line 626): Place the configured job name and sync/cleanup summaries before the transfer list in mail. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_prune` (function/method, line 639): Refresh current source metadata and apply shared retention under the real-run lock or in preview. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_sync._run_dry` (function/method, line 640): Run sync and optional retention previews using in-memory state without acquiring a mutation lock. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_prune._run_dry` (function/method, line 643): Refresh state metadata in memory and preview retention without saving or deleting. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_sync._run_locked` (function/method, line 656): Run real sync and requested retention against state while the caller holds the local lock. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_prune._run_locked` (function/method, line 656): Prepare helper paths, refresh state metadata and execute authorized retention under the local lock. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_prune` (function/method, line 713): Refresh current source metadata and apply shared retention under the real-run lock or in preview. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_restore` (function/method, line 693): Restore one snapshot or the complete post-common backup chain into Timeshift. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_prune._run_dry` (function/method, line 717): Refresh state metadata in memory and preview retention without saving or deleting. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_restore._run` (function/method, line 699): Pass selection, direction and explicit safety choices to the shared restore_backups workflow. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_prune._run_locked` (function/method, line 730): Prepare helper paths, refresh state metadata and execute authorized retention under the local lock. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_create_manual` (function/method, line 729): Verify source paths, identity and parent viability before requesting an on-demand Timeshift snapshot. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_restore` (function/method, line 769): Restore one snapshot or the complete post-common backup chain into Timeshift. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_create_manual._run` (function/method, line 732): Check source connectivity/paths and identity, then call the existing manual-snapshot creator. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_restore._run` (function/method, line 775): Pass selection, direction and explicit safety choices to the shared restore_backups workflow. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_clear_state` (function/method, line 758): Guardedly remove the configured state_file with normal run logging. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_create_manual` (function/method, line 805): Verify source paths, identity and parent viability before requesting an on-demand Timeshift snapshot. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_clear_state._run` (function/method, line 764): Preview state removal, or hold the existing lock while confirmed state-file removal runs. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_create_manual._run` (function/method, line 808): Check source connectivity/paths and identity, then call the existing manual-snapshot creator. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_delete_lock` (function/method, line 786): Guardedly remove the configured lock_file if it is stale, with logging. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_clear_state` (function/method, line 834): Guardedly remove the configured state_file with normal run logging. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_delete_lock._run` (function/method, line 792): Call guarded stale-lock removal with the selected preview and danger confirmation. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_clear_state._run` (function/method, line 840): Preview state removal, or hold the existing lock while confirmed state-file removal runs. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_destroy_leftovers` (function/method, line 803): Destroy configured leftovers with normal run logging enabled. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_delete_lock` (function/method, line 862): Guardedly remove the configured lock_file if it is stale, with logging. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_destroy_leftovers._run` (function/method, line 817): Call the shared retirement workflow for only the selected source-cache/destination roots. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_delete_lock._run` (function/method, line 868): Call guarded stale-lock removal with the selected preview and danger confirmation. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_show_state` (function/method, line 829): Print validated state as JSON or a compact snapshot/tag/subvolume table. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_destroy_leftovers` (function/method, line 879): Destroy configured leftovers with normal run logging enabled. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_show_state._run` (function/method, line 832): Load validated state and print JSON, a compact table or an empty-state message. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_destroy_leftovers._run` (function/method, line 893): Call the shared retirement workflow for only the selected source-cache/destination roots. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `build_parser` (function/method, line 898): Create the argparse parser and complete command-specific flag help. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_show_state` (function/method, line 905): Print validated state as JSON or a compact snapshot/tag/subvolume table. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `main` (function/method, line 1404): Parse and dispatch CLI arguments; translate configuration, lock, runtime and interruption errors to documented exit codes. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. Installs SIGTERM/SIGHUP handlers for the command and restores them afterwards; a termination returns 128+signal (143 for SIGTERM, 129 for SIGHUP).
+- `cmd_show_state._run` (function/method, line 908): Load validated state and print JSON, a compact table or an empty-state message. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `TerminationRequested` (class, line 1374): KeyboardInterrupt subclass raised for SIGTERM/SIGHUP. **Why:** Python's default SIGTERM ends the process immediately, leaving `ssh`/`mbuffer`/`btrfs receive` children writing after the lock is released; reusing the Ctrl+C path runs pipeline termination, monitor status and lock release.
+- `build_parser` (function/method, line 974): Create the argparse parser and complete command-specific flag help. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `TerminationRequested.__init__` (function/method, line 1383): Keep the signal number for the exit code and message.
+- `main` (function/method, line 1480): Parse and dispatch CLI arguments; translate configuration, lock, runtime and interruption errors to documented exit codes. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. Installs SIGTERM/SIGHUP handlers for the command and restores them afterwards; a termination returns 128+signal (143 for SIGTERM, 129 for SIGHUP).
 
-- `_raise_termination` (function/method, line 1388): Signal handler that raises `TerminationRequested`.
+- `TerminationRequested` (class, line 1450): KeyboardInterrupt subclass raised for SIGTERM/SIGHUP. **Why:** Python's default SIGTERM ends the process immediately, leaving `ssh`/`mbuffer`/`btrfs receive` children writing after the lock is released; reusing the Ctrl+C path runs pipeline termination, monitor status and lock release.
 
-- `_install_termination_handlers` (function/method, line 1392): Route SIGTERM/SIGHUP to `TerminationRequested` and return the previous handlers so `main` restores them.
+- `TerminationRequested.__init__` (function/method, line 1459): Keep the signal number for the exit code and message.
+
+- `_raise_termination` (function/method, line 1464): Signal handler that raises `TerminationRequested`.
+
+- `_install_termination_handlers` (function/method, line 1468): Route SIGTERM/SIGHUP to `TerminationRequested` and return the previous handlers so `main` restores them.
 
 ## `timeshift_btrfs_sync/commands.py`
 
@@ -2255,45 +2295,45 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `StreamConfig.command` (function/method, line 192): Return mbuffer command argv or None when disabled. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RetentionConfig` (class, line 206): Backup retention counts by Timeshift tag. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RetentionConfig` (class, line 206): Backup retention counts by Timeshift tag. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings. **0.2.21:** `timeshift_age_rule` and `keep_commented` (both default true).
 
-- `RetentionConfig.counts_by_tag` (function/method, line 225): Return retention counts keyed by Timeshift tag letters. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RetentionConfig.counts_by_tag` (function/method, line 233): Return retention counts keyed by Timeshift tag letters. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RestoreConfig` (class, line 231): Restore-only transport direction. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RestoreConfig` (class, line 239): Restore-only transport direction. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RestoreConfig.backup_uses_ssh` (function/method, line 241): Return True when restore reads the backup repository over SSH. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RestoreConfig.backup_uses_ssh` (function/method, line 249): Return True when restore reads the backup repository over SSH. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RestoreConfig.timeshift_uses_ssh` (function/method, line 247): Return True when snapshot_root and cache_root are on the SSH Timeshift host. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RestoreConfig.timeshift_uses_ssh` (function/method, line 255): Return True when snapshot_root and cache_root are on the SSH Timeshift host. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `AppConfig` (class, line 254): Complete validated app configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `AppConfig` (class, line 262): Complete validated app configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `ConfigError` (class, line 274): Raised when the TOML config is invalid. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `ConfigError` (class, line 282): Raised when the TOML config is invalid. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_table` (function/method, line 277): Read a config section or an empty default and reject values that are not TOML tables. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_table` (function/method, line 285): Read a config section or an empty default and reject values that are not TOML tables. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_optional_str` (function/method, line 283): Return a nonempty string option or None for an absent/blank/non-string optional value. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_optional_str` (function/method, line 291): Return a nonempty string option or None for an absent/blank/non-string optional value. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_positive_int` (function/method, line 286): Accept a positive integer or default and reject nonpositive/invalid values. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_positive_int` (function/method, line 294): Accept a positive integer or default and reject nonpositive/invalid values. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_stripped` (function/method, line 293): Read an option/default as stripped text for normalized config handling. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_stripped` (function/method, line 301): Read an option/default as stripped text for normalized config handling. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_bool` (function/method, line 296): Validate a section boolean through the shared typed boolean helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_bool` (function/method, line 304): Validate a section boolean through the shared typed boolean helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_int` (function/method, line 299): Validate a section count through the shared nonnegative integer helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_int` (function/method, line 307): Validate a section count through the shared nonnegative integer helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_str` (function/method, line 302): Require a nonempty string and include the field name in validation errors. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_str` (function/method, line 310): Require a nonempty string and include the field name in validation errors. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_path` (function/method, line 307): Validate nonempty path text and expand the local user-home shortcut. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_path` (function/method, line 315): Validate nonempty path text and expand the local user-home shortcut. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_bool` (function/method, line 310): Use the default for None and otherwise require an actual boolean. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_bool` (function/method, line 318): Use the default for None and otherwise require an actual boolean. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_int` (function/method, line 317): Use the default for None and otherwise require a nonnegative integer. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_int` (function/method, line 325): Use the default for None and otherwise require a nonnegative integer. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_string_list` (function/method, line 324): Require a list of nonempty strings, or return an empty list when absent. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_string_list` (function/method, line 332): Require a list of nonempty strings, or return an empty list when absent. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `load_config` (function/method, line 332): Read and validate the current TOML configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings. `source.snapshot_root`, `source.cache_root` and `destination.target_root` must be absolute; `source.snapshot_root` may not be inside `source.cache_root`; with `source.mode = "local"` the target root may not overlap the snapshot or cache root in either direction. Integer settings reject TOML booleans. `mail.tls_ca_file`, when set, must be an existing file.
+- `load_config` (function/method, line 340): Read and validate the current TOML configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings. `source.snapshot_root`, `source.cache_root` and `destination.target_root` must be absolute; `source.snapshot_root` may not be inside `source.cache_root`; with `source.mode = "local"` the target root may not overlap the snapshot or cache root in either direction. Integer settings reject TOML booleans. `mail.tls_ca_file`, when set, must be an existing file.
 
-- `load_config._source_paths_nest` (function/method, line 426): True when one source-side path is the same as or below another. **Why:** SSH source paths are compared as text (the deletion engine resolves them on the source host later); with `source.mode = "local"` they are also compared after resolving symlinks and `..`, so a symlinked cache, snapshot or target root cannot hide an overlap.
+- `load_config._source_paths_nest` (function/method, line 434): True when one source-side path is the same as or below another. **Why:** SSH source paths are compared as text (the deletion engine resolves them on the source host later); with `source.mode = "local"` they are also compared after resolving symlinks and `..`, so a symlinked cache, snapshot or target root cannot hide an overlap.
 
 ## `timeshift_btrfs_sync/destroy.py`
 
@@ -2353,79 +2393,117 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `WorkflowExecutor.execute` (function/method, line 22): Preview ordered actions without calling handlers, or run each registered handler and collect results. **Why:** Runs ordered pure plans through registered handlers and keeps preview mode from invoking mutation handlers. Scoped within `WorkflowExecutor` to use its existing endpoint, state or callback context.
 
+## `timeshift_btrfs_sync/filesystem_identity.py`
+
+**Role:** Current source/build entry. Filesystem type, UUID, mountpoint and device for any path, without sudo.
+
+**Why:** `btrfs filesystem show` accepts only a mountpoint, so on the usual configured roots (folders or subvolumes below a mountpoint) it failed, which silently disabled the Timeshift UUID check and pushed `list-snapshots` into a sudo `filesystem usage` fallback. `findmnt --target` resolves any path to its mounted filesystem as the login user.
+
+- `FILESYSTEM_IDENTITY_SCRIPT` (constant): Shell script taking the path, then the configured Btrfs `filesystem show` argv. Prints `TSBTRFS_FS_*` marker lines from four `findmnt -n -o COLUMN --target` reads; when `findmnt` gives no UUID on Btrfs, runs the Btrfs argv on the mountpoint `findmnt` found. Always exits 0; a missing `findmnt` is reported as `TSBTRFS_FS_UNAVAILABLE`. **Why:** One unprivileged read that works on any path; the only sudo part is the narrow Btrfs fallback, and only on a mountpoint where it can succeed.
+
+- `FilesystemIdentity` (class, line 54): Parsed result: `fstype`, `uuid`, `mount`, `device`, `uuid_source`, `note`. **Why:** `None` fields mean "not proven"; callers never compare an unknown UUID.
+
+- `filesystem_identity_command` (function/method, line 65): Build the argv `sh -c SCRIPT sh ROOT <btrfs filesystem show argv>`. **Why:** Lets the same read run alone, inside a batched listing session, or inside the source inventory script.
+
+- `parse_filesystem_identity` (function/method, line 75): Parse the marker lines; accept only a well-formed UUID; strip findmnt's `[/subvol]` suffix from the device; take a UUID from the Btrfs fallback block only when findmnt had none; set `note` when nothing could be proven. **Why:** Fails closed to "unknown" rather than guessing, so a mismatch check never compares an invented value.
+
+- `TIMESHIFT_UUID_RE` (constant): Matches the `UUID : value` line of `timeshift --list`.
+
+- `timeshift_filesystem_uuid` (function/method, line 124): Return the well-formed UUID `timeshift --list` reports, or None. **Why:** Every release from 24.01.1 to 26.11.2 prints `UUID   : <uuid>` with an untranslated label whenever it has a snapshot device (checked in the Timeshift source); a missing line means no device.
+
+- `require_timeshift_filesystem_match` (function/method, line 139): Raise unless the Timeshift UUID and the `snapshot_root` UUID are both known and equal. **Why:** Reconciliation, deletion and restore must prove `snapshot_root` is Timeshift's own folder; an unknown value is an error, never a skip.
+
 ## `timeshift_btrfs_sync/inventory.py`
 
 **Role:** Current source/build entry. Per-run Btrfs subvolume indexes for fewer SSH calls.
 
 **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
-- `BtrfsIndex` (class, line 30): In-memory index of Btrfs subvolumes below one root path. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `BtrfsIndex` (class, line 31): In-memory index of Btrfs subvolumes below one root path. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. **0.2.16:** `children_proven` lists direct children whose own child subvolumes are all known (proven by the one-listing tree read, or created empty in this run); `tree_complete` marks an index from that read with nothing left unproven, so callers can skip a repeated discovery or a per-date probe. **0.2.18:** `root_meta` keeps the root's own metadata when an index is held in scoped form without the root in `by_path`.
 
-- `BtrfsIndex.add` (function/method, line 41): Add or replace one indexed subvolume. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `BtrfsIndex` to use its existing endpoint, state or callback context.
+- `BtrfsIndex.add` (function/method, line 52): Add or replace one indexed subvolume. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `BtrfsIndex` to use its existing endpoint, state or callback context.
 
-- `BtrfsIndex.discard` (function/method, line 54): Remove one path and any known UUID lookup entries for it. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `BtrfsIndex` to use its existing endpoint, state or callback context.
+- `BtrfsIndex.discard` (function/method, line 65): Remove one path and any known UUID lookup entries for it. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `BtrfsIndex` to use its existing endpoint, state or callback context.
 
-- `BtrfsIndex.contains` (function/method, line 66): Return True when ``path`` is an indexed subvolume. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `BtrfsIndex` to use its existing endpoint, state or callback context.
+- `BtrfsIndex.contains` (function/method, line 77): Return True when ``path`` is an indexed subvolume. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `BtrfsIndex` to use its existing endpoint, state or callback context.
 
-- `BtrfsIndex.meta` (function/method, line 71): Return metadata for ``path`` if it was indexed. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `BtrfsIndex` to use its existing endpoint, state or callback context.
+- `BtrfsIndex.meta` (function/method, line 82): Return metadata for ``path`` if it was indexed. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `BtrfsIndex` to use its existing endpoint, state or callback context.
 
-- `BtrfsIndex.find_send_uuid` (function/method, line 76): Return a subvolume whose Btrfs send-stream identity equals ``uuid``. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `BtrfsIndex` to use its existing endpoint, state or callback context.
+- `BtrfsIndex.find_send_uuid` (function/method, line 87): Return a subvolume whose Btrfs send-stream identity equals ``uuid``. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `BtrfsIndex` to use its existing endpoint, state or callback context.
 
-- `BtrfsIndex.remove_tree` (function/method, line 92): Remove a deleted path and all indexed descendants. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `BtrfsIndex` to use its existing endpoint, state or callback context.
+- `BtrfsIndex.remove_tree` (function/method, line 103): Remove a deleted path and all indexed descendants. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `BtrfsIndex` to use its existing endpoint, state or callback context.
 
-- `SourceInventory` (class, line 102): One coherent source-side Timeshift/Btrfs inventory. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `SourceInventory` (class, line 113): One coherent source-side Timeshift/Btrfs inventory. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. **0.2.19:** `snapshot_filesystem` carries the snapshot root's `FilesystemIdentity`, read in the same SSH session; `None` in local mode, where reconciliation reads it itself.
 
 - `SourceInventory.snapshot_names` (property, line 122): Return Timeshift timestamp names in sorted order. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `SourceInventory` to use its existing endpoint, state or callback context.
 
-- `SourceInventory.meta` (function/method, line 128): Return source metadata from cache first, then snapshot-root index. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `SourceInventory` to use its existing endpoint, state or callback context.
+- `SourceInventory.meta` (function/method, line 143): Return source metadata from cache first, then snapshot-root index. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `SourceInventory` to use its existing endpoint, state or callback context.
 
-- `_clean_uuid` (function/method, line 139): Normalize Btrfs UUID fields from list/show output. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_clean_uuid` (function/method, line 154): Normalize Btrfs UUID fields from list/show output. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
-- `parse_subvolume_list` (function/method, line 148): Parse ``btrfs subvolume list -u -q -R`` output for one root. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `parse_subvolume_list` (function/method, line 163): Parse ``btrfs subvolume list -u -q -R`` output for one root. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
-- `parse_subvolume_paths` (function/method, line 179): Return root-scoped absolute paths from ``btrfs subvolume list`` output. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `parse_subvolume_paths` (function/method, line 194): Return root-scoped absolute paths from ``btrfs subvolume list`` output. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
-- `_mark_readonly_from_list` (function/method, line 193): Mark indexed paths read-only using one ``btrfs subvolume list -r`` result. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `parse_parented_subvolume_list` (function/method, line 224): Parse one whole-filesystem `btrfs subvolume list -p -u -q -R` into `{id: (parent_id, printed_path, meta)}`. **Why:** printed paths are kept as Btrfs printed them; within one listing a nested subvolume's printed path always extends its parent's, which lets one listing map every level exactly.
 
-- `_add_local_scoped_list` (function/method, line 209): Run one local `subvolume list -u -q -R -o ROOT` level, add the parsed subvolumes (optionally only those inside the overall index root) and mark read-only flags from `list -r -o ROOT`; returns the newly indexed paths. **Why:** Shared by the root level and the one extra child level of `build_local_btrfs_index`.
+- `parse_readonly_ids` (function/method, line 261): Return subvolume IDs from one whole-filesystem `btrfs subvolume list -r`. **Why:** read-only flags are matched by ID, because whole-filesystem printed paths are relative to the calling subvolume and must not be mapped by suffix.
 
-- `build_local_btrfs_index` (function/method, line 247): Build a local Btrfs index with bulk list commands. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Real `btrfs subvolume list -o` stops at the first nested subvolume, so the builder also lists each existing direct child subvolume once (depth 1, e.g. `snapshots/<date>` and `<cache_root>/<date>`). Payloads such as `<date>/@` are therefore indexed with UUIDs and read-only flags; without this, backup-complete proofs for app on-demand retention always failed on real Btrfs.
+- `apply_tree_listing` (function/method, line 272): Add payloads nested in direct-child subvolumes from one whole-filesystem listing (by parent ID and printed-path prefix), and read-only flags by ID. **Why:** replaces one `list -o` per date. A child is used only when its ID and UUID match the index and its printed path extends its parent's; otherwise the date is returned as unproven for a scoped fallback. Sets `children_proven` and `tree_complete`.
 
-- `_remote_bulk_index_script` (function/method, line 289): Return a POSIX shell script that bulk-lists source Btrfs metadata. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_mark_readonly_from_list` (function/method, line 208): Mark indexed paths read-only using one ``btrfs subvolume list -r`` result. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
-- `build_source_btrfs_index` (function/method, line 335): Build a source Btrfs index in SSH or local mode. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_add_local_scoped_list` (function/method, line 347): Run one local `subvolume list -u -q -R -o ROOT` level, add the parsed subvolumes (optionally only those inside the overall index root) and mark read-only flags from `list -r -o ROOT`; returns the newly indexed paths. **Why:** Shared by the root level and the one extra child level of `build_local_btrfs_index`. **0.2.16:** `mark_readonly=False` skips its path-scoped read-only list when the whole-filesystem read-only list (by ID) is used instead.
 
-- `build_remote_btrfs_index` (function/method, line 367): Build a remote source index using one SSH command. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `build_local_btrfs_index` (function/method, line 388): Build a local Btrfs index with bulk list commands. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Real `btrfs subvolume list -o` stops at the first nested subvolume, so the builder also lists each existing direct child subvolume once (depth 1, e.g. `snapshots/<date>` and `<cache_root>/<date>`). Payloads such as `<date>/@` are therefore indexed with UUIDs and read-only flags; without this, backup-complete proofs for app on-demand retention always failed on real Btrfs. **0.2.16:** three Btrfs listings per root, however many dates: `list -o ROOT`, one whole-filesystem `list -p` and one `list -r` (optionally shared through `shared_lists` with another root on the same filesystem). The per-date `list -o` pair added in 0.2.12 is now only a fallback for a child the listing could not prove.
 
-- `_parse_remote_btrfs_index_result` (function/method, line 399): Parse one remote bulk-index section into a :class:`BtrfsIndex`. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_remote_bulk_index_script` (function/method, line 453): Return a POSIX shell script that bulk-lists source Btrfs metadata. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. **0.2.16:** adds one whole-filesystem `list -p` (payloads nested in date subvolumes) and makes the read-only list whole-filesystem (matched by ID); `include_root=False` skips the root `show`, `whole_filesystem_lists=False` leaves both listings to another section on the same filesystem.
 
-- `_parse_remote_btrfs_index_result.flush_list` (function/method, line 431): Parse accumulated Btrfs list records into the index and clear the framing buffer. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `_parse_remote_btrfs_index_result` to use its existing endpoint, state or callback context.
+- `build_source_btrfs_index` (function/method, line 510): Build a source Btrfs index in SSH or local mode. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
-- `_parse_remote_btrfs_index_result.flush_readonly` (function/method, line 439): Apply the accumulated read-only list to indexed metadata and clear the framing buffer. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `_parse_remote_btrfs_index_result` to use its existing endpoint, state or callback context.
+- `build_remote_btrfs_index` (function/method, line 542): Build a remote source index using one SSH command. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
-- `_remote_source_inventory_script` (function/method, line 499): Return one remote script for Timeshift, info.json, and both Btrfs roots. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_parse_remote_btrfs_index_result` (function/method, line 574): Parse one remote bulk-index section into a :class:`BtrfsIndex`. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. **0.2.16:** reads the tree and whole-filesystem read-only sections and applies them with `apply_tree_listing`; `shared_lists` passes them from the snapshot section to the cache section.
 
-- `_extract_snapshot_info_json_frames` (function/method, line 581): Remove and parse the ``cat`` payloads from combined SSH output. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_parse_remote_btrfs_index_result.flush_list` (function/method, line 618): Parse accumulated Btrfs list records into the index and clear the framing buffer. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `_parse_remote_btrfs_index_result` to use its existing endpoint, state or callback context.
 
-- `_extract_snapshot_info_json_frames.replace` (function/method, line 598): Capture exact successful metadata frames or per-date errors while removing frames from the remaining output. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `_extract_snapshot_info_json_frames` to use its existing endpoint, state or callback context.
+- `_parse_remote_btrfs_index_result.flush_readonly` (function/method, line 626): Apply the accumulated read-only list to indexed metadata and clear the framing buffer. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `_parse_remote_btrfs_index_result` to use its existing endpoint, state or callback context.
 
-- `_split_remote_source_inventory_output` (function/method, line 615): Split combined output into identity, Timeshift, info.json, and Btrfs sections. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_remote_source_inventory_script` (function/method, line 713): Return one remote script for Timeshift, info.json, and both Btrfs roots. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. **0.2.16:** the cache section reuses the snapshot section's whole-filesystem listings (one `list -p` and one `list -r` for both roots in the one SSH session). **0.2.19:** also prints a `TSBTRFS_FS_IDENTITY_BEGIN/END` block with the snapshot root's filesystem identity (findmnt, no sudo), so the Timeshift UUID check needs no separate SSH session.
 
-- `_current_process_identity` (function/method, line 688): Return the effective local account name and UID used to read metadata. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_extract_snapshot_info_json_frames` (function/method, line 807): Remove and parse the ``cat`` payloads from combined SSH output. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
-- `_read_local_snapshot_info_json` (function/method, line 699): Read all local Timeshift control files without spawning commands. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_extract_snapshot_info_json_frames.replace` (function/method, line 824): Capture exact successful metadata frames or per-date errors while removing frames from the remaining output. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `_extract_snapshot_info_json_frames` to use its existing endpoint, state or callback context.
 
-- `_record_missing_info_json_errors` (function/method, line 726): Record listed Timeshift dates that had no readable control file. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_split_remote_source_inventory_output` (function/method, line 841): Split combined output into identity, Timeshift, info.json, and Btrfs sections. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
-- `build_source_inventory` (function/method, line 740): Rebuild every source view after waiting for a busy local/SSH Timeshift. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_current_process_identity` (function/method, line 914): Return the effective local account name and UID used to read metadata. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
-- `_build_source_inventory_once` (function/method, line 768): Build one coherent Timeshift/snapshot/cache source inventory. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_read_local_snapshot_info_json` (function/method, line 925): Read all local Timeshift control files without spawning commands. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
-- `describe_source_inventory_changes` (function/method, line 897): Return concise human-readable differences between two inventories. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_record_missing_info_json_errors` (function/method, line 952): Record listed Timeshift dates that had no readable control file. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
-- `describe_source_inventory_changes.compare_index` (function/method, line 910): Compare old/new paths and UUID identities and append labeled inventory differences. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `describe_source_inventory_changes` to use its existing endpoint, state or callback context.
+- `build_source_inventory` (function/method, line 966): Rebuild every source view after waiting for a busy local/SSH Timeshift. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
-- `refresh_path` (function/method, line 949): Refresh one exact path through the shared Btrfs operation layer. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+- `_build_source_inventory_once` (function/method, line 994): Build one coherent Timeshift/snapshot/cache source inventory. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. **0.2.17:** the SSH branch parses through `_parse_remote_source_inventory`, shared with the startup session.
+
+- `_parse_remote_source_inventory` (function/method, line 1085): Parse the output of the remote inventory script into a `SourceInventory`. **Why:** one parser for the normal inventory and for the inventory part of the SSH startup session. **0.2.19:** removes and parses the identity block first (`_extract_filesystem_identity_block`).
+
+- `_extract_filesystem_identity_block` (function/method, line 1150): Remove the first `TSBTRFS_FS_IDENTITY_BEGIN/END` block from the inventory output and parse it; return the output unchanged and `None` when absent. **Why:** The block precedes every `info.json` frame, so file contents cannot imitate it, and the existing section parser sees the same output as before.
+
+- `SourceStartupRead` (class, line 1164): Result of the single SSH session that starts a `sync`: raw source path-check output and status, and the inventory (`None` when a path check failed and the inventory part did not run).
+
+- `_source_startup_script` (function/method, line 1177): Compose connection marker, source path preflight and source inventory into one shell. **Why:** the marker printed first replaces `printf connected` (missing: no connection; text before it: login banner or shell startup output); the inventory runs only when no path check failed, so nothing is read from a root that did not pass its checks.
+
+- `build_source_inventory_with_startup_checks` (function/method, line 1204): SSH mode: verify the connection, run the source path checks and read the source inventory in one session. **Why:** replaces three SSH sessions at the start of every `sync` with one while keeping each check and its specific error; retried as a whole while Timeshift is busy (the path checks are safe to repeat).
+
+- `build_source_inventory_with_startup_checks.run_once` (function/method, line 1237): Run the session once and split its output: marker check (banner/connection errors raise `CommandError`), framed path-check output, then the inventory part when present.
+
+- `describe_source_inventory_changes` (function/method, line 1276): Return concise human-readable differences between two inventories. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
+
+- `describe_source_inventory_changes.compare_index` (function/method, line 1289): Compare old/new paths and UUID identities and append labeled inventory differences. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory. Scoped within `describe_source_inventory_changes` to use its existing endpoint, state or callback context.
+
+- `refresh_path` (function/method, line 1328): Refresh one exact path through the shared Btrfs operation layer. **Why:** Builds coherent Timeshift, info.json and Btrfs views in bulk so UUID checks and source-change recovery use a consistent per-run inventory.
 
 ## `timeshift_btrfs_sync/listing.py`
 
@@ -2433,49 +2511,57 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
 
-- `SnapshotListingRow` (class, line 26): One physical date, retaining incomplete or inaccessible payloads visibly. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `SnapshotListingRow` (class, line 27): One physical date, retaining incomplete or inaccessible payloads visibly. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
 
-- `SnapshotPairComparison` (class, line 41): Report observed cache/receiver differences without authorizing deletion. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `SnapshotPairComparison` (class, line 42): Report observed cache/receiver differences without authorizing deletion. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
 
-- `SnapshotPairComparison.parity_confirmed` (function/method, line 57): Require enabled, complete inventories and matching UUIDs for every observed date. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety. Scoped within `SnapshotPairComparison` to use its existing endpoint, state or callback context.
+- `SnapshotPairComparison.parity_confirmed` (function/method, line 58): Require enabled, complete inventories and matching UUIDs for every observed date. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety. Scoped within `SnapshotPairComparison` to use its existing endpoint, state or callback context.
 
-- `SnapshotListingSection` (class, line 65): Independent endpoint outcome so one failed side cannot hide the other. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `SnapshotListingSection` (class, line 66): Independent endpoint outcome so one failed side cannot hide the other. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
 
-- `_terminal_text` (function/method, line 80): Remove terminal controls and collapse lines in untrusted remote metadata. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_terminal_text` (function/method, line 81): Remove terminal controls and collapse lines in untrusted remote metadata. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
 
-- `_snapshot_description` (function/method, line 86): Decode Timeshift's named retention tags without misreading 'hourly' as O/H. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_snapshot_description` (function/method, line 87): Decode Timeshift's named retention tags without misreading 'hourly' as O/H. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
 
-- `_filesystem_space` (function/method, line 120): Read GNU df's available filesystem space without mounting or using sudo. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_filesystem_space` (function/method, line 121): Read GNU df's available filesystem space without mounting or using sudo. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety. **0.2.19:** accepts a df `result` already read in a combined session; tolerates merged stderr by using the one record after the header.
 
-- `_scan_unprivileged` (function/method, line 138): Reuse ordinary physical discovery, optionally skipping JSON already supplied by Timeshift. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_scan_unprivileged` (function/method, line 148): Reuse ordinary physical discovery, optionally skipping JSON already supplied by Timeshift. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety. **0.2.19:** accepts the scan `result` from a combined session and parses it with `restore.parse_snapshot_scan`.
 
-- `_run_batched_commands` (function/method, line 144): Batch captured reads with bounded shell arguments and per-command failure framing. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_run_batched_commands` (function/method, line 167): Batch captured reads with bounded shell arguments and per-command failure framing. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety. **0.2.19:** `max_script_bytes` (default 16000) and `partial`: with `partial`, a lost or broken session turns every unframed read into a failed result carrying the session error instead of raising.
 
-- `_probe_payloads` (function/method, line 188): Read exact subvolume flags through the same configured Btrfs privilege prefix. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_run_keyed` (function/method, line 225): Run named reads through `_run_batched_commands(partial=True)` and return them by name; a read without a result becomes a failed `Completed`. **Why:** One combined session for several sections, while each section still reports only its own failures.
 
-- `_filesystem_identity` (function/method, line 195): Parse filesystem UUID and all device paths from Btrfs filesystem show output. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_repository_commands` (function/method, line 241): The Btrfs reads of one root: `children`, `children_ro`, `identity` (findmnt), and with `whole_filesystem` the `tree`/`tree_ro` pair. **Why:** A fixed set per root, independent of the number of dates; two roots on one filesystem need the pair once.
 
-- `_add_listing_index` (function/method, line 203): Reuse scoped Btrfs parsers and preserve unknown flags when readonly listing fails. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_section_commands` (function/method, line 262): `_repository_commands` plus the unprivileged directory `scan` and `df`. **Why:** Everything one listing section needs, in one session.
 
-- `_discover_repository` (function/method, line 216): Discover protected dates and nested payloads using only sudo-authorized Btrfs reads. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_read_section` (function/method, line 295): Run `_section_commands` for one root in one session on its endpoint. **Why:** The single session of a section read on its own (the backup repository); also the seam unit tests mock when they mock every individual reader.
 
-- `_read_listing_metadata` (function/method, line 256): Read regular info.json as the login user, excluding dates already supplied by Timeshift; never sudo a file reader. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_probe_payloads` (function/method, line 275): Read exact subvolume flags through the same configured Btrfs privilege prefix. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
 
-- `_space_with_btrfs_fallback` (function/method, line 276): Keep ordinary df space; use native Btrfs evidence for denied reads or unknown types. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_add_listing_index` (function/method, line 282): Reuse scoped Btrfs parsers and preserve unknown flags when readonly listing fails. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
 
-- `_collect_section` (function/method, line 302): Combine Btrfs-authorized discovery with ordinary JSON reads without requiring sudo ls/cat. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_discover_repository` (function/method, line 301): Discover protected dates and nested payloads using only sudo-authorized Btrfs reads. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety. **0.2.16:** one batch of five reads for the whole repository (direct children, read-only, filesystem identity, whole-filesystem tree, whole-filesystem read-only); the per-date pair runs only for dates the tree listing could not prove. **0.2.19:** takes pre-read `reads` and a `shared_tree` pair from another root; applies the shared pair by ID+UUID, reads its own pair once only when the shared one proves nothing for this root, and returns the UUID/device from the findmnt identity.
 
-- `_set_listing_metadata` (function/method, line 438): Apply a labeled live metadata observation, retaining other diagnostics. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `records_from_index` (function/method, line 368): Derive date records and their payload entries from an index's subvolume paths. **Why:** shared by repository discovery and by reconciliation when it reuses an index already read in the run.
 
-- `_matching_listing_payloads` (function/method, line 445): Require all configured live RO payloads to share send/received UUIDs before borrowing metadata. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_read_listing_metadata` (function/method, line 385): Read regular info.json as the login user, excluding dates already supplied by Timeshift; never sudo a file reader. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety. **0.2.19:** skips dates whose `info.json` the directory scan already tried (they carry its `info_error`), which removed the always-failing cache read.
 
-- `compare_snapshot_listings` (function/method, line 458): Compare every observed date and reuse full readonly send/Received UUID proof. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_space_with_btrfs_fallback` (function/method, line 415): Keep ordinary df space; use native Btrfs evidence for denied reads or unknown types. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety. **0.2.19:** takes the findmnt `identity` and a pre-read `df_result`; when df prints `-` for a subvolume, findmnt supplies type, mountpoint and device, so the sudo usage reader runs only when df fails or nothing names the filesystem.
 
-- `_format_pair_comparison` (function/method, line 479): Make unequal repositories and unproven pairs visible, without claiming cleanup eligibility. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_collect_section` (function/method, line 458): Combine Btrfs-authorized discovery with ordinary JSON reads without requiring sudo ls/cat. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety. **0.2.19:** takes `reads` from a combined session (or reads its own section in one session via `_read_section`), `shared_tree` for the cache, and `space_reads` for a disabled cache; follow-up reads run only for what those could not settle.
 
-- `collect_snapshot_listings` (function/method, line 524): Report Timeshift, cache and backup in order using their actual configured local/SSH hosts. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_set_listing_metadata` (function/method, line 615): Apply a labeled live metadata observation, retaining other diagnostics. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
 
-- `format_snapshot_listings` (function/method, line 612): Render Timeshift-style name/tag/description tables and independent df summaries. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+- `_matching_listing_payloads` (function/method, line 622): Require all configured live RO payloads to share send/received UUIDs before borrowing metadata. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+
+- `compare_snapshot_listings` (function/method, line 635): Compare every observed date and reuse full readonly send/Received UUID proof. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+
+- `_format_pair_comparison` (function/method, line 656): Make unequal repositories and unproven pairs visible, without claiming cleanup eligibility. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
+
+- `collect_snapshot_listings` (function/method, line 701): Report Timeshift, cache and backup in order using their actual configured local/SSH hosts. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety. **0.2.19:** one session on the Timeshift side for `timeshift --list`, the snapshot root and the cache root (which reuses the snapshot root's whole-filesystem lists); the backup repository side is its own single session.
+
+- `format_snapshot_listings` (function/method, line 814): Render Timeshift-style name/tag/description tables and independent df summaries. **Why:** Reports ordered Timeshift/cache/target observations with the existing restricted Btrfs/Timeshift sudo readers; ordinary JSON/df readers remain unprivileged, fallback origins are labeled and unknown/incomplete results never fabricate transfer or restore safety.
 
 ## `timeshift_btrfs_sync/lock.py`
 
@@ -2587,26 +2673,28 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `MailConfig.resolved_password` (function/method, line 62): Return password from config value or password_file. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. Scoped within `MailConfig` to use its existing endpoint, state or callback context.
 
-- `_subject` (function/method, line 71): Create a short readable subject line. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_subject` (function/method, line 71): Create a short readable subject line. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. **0.2.20:** `WARNING` for the warning state.
 
-- `_body` (function/method, line 82): Create a fallback plain-text email body from the status payload. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_held_back_lines` (function/method, line 82): Lines for held-back items and failed notification channels. **Why:** The fallback body and the summary-file body both show them.
 
-- `_success_body_from_paths` (function/method, line 111): Return the text content of the non-empty .succes file, if present. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_body` (function/method, line 95): Create a fallback plain-text email body from the status payload. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `_filter_attachments` (function/method, line 128): Return existing attachment paths and human-readable skipped reasons. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_success_body_from_paths` (function/method, line 127): Return the text content of the non-empty .succes file, if present. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `_attach_file` (function/method, line 158): Attach one file to an EmailMessage. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_filter_attachments` (function/method, line 144): Return existing attachment paths and human-readable skipped reasons. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `send_status` (function/method, line 226): Send one optional status email through the selected SMTP or local mailx backend. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. Implicit TLS and STARTTLS always use `ssl.create_default_context()` (certificate and host-name verification on); `mail.tls_ca_file` only adds a trusted private CA. Without an explicit context, smtplib would not verify the server, exposing the password and attached logs.
+- `_attach_file` (function/method, line 174): Attach one file to an EmailMessage. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+
+- `send_status` (function/method, line 242): Send one optional status email through the selected SMTP or local mailx backend. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. Implicit TLS and STARTTLS always use `ssl.create_default_context()` (certificate and host-name verification on); `mail.tls_ca_file` only adds a trusted private CA. Without an explicit context, smtplib would not verify the server, exposing the password and attached logs. **0.2.20:** puts notification problems before a summary-file body, because they happen after that file was written.
 
 
 - `MailConfig.recipients` (function/method, line 58): Use an explicit single recipient, otherwise preserve the existing recipient list. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
 
-- `validate_mailx_address` (function/method, line 169): Accept plain mailboxes/local users, excluding mailx file, pipe and option syntax. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
+- `validate_mailx_address` (function/method, line 185): Accept plain mailboxes/local users, excluding mailx file, pipe and option syntax. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
 
-- `_mailx_flavor` (function/method, line 175): Identify attachment syntax without sending a message or opening a mailbox. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
+- `_mailx_flavor` (function/method, line 191): Identify attachment syntax without sending a message or opening a mailbox. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
 
-- `_send_mailx` (function/method, line 188): Submit one notification through local mailx/mail; never retry via another transport. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
+- `_send_mailx` (function/method, line 204): Submit one notification through local mailx/mail; never retry via another transport. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
 ## `timeshift_btrfs_sync/maintenance.py`
 
 **Role:** Current source/build entry. Guarded maintenance commands for state and lock files.
@@ -2651,86 +2739,86 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Counts complete snapshot dates and replans remaining work without resetting completed history; publishes per-config MQTT/HA telemetry on a daemon worker after flock succeeds, with bounded final drain and duplicate-only events.
 
-- `MonitorConfig` (class, line 24): Independent live status options; broker/auth/QoS come from [mqtt]. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `MonitorConfig` (class, line 25): Independent live status options; broker/auth/QoS come from [mqtt]. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `utc_now` (function/method, line 41): Return an offset-aware UTC timestamp for consumers in any timezone. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `utc_now` (function/method, line 42): Return an offset-aware UTC timestamp for consumers in any timezone. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `backup_identity` (function/method, line 46): Hash hostname plus canonical config path so equal filenames stay distinct. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `backup_identity` (function/method, line 47): Hash hostname plus canonical config path so equal filenames stay distinct. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `SnapshotProgress` (class, line 53): Track completed dates plus the current remaining plan, without byte probes. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `SnapshotProgress` (class, line 54): Track completed dates plus the current remaining plan, without byte probes. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `SnapshotProgress.__init__` (function/method, line 56): Start with an unknown total until the existing inventory/plan is ready. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `SnapshotProgress.__init__` (function/method, line 57): Start with an unknown total until the existing inventory/plan is ready. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `SnapshotProgress.replan` (function/method, line 67): Replace only remaining work; changed tags cannot erase completed dates. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `SnapshotProgress.replan` (function/method, line 68): Replace only remaining work; changed tags cannot erase completed dates. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `SnapshotProgress.current` (function/method, line 73): Expose the active date/payload while a long send is running. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `SnapshotProgress.current` (function/method, line 74): Expose the active date/payload while a long send is running. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `SnapshotProgress.payload_done` (function/method, line 78): Count confirmed payload bytes once; a partial date is not completed. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `SnapshotProgress.payload_done` (function/method, line 79): Count confirmed payload bytes once; a partial date is not completed. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `SnapshotProgress.complete` (function/method, line 83): Count a date only after all configured payloads and info.json succeed. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `SnapshotProgress.complete` (function/method, line 84): Count a date only after all configured payloads and info.json succeed. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `SnapshotProgress.drop` (function/method, line 90): Record a source-unavailable/skipped date without pretending it transferred. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `SnapshotProgress.drop` (function/method, line 91): Record a source-unavailable/skipped date without pretending it transferred. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `SnapshotProgress.invalidate` (function/method, line 98): Remove a failed whole-date version before existing recovery retries it. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `SnapshotProgress.invalidate` (function/method, line 99): Remove a failed whole-date version before existing recovery retries it. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `SnapshotProgress.view` (function/method, line 104): Build the same immutable counter view for CLI, heartbeat and last result. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `SnapshotProgress.view` (function/method, line 105): Build the same immutable counter view for CLI, heartbeat and last result. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `SnapshotProgress._emit` (function/method, line 118): Observers cannot turn monitoring problems into failed backup operations. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `SnapshotProgress._emit` (function/method, line 119): Observers cannot turn monitoring problems into failed backup operations. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `report_progress` (function/method, line 244): Forward main-thread progress to its active per-run monitor, when enabled. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `report_progress` (function/method, line 245): Forward main-thread progress to its active per-run monitor, when enabled. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `report_phase` (function/method, line 251): Keep heartbeats alive during inventory, Timeshift waiting and cleanup. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `report_phase` (function/method, line 252): Keep heartbeats alive during inventory, Timeshift waiting and cleanup. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `discovery_messages` (function/method, line 264): Describe one HA device per backup, with expiring live and durable result sensors. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `discovery_messages` (function/method, line 265): Describe one HA device per backup, with expiring live and durable result sensors. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `LiveMonitor` (class, line 310): Publish status asynchronously; flock and backup success never depend on MQTT. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `LiveMonitor` (class, line 311): Publish status asynchronously; flock and backup success never depend on MQTT. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `LiveMonitor.__init__` (function/method, line 313): Capture public identity and metrics without connecting on the backup thread. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `LiveMonitor.__init__` (function/method, line 314): Capture public identity and metrics without connecting on the backup thread. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `LiveMonitor.payload` (function/method, line 340): Snapshot public metrics under the lock without including config secrets/paths. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `LiveMonitor.payload` (function/method, line 341): Snapshot public metrics under the lock without including config secrets/paths. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `LiveMonitor.update` (function/method, line 377): Coalesce progress immediately; socket work stays on one bounded worker. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `LiveMonitor.update` (function/method, line 378): Coalesce progress immediately; socket work stays on one bounded worker. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `LiveMonitor.event` (function/method, line 383): Queue a non-retained lifecycle event, independently from notifications. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `LiveMonitor.event` (function/method, line 384): Queue a non-retained lifecycle event, independently from notifications. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `LiveMonitor.__enter__` (function/method, line 392): Activate only after the real sync lock has been acquired. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `LiveMonitor.__enter__` (function/method, line 393): Activate only after the real sync lock has been acquired. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs. **0.2.20:** clears the held-back list, because a real run starts here before the logging wrapper.
 
-- `LiveMonitor._start_worker` (function/method, line 399): Launch at most one daemon; missing paho/broker access cannot block sync. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `LiveMonitor._start_worker` (function/method, line 406): Launch at most one daemon; missing paho/broker access cannot block sync. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs. **0.2.20:** a worker that cannot start is held back.
 
-- `LiveMonitor.__exit__` (function/method, line 408): Publish the truthful terminal result and bound final drain to one second. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `LiveMonitor.__exit__` (function/method, line 416): Publish the truthful terminal result and bound final drain to one second. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs. **0.2.20:** a run with held-back items publishes `status: warning`, `warnings`, exit code 4 and the event `completed_with_warnings`.
 
-- `LiveMonitor._worker` (function/method, line 441): Emit heartbeat/changes with retryable, rate-limited broker failures. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `LiveMonitor._worker` (function/method, line 454): Emit heartbeat/changes with retryable, rate-limited broker failures. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `duplicate_event` (function/method, line 477): Report a refused launch on events only; never overwrite its live owner/result. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `duplicate_event` (function/method, line 491): Report a refused launch on events only; never overwrite its live owner/result. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
 
-- `transfer_reporter` (function/method, line 256): Bind this run's byte observer before relaying one real send stream. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `transfer_reporter` (function/method, line 257): Bind this run's byte observer before relaying one real send stream. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `LiveMonitor.begin_transfer` (function/method, line 362): Count every actual attempted byte once, including failed/retried streams. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `LiveMonitor.begin_transfer` (function/method, line 363): Count every actual attempted byte once, including failed/retried streams. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `LiveMonitor.begin_transfer.observe` (function/method, line 368): Coalesce cumulative per-attempt measurements without resetting prior traffic. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
+- `LiveMonitor.begin_transfer.observe` (function/method, line 369): Coalesce cumulative per-attempt measurements without resetting prior traffic. **Why:** Combines the existing complete-date plan with cumulative real traffic and whole-CLI runtime, keeps MQTT work asynchronous, and preserves last-success history independently from later failed runs.
 
-- `CleanupProgress` (class, line 126): Count confirmed date cleanup jobs; paired sides together form one job. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `CleanupProgress` (class, line 127): Count confirmed date cleanup jobs; paired sides together form one job. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 
-- `CleanupProgress.__init__` (function/method, line 131): Keep unknown groups unknown until inventory supplies their candidates. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `CleanupProgress.__init__` (function/method, line 132): Keep unknown groups unknown until inventory supplies their candidates. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 
-- `CleanupProgress.configure` (function/method, line 145): Declare requested cleanup before transfers, without authorizing deletion. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `CleanupProgress.configure` (function/method, line 146): Declare requested cleanup before transfers, without authorizing deletion. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 
-- `CleanupProgress.plan` (function/method, line 151): Replace one remaining group while retaining confirmed completed history. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `CleanupProgress.plan` (function/method, line 152): Replace one remaining group while retaining confirmed completed history. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 
-- `CleanupProgress.current` (function/method, line 161): Expose the currently evaluated date even when a guard refuses deletion. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `CleanupProgress.current` (function/method, line 162): Expose the currently evaluated date even when a guard refuses deletion. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 
-- `CleanupProgress.complete` (function/method, line 166): Advance only after all required actions are confirmed; retain blocked work. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `CleanupProgress.complete` (function/method, line 167): Advance only after all required actions are confirmed; retain blocked work. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 
-- `CleanupProgress.finish` (function/method, line 179): Finish reporting without converting remaining or unknown work into success. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `CleanupProgress.finish` (function/method, line 180): Finish reporting without converting remaining or unknown work into success. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 
-- `CleanupProgress.view` (function/method, line 185): Return aggregate and per-group counters without claiming physical subvolume counts. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `CleanupProgress.view` (function/method, line 186): Return aggregate and per-group counters without claiming physical subvolume counts. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 
-- `CleanupProgress._emit` (function/method, line 213): Keep optional observers outside the backup's success and safety decisions. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `CleanupProgress._emit` (function/method, line 214): Keep optional observers outside the backup's success and safety decisions. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 
-- `cleanup_progress` (function/method, line 227): Return this run's optional main-thread tracker, with no MQTT or inventory I/O. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `cleanup_progress` (function/method, line 228): Return this run's optional main-thread tracker, with no MQTT or inventory I/O. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 
-- `configure_run` (function/method, line 233): Initialize work metrics after the existing real-run lock is held. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `configure_run` (function/method, line 234): Initialize work metrics after the existing real-run lock is held. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 ## `timeshift_btrfs_sync/mqtt.py`
 
 **Role:** Current source/build entry. Shared optional MQTT notification and live-monitor batch publishing.
@@ -2859,29 +2947,33 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `_combined_source_path_check_script` (function/method, line 243): Run both source-root preflight checks inside one source command. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
 
-- `_source_path_checks` (function/method, line 275): Check/create both source roots with at most one SSH command. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+- `_source_path_checks` (function/method, line 367): Check/create both source roots with at most one SSH command. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them. **0.2.17:** composed from `source_path_check_script` and `parse_source_path_checks`; behaviour unchanged for `test-source` and `preflight`.
 
-- `_parent_of_path` (function/method, line 354): Return the immediate parent path used for exact-path creation checks. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+- `source_path_check_script` (function/method, line 275): Return the combined source-root check script and whether `cache_root` is invalid by configuration. **Why:** lets `sync` embed the exact same checks in its single SSH startup session.
 
-- `_local_btrfs_result` (function/method, line 361): Run one local destination sudo+btrfs command for preflight checks. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+- `parse_source_path_checks` (function/method, line 312): Turn the check script's output, status and stderr into path checks, adding failures for a missing snapshot result, a non-zero status or an invalid cache path. **Why:** the same interpretation whether the checks ran alone or inside the startup session.
 
-- `_compact_process_error` (function/method, line 374): Return compact stderr/stdout text from a failed subprocess. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+- `_parent_of_path` (function/method, line 383): Return the immediate parent path used for exact-path creation checks. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
 
-- `_compact_os_error` (function/method, line 381): Return compact text for local filesystem creation errors. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+- `_local_btrfs_result` (function/method, line 390): Run one local destination sudo+btrfs command for preflight checks. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
 
-- `_print_check_block` (function/method, line 387): Print one human-readable preflight result block. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+- `_compact_process_error` (function/method, line 403): Return compact stderr/stdout text from a failed subprocess. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
 
-- `_raise_for_failed_checks` (function/method, line 402): Raise a hard preflight error when any check failed. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+- `_compact_os_error` (function/method, line 410): Return compact text for local filesystem creation errors. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
 
-- `ensure_local_helper_dir` (function/method, line 412): Ensure one local helper directory exists. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+- `_print_check_block` (function/method, line 416): Print one human-readable preflight result block. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
 
-- `prepare_lock_path` (function/method, line 566): Create/verify the lock directory before other sync/prune directories. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+- `_raise_for_failed_checks` (function/method, line 431): Raise a hard preflight error when any check failed. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
 
-- `prepare_destination_helper_paths` (function/method, line 598): Create/verify local destination helper folders used by sync/prune. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+- `ensure_local_helper_dir` (function/method, line 441): Ensure one local helper directory exists. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
 
-- `_local_target_path_check` (function/method, line 645): Check/create destination.target_root locally. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+- `prepare_lock_path` (function/method, line 595): Create/verify the lock directory before other sync/prune directories. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
 
-- `check_required_sync_paths` (function/method, line 787): Verify/create required configured roots before manual snapshot creation or send. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+- `prepare_destination_helper_paths` (function/method, line 627): Create/verify local destination helper folders used by sync/prune. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+
+- `_local_target_path_check` (function/method, line 674): Check/create destination.target_root locally. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them.
+
+- `check_required_sync_paths` (function/method, line 816): Verify/create required configured roots before manual snapshot creation or send. **Why:** Checks protected Timeshift paths, managed Btrfs roots and helper/lock paths before mutation while keeping strict sync previews from creating them. **0.2.17:** `source_results` takes source checks already run in the SSH startup session; only the local destination checks run here then.
 
 ## `timeshift_btrfs_sync/reconciliation.py`
 
@@ -2889,61 +2981,65 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
 
-- `ReconciliationContext` (class, line 27): One validated inventory generation shared by recovery and bounded cleanup. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `ReconciliationContext` (class, line 28): One validated inventory generation shared by recovery and bounded cleanup. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
 
-- `RedundantCacheResult` (class, line 38): Keep one-sided repository cleanup outcomes separate from paired/state deletion. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `RedundantCacheResult` (class, line 39): Keep one-sided repository cleanup outcomes separate from paired/state deletion. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
 
-- `refresh_repository_indexes` (function/method, line 48): Reuse scoped discovery so date-container children cannot be missing from reconciliation indexes. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact. With `dry_run=True` only, a cache root or destination `snapshots` root that an exact `test -e` proves absent is represented as an empty `root_missing` index, so a first-time `sync --dry-run --prune` preview succeeds; real runs still fail closed.
+- `refresh_repository_indexes` (function/method, line 72): Reuse scoped discovery so date-container children cannot be missing from reconciliation indexes. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact. With `dry_run=True` only, a cache root or destination `snapshots` root that an exact `test -e` proves absent is represented as an empty `root_missing` index, so a first-time `sync --dry-run --prune` preview succeeds; real runs still fail closed. **0.2.16:** reuses complete inventory indexes (`tree_complete`) for both source roots, reading only `btrfs filesystem show` for the Timeshift UUID check, and reuses the run's destination index when given; the full discovery remains the fallback. **0.2.19:** the UUID comes from the inventory's `snapshot_filesystem` (findmnt, same session) or one findmnt read when absent, instead of `btrfs filesystem show <snapshot_root>`, which failed on non-mountpoints and silently skipped the check; a check that cannot run is now printed. **0.2.20:** uses `require_timeshift_filesystem_match`: an unknown UUID on either side is an error, as a mismatch is.
 
-- `_dry_run_repository_not_created` (function/method, line 340): Return True when a dry-run preview has already proven the cache or destination root absent. **Why:** One-sided cleanup previews skip with a clear reason instead of failing while rediscovering a root that does not exist yet.
+- `_reusable_inventory_index` (function/method, line 49): True when an inventory index is tree-complete, error-free and its root exists. **Why:** only then does a second full discovery add nothing.
 
-- `prepare_reconciliation` (function/method, line 100): Load complete scoped Btrfs views and recover missing pairs before retention decisions. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `_without_root_entry` (function/method, line 55): Copy an index without the root's own metadata. **Why:** scoped discovery never returns the root itself; reused indexes must look the same to retention and cleanup. **0.2.18:** the removed root entry is kept as `root_meta`, so the send cache does not read the root again over SSH.
 
-- `_destination_date_absent` (function/method, line 123): Prove date absence with ordinary traversal; denied access is never interpreted as absence. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `_dry_run_repository_not_created` (function/method, line 391): Return True when a dry-run preview has already proven the cache or destination root absent. **Why:** One-sided cleanup previews skip with a clear reason instead of failing while rediscovering a root that does not exist yet.
 
-- `_protected_cache_dates` (function/method, line 135): Protect tracked dates, explicit exclusions and parents of incomplete transfers. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `prepare_reconciliation` (function/method, line 150): Load complete scoped Btrfs views and recover missing pairs before retention decisions. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
 
-- `_confirmed_window` (function/method, line 156): Bound cleanup by state dates that still have complete immutable UUID-confirmed pairs. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `_destination_date_absent` (function/method, line 173): Prove date absence with ordinary traversal; denied access is never interpreted as absence. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
 
-- `_verified_managed_cache_root` (function/method, line 176): Anchor a dedicated native cache to canonical state paths and complete received UUID pairs. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `_protected_cache_dates` (function/method, line 185): Protect tracked dates, explicit exclusions and parents of incomplete transfers. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact. **0.2.21:** tracked dates are protected from the untracked-date cleanups; retention decides about them.
 
-- `_native_identity_matches` (function/method, line 227): Require stable UUID, native ID, readonly state and lineage for either repository side. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `_confirmed_window` (function/method, line 207): Bound cleanup by state dates that still have complete immutable UUID-confirmed pairs. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
 
-- `_safe_native_cache_date` (function/method, line 235): Accept a dated RO snapshot or native container of RO snapshots, including partial legacy caches. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `_verified_managed_cache_root` (function/method, line 227): Anchor a dedicated native cache to canonical state paths and complete received UUID pairs. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
 
-- `_safe_cache_date` (function/method, line 260): Recheck exact cache UUIDs, native snapshot layout and ordinary entries before deletion. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `_native_identity_matches` (function/method, line 278): Require stable UUID, native ID, readonly state and lineage for either repository side. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
 
-- `cleanup_redundant_cache` (function/method, line 351): After successful sync, delete proven stale native cache dates no newer than the latest pair. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `_safe_native_cache_date` (function/method, line 286): Accept a dated RO snapshot or native container of RO snapshots, including partial legacy caches. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
 
-- `_verified_destination_root` (function/method, line 451): Anchor destination containment and fresh receiver identities to the verified cache/state job. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `_safe_cache_date` (function/method, line 311): Recheck exact cache UUIDs, native snapshot layout and ordinary entries before deletion. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
 
-- `_safe_native_destination_date` (function/method, line 491): Require unchanged native date trees containing only readonly snapshot payloads. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `cleanup_redundant_cache` (function/method, line 402): After successful sync, delete proven stale native cache dates no newer than the latest pair. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
 
-- `_refresh_absent_cache_date` (function/method, line 515): Re-prove complete cache inventory and stable root before accepting native date absence. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `_verified_destination_root` (function/method, line 502): Anchor destination containment and fresh receiver identities to the verified cache/state job. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
 
-- `cleanup_redundant_destination` (function/method, line 533): After successful sync, remove untracked destination-only RO dates no newer than the newest proven pair. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+- `_safe_native_destination_date` (function/method, line 542): Require unchanged native date trees containing only readonly snapshot payloads. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+
+- `_refresh_absent_cache_date` (function/method, line 566): Re-prove complete cache inventory and stable root before accepting native date absence. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
+
+- `cleanup_redundant_destination` (function/method, line 584): After successful sync, remove untracked destination-only RO dates no newer than the newest proven pair. **Why:** Repairs complete missing UUID-proven repository pairs before source cache and destination-only cleanup with a newest-confirmed upper limit and no lower date bound; dedicated managed roots, live identities, counterpart absence, confirmed state upper limit, protected dates, dry-run and explicit deletion consent keep ambiguous or active data intact.
 
 
-- `cache_cleanup_candidates` (function/method, line 308): Select bounded untracked cache dates; live ownership/absence proofs still follow. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `cache_cleanup_candidates` (function/method, line 359): Select bounded untracked cache dates; live ownership/absence proofs still follow. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 
-- `destination_cleanup_candidates` (function/method, line 319): Select bounded receiver-only dates using the existing counterpart and date rules. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `destination_cleanup_candidates` (function/method, line 370): Select bounded receiver-only dates using the existing counterpart and date rules. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 ## `timeshift_btrfs_sync/restore.py`
 
 **Role:** Current source/build entry. Restore backed-up snapshots into Timeshift's native Btrfs layout.
 
 **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `RestoreError` (class, line 51): Raised when backups cannot be imported safely into Timeshift. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `RestoreError` (class, line 52): Raised when backups cannot be imported safely into Timeshift. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `TimeshiftOsIdentity` (class, line 56): Timeshift ``info.json`` provenance metadata for one snapshot. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `TimeshiftOsIdentity` (class, line 57): Timeshift ``info.json`` provenance metadata for one snapshot. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `BackupSnapshot` (class, line 65): One validated local or SSH backup snapshot available for restore. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `BackupSnapshot` (class, line 66): One validated local or SSH backup snapshot available for restore. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `BackupDirectoryRecord` (class, line 76): Ordinary filesystem facts for one backup timestamp directory. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `BackupDirectoryRecord` (class, line 77): Ordinary filesystem facts for one backup timestamp directory. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `BackupRepository` (class, line 87): Access one local or SSH backup repository through one transport layer. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `BackupRepository` (class, line 88): Access one local or SSH backup repository through one transport layer. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `BackupRepository.from_config` (function/method, line 96): Create the backup endpoint selected by restore.mode. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
+- `BackupRepository.from_config` (function/method, line 97): Create the backup endpoint selected by restore.mode. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
 
 - `BackupRepository.root` (property, line 109): Resolve the configured backup root as POSIX path text on its selected endpoint. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
 
@@ -2953,77 +3049,83 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `BackupRepository.location_label` (property, line 121): Label whether restore reads a local or remote SSH backup. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
 
-- `BackupRepository.load_state` (function/method, line 125): Read and validate state.json from the same endpoint as the backup. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
+- `BackupRepository.load_state` (function/method, line 126): Read and validate state.json from the same endpoint as the backup. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
 
-- `BackupRepository.scan_directories` (function/method, line 147): Read direct date entries and all info.json files with backup privilege. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
+- `BackupRepository.scan_directories` (function/method, line 148): Read direct date entries and all info.json files with backup privilege. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
 
-- `BackupRepository.btrfs_index` (function/method, line 157): Build one local or SSH Btrfs index for the complete backup tree. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
+- `BackupRepository.btrfs_index` (function/method, line 158): Build one local or SSH Btrfs index for the complete backup tree. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `BackupRepository` to use its existing endpoint, state or callback context.
 
-- `_scan_snapshot_directories` (function/method, line 175): Scan physical Timeshift-style date directories and their control files. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_scan_snapshot_directories` (function/method, line 176): Scan physical Timeshift-style date directories and their control files. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. **0.2.16:** reads folders and `info.json` directly when this account can read and enter them (normal for Timeshift and backup trees) and uses the privilege prefix only for a refused folder or file, one call each; before, every entry test ran through `sudo`. **0.2.19:** now composed of `snapshot_scan_script` and `parse_snapshot_scan`; behaviour unchanged.
 
-- `_read_privileged_file` (function/method, line 287): Read one regular non-symlink file through individually privileged commands. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `snapshot_scan_script` (function/method, line 204): Return the read-only directory scan script for one root, privilege prefix and `read_info` flag. **Why:** Lets `list-snapshots` run the same scan inside its combined session.
 
-- `_effective_send_uuid` (function/method, line 358): Return the UUID identity carried by a Btrfs send stream. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `parse_snapshot_scan` (function/method, line 284): Parse the scan's marker lines into `BackupDirectoryRecord`s; a missing root is detected among the lines, so stderr merged into a combined read is ignored. **Why:** One parser for the standalone and the combined scan.
 
-- `_info_os_identity` (function/method, line 372): Return Timeshift provenance identity while ignoring mutable fields. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_read_privileged_file` (function/method, line 318): Read one regular non-symlink file through individually privileged commands. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. **0.2.16:** reads directly when the containing folder and file are readable; otherwise through the privilege prefix as before.
 
-- `_parse_info_json` (function/method, line 394): Parse one Timeshift control file and extract its provenance identity. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_effective_send_uuid` (function/method, line 398): Return the UUID identity carried by a Btrfs send stream. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_same_os_identity` (function/method, line 406): Return whether two Timeshift control files have matching provenance. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_info_os_identity` (function/method, line 412): Return Timeshift provenance identity while ignoring mutable fields. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_consistent_backup_identity` (function/method, line 417): Require one non-conflicting provenance identity across the backup set. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_parse_info_json` (function/method, line 434): Parse one Timeshift control file and extract its provenance identity. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_timeshift_info_identities` (function/method, line 444): Parse provenance identities from the coherent source info.json inventory. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_same_os_identity` (function/method, line 446): Return whether two Timeshift control files have matching provenance. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_timeshift_info_diagnostic` (function/method, line 457): Return a concise reason when source ``info.json`` provenance is unavailable. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_consistent_backup_identity` (function/method, line 457): Require one non-conflicting provenance identity across the backup set. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_compare_repository_os_identity` (function/method, line 483): Compare backup provenance with currently readable Timeshift control files. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_timeshift_info_identities` (function/method, line 484): Parse provenance identities from the coherent source info.json inventory. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `RestorePlan` (class, line 516): A side-effect-free single or chain restore plan. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_timeshift_info_diagnostic` (function/method, line 497): Return a concise reason when source ``info.json`` provenance is unavailable. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+
+- `_compare_repository_os_identity` (function/method, line 523): Compare backup provenance with currently readable Timeshift control files. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+
+- `RestorePlan` (class, line 556): A side-effect-free single or chain restore plan. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
 - `RestorePlan.seed_name` (property, line 530): Return the first chain date that must be full-seeded, or None for an empty plan. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Scoped within `RestorePlan` to use its existing endpoint, state or callback context.
 
-- `_source_path_exists` (function/method, line 535): Check one Timeshift-side path through the configured source privilege. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_source_path_exists` (function/method, line 575): Check one Timeshift-side path through the configured source privilege. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_privileged_argv` (function/method, line 555): Prefix Timeshift-side utility arguments with the configured source privilege command. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_privileged_argv` (function/method, line 595): Prefix Timeshift-side utility arguments with the configured source privilege command. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_write_source_info_json` (function/method, line 559): Write exact captured metadata through the configured source privilege prefix. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_write_source_info_json` (function/method, line 599): Write exact captured metadata through the configured source privilege prefix. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_validate_backup_snapshot` (function/method, line 600): Validate one backup date, payload set, metadata file, and Btrfs identity. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_validate_backup_snapshot` (function/method, line 640): Validate one backup date, payload set, metadata file, and Btrfs identity. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_discover_backups` (function/method, line 678): Return selected or all valid backups ordered by Timeshift timestamp. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_discover_backups` (function/method, line 718): Return selected or all valid backups ordered by Timeshift timestamp. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_timeshift_snapshots` (function/method, line 703): Read one coherent Timeshift repository/cache/info inventory. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_timeshift_snapshots` (function/method, line 743): Read one coherent Timeshift repository/cache/info inventory. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. **0.2.20:** proves the Timeshift device is the filesystem of `snapshot_root` (same-session findmnt identity, or one read) before anything else; a restore on another or unknown filesystem is refused before any change.
 
-- `_exact_timeshift_payload_meta` (function/method, line 781): Return exact live metadata for one Timeshift payload. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_exact_timeshift_payload_meta` (function/method, line 836): Return exact live metadata for one Timeshift payload. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_state_payload_proof` (function/method, line 804): Check the two UUID links recorded for one completed transfer. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_state_payload_proof` (function/method, line 859): Check the two UUID links recorded for one completed transfer. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_live_payload_proof` (function/method, line 834): Prove one payload directly from current Btrfs metadata. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_live_payload_proof` (function/method, line 889): Prove one payload directly from current Btrfs metadata. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_find_latest_common_parent` (function/method, line 896): Find the newest safely confirmed timestamp present in both repositories. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_find_latest_common_parent` (function/method, line 951): Find the newest safely confirmed timestamp present in both repositories. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_build_restore_plan` (function/method, line 1075): Build a single or complete-chain restore plan without changing either side. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_build_restore_plan` (function/method, line 1130): Build a single or complete-chain restore plan without changing either side. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_remove_restore_directory` (function/method, line 1209): Remove one exact app-created ordinary restore directory and its payloads. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_remove_restore_directory` (function/method, line 1264): Remove one exact app-created ordinary restore directory and its payloads. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_cleanup_restore_attempt` (function/method, line 1263): Roll back only directories created by the current restore attempt. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_cleanup_restore_attempt` (function/method, line 1352): Roll back only directories created by the current restore attempt. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_create_pre_restore_snapshot` (function/method, line 1323): Create and verify one safety snapshot on the Timeshift restore target. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_create_pre_restore_snapshot` (function/method, line 1412): Create and verify one safety snapshot on the Timeshift restore target. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_print_restored_snapshot_retention_warning` (function/method, line 1420): Explain that restored Timeshift tags remain subject to normal retention. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_print_restored_snapshot_retention_warning` (function/method, line 1509): Explain that restored Timeshift tags remain subject to normal retention. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_print_restore_plan` (function/method, line 1437): Print endpoint ownership, selected dates, common-parent/provenance proofs and restore/retention warnings before execution. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_print_restore_plan` (function/method, line 1526): Print endpoint ownership, selected dates, common-parent/provenance proofs and restore/retention warnings before execution. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_is_missing_incremental_parent_error` (function/method, line 1506): Return whether Btrfs failed because a parent/clone UUID was unavailable. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_is_missing_incremental_parent_error` (function/method, line 1595): Return whether Btrfs failed because a parent/clone UUID was unavailable. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_remove_partial_received_payload` (function/method, line 1526): Delete only a failed receive's exact partial Btrfs child before retry. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_remove_partial_received_payload` (function/method, line 1615): Delete only a failed receive's exact partial Btrfs child before retry. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_run_restore_stream` (function/method, line 1552): Run one topology-independent backup-send to Timeshift-receive stream. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_run_restore_stream` (function/method, line 1641): Run one topology-independent backup-send to Timeshift-receive stream. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `_receive_restore_payload` (function/method, line 1583): Receive and verify one hidden-chain payload for every restore topology. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
+- `_receive_restore_payload` (function/method, line 1672): Receive and verify one hidden-chain payload for every restore topology. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots.
 
-- `restore_backups` (function/method, line 1676): Restore one snapshot or a complete backup chain into Timeshift. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Immediately before each commit it re-proves the final date directory is absent and renames with `mv -T`, so a same-name directory that appeared during a long receive is never entered and never rolled back. Rollback also runs on Ctrl+C and SIGTERM/SIGHUP (it catches `BaseException`), so hidden receive directories never block a retry; the interruption itself is re-raised and keeps its exit code.
+- `restore_backups` (function/method, line 1765): Restore one snapshot or a complete backup chain into Timeshift. **Why:** Validates physical backup dates, metadata, provenance and payload UUIDs before constructing a hidden read-only receive chain and exposing writable Timeshift snapshots. Immediately before each commit it re-proves the final date directory is absent and renames with `mv -T`, so a same-name directory that appeared during a long receive is never entered and never rolled back. Rollback also runs on Ctrl+C and SIGTERM/SIGHUP (it catches `BaseException`), so hidden receive directories never block a retry; the interruption itself is re-raised and keeps its exit code. **0.2.20:** an unreadable UUID in the restored payload's lineage check stops the restore; every stop prints `_print_restore_stop_report` (received/staged/committed counts and the rollback result). `chain_received` counts fully received dates.
+
+- `_print_restore_stop_report` (function/method, line 1318): Print `RESTORE STOPPED`: the error, how many dates were received, staged and committed, whether the rollback removed everything or which leftovers remain, and the pre-restore safety snapshot. **Why:** A stopped restore must say how far it got and in which state it left Timeshift.
 
 ## `timeshift_btrfs_sync/retention.py`
 
@@ -3031,13 +3133,13 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `PrunePlan` (class, line 34): Dry-run friendly prune plan. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `PrunePlan` (class, line 36): Dry-run friendly prune plan. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** `delete_tracked` holds tracked dates outside the rules.
 
-- `PrunePlan.add_keep` (function/method, line 41): Mark a snapshot as kept and remember the human reason. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `PrunePlan` to use its existing endpoint, state or callback context.
+- `PrunePlan.add_keep` (function/method, line 46): Mark a snapshot as kept and remember the human reason. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `PrunePlan` to use its existing endpoint, state or callback context.
 
-- `PrunePlan.add_delete` (function/method, line 48): Mark a snapshot as deletable only when it is not already protected. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `PrunePlan` to use its existing endpoint, state or callback context.
+- `PrunePlan.add_delete` (function/method, line 53): Mark a snapshot as deletable only when it is not already protected. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `PrunePlan` to use its existing endpoint, state or callback context.
 
-- `PruneResult` (class, line 57): Retention outcome used by the final sync cleanup summary. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `PruneResult` (class, line 62): Retention outcome used by the final sync cleanup summary. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.20:** `redundant_cache_blocked_items` / `redundant_destination_blocked_items` keep the blocked reasons for that report.
 
 - `PruneResult.cleaned_snapshots` (property, line 86): Return snapshot-level cleanup successes, not subvolume delete count. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `PruneResult` to use its existing endpoint, state or callback context.
 
@@ -3045,66 +3147,100 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `PruneResult.blocked_source_candidates` (property, line 98): Return current source app-snapshot candidates not authorized now. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `PruneResult` to use its existing endpoint, state or callback context.
 
-- `format_prune_cleanup_summaries` (function/method, line 104): Report retention outcomes separately for destination and app-owned cache. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `format_prune_cleanup_summaries` (function/method, line 111): Report retention outcomes separately for destination and app-owned cache. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `format_prune_cleanup_summaries.block` (function/method, line 116): Render one cleanup side without inferring success from paired state. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `format_prune_cleanup_summaries` to use its existing endpoint, state or callback context.
+- `format_prune_cleanup_summaries.block` (function/method, line 123): Render one cleanup side without inferring success from paired state. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `format_prune_cleanup_summaries` to use its existing endpoint, state or callback context.
 
-- `_is_app_created_ondemand` (function/method, line 186): Return true when a state entry is a tag O snapshot with the app marker. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_is_app_created_ondemand` (function/method, line 193): Return true when a state entry is a tag O snapshot with the app marker. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_is_current_source_app_created_ondemand` (function/method, line 197): Re-prove app ownership from the current Timeshift listing before deletion. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_is_current_source_app_created_ondemand` (function/method, line 204): Re-prove app ownership from the current Timeshift listing before deletion. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_delete_reason_for_snapshot` (function/method, line 207): Explain why a snapshot is outside the active retention rules. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_reason_for_snapshot` (function/method, line 214): Explain why a snapshot is outside the active retention rules. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** explains a date with no tag source and the Timeshift age rule.
 
-- `_delete_reasons` (function/method, line 243): Return delete reasons without the internal prefix. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_reasons` (function/method, line 256): Return delete reasons without the internal prefix. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_source_cache_delete_paths` (function/method, line 252): Return app-owned source send-cache paths for a prune decision. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_source_cache_delete_paths` (function/method, line 265): Return app-owned source send-cache paths for a prune decision. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_protected_timeshift_send_paths` (function/method, line 298): Return direct Timeshift send paths that prune must never delete. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_protected_timeshift_send_paths` (function/method, line 311): Return direct Timeshift send paths that prune must never delete. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_destination_delete_paths` (function/method, line 328): Return tracked destination subvolume paths for a prune decision. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_destination_delete_paths` (function/method, line 341): Return tracked destination subvolume paths for a prune decision. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `source_snapshot_state` (function/method, line 339): Return temporary state-like data from source Timeshift snapshots. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `source_snapshot_state` (function/method, line 352): Return temporary state-like data from source Timeshift snapshots. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `initial_sync_keep_names` (function/method, line 364): Return retention-selected source names for a fresh or incremental backup. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `initial_sync_keep_names` (function/method, line 377): Return retention-selected source names for a fresh or incremental backup. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_cleanup_source_cache_for_pruned_snapshot` (function/method, line 375): Delete one pruned snapshot's app-owned cache through the shared tree engine. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_cleanup_source_cache_for_pruned_snapshot` (function/method, line 388): Delete one pruned snapshot's app-owned cache through the shared tree engine. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_load_source_timeshift_index` (function/method, line 424): Read one current Timeshift list for destructive source-retention checks. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_load_source_timeshift_index` (function/method, line 437): Read one current Timeshift list for destructive source-retention checks. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_delete_source_timeshift_snapshot_for_prune` (function/method, line 439): Delete one old app-created source O snapshot through Timeshift only. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_source_timeshift_snapshot_for_prune` (function/method, line 452): Delete one old app-created source O snapshot through Timeshift only. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_destination_snapshot_is_proven_complete` (function/method, line 491): Prove that state and the live destination contain every configured payload. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_destination_snapshot_is_proven_complete` (function/method, line 504): Prove that state and the live destination contain every configured payload. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_source_app_retention_delete_names` (function/method, line 508): Return current app-created source O snapshots outside the same retention rules. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_source_app_retention_delete_names` (function/method, line 521): Return current app-created source O snapshots outside the same retention rules. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_authorized_source_timeshift_delete_names` (function/method, line 527): Authorize source deletion from direct backup proof or a backed retained window. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_authorized_source_timeshift_delete_names` (function/method, line 540): Authorize source deletion from direct backup proof or a backed retained window. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `build_prune_plan` (function/method, line 570): Build retention plan from state without deleting anything. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_LEVEL_UNITS` (constant): H/D/W/M to hours/days/weeks/months.
 
-- `_delete_destination_snapshot_for_prune` (function/method, line 657): Delete one destination date through the shared tree engine. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_snapshot_time` (function/method, line 586): Parse a snapshot name to a datetime, or None.
 
-- `_delete_prune_item` (function/method, line 683): Execute one prune item and remove state only after every required side is gone. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_minus_units` (function/method, line 593): Subtract hours/days/weeks/months; months clamp the day like GLib's `add_months`. **Why:** Same limit Timeshift computes.
 
-- `_delete_prune_item.delete_source_timeshift_action` (function/method, line 733): Delete only freshly authorized app-created Timeshift snapshots before removing their proven backups. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_retention_now` (function/method, line 609): Age reference: the current time, or the newest snapshot when its name is later. **Why:** A source clock that runs ahead must not make every snapshot look young or old by accident; also matches a faked lab clock.
 
-- `_delete_prune_item.delete_destination` (function/method, line 750): Delete the exact managed backup date using the shared Btrfs-only tree workflow. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `timeshift_level_survivors` (function/method, line 617): Which snapshots keep one H/D/W/M tag under Timeshift's `SnapshotRepo.auto_remove` (oldest first, only while more than N remain and only when older than N units; commented ones skipped but counted). **Why:** The backup keeps what Timeshift would keep with the configured counts; checked against the Timeshift source 24.01.1 to 26.11.2.
 
-- `_delete_prune_item.delete_cache_action` (function/method, line 763): Delete the matching app-owned cache date after destination removal succeeds. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `retention_records` (function/method, line 644): Tracked dates plus proven pairs (pairs win). **Why:** Retention decides about every date the app holds.
 
-- `_delete_prune_item.remove_state` (function/method, line 784): Remove the state record only after preceding required deletion actions complete. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `build_prune_plan` (function/method, line 650): Build retention plan from state without deleting anything. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** covers proven pairs and tracked dates (`retention_records`); H/D/W/M use Timeshift's rule (`timeshift_level_survivors`) unless `timeshift_age_rule = false`; commented snapshots keep their H/D/W/M tags (`keep_commented`, app-created excluded); a tracked backup with unreadable tags is kept; keep_latest and the common parent come only from proven pairs; tracked dates outside the rules go to `delete_tracked`.
 
-- `print_prune_plan` (function/method, line 803): Write an easy-to-read retention summary to terminal and .succes. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_destination_snapshot_for_prune` (function/method, line 775): Delete one destination date through the shared tree engine. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_confirmed_prune_parent` (function/method, line 857): Prove a complete live send/receive anchor before pruning its siblings. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_prune_item` (function/method, line 801): Execute one prune item and remove state only after every required side is gone. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `prune` (function/method, line 938): Apply paired retention; CLI callers enable inventory reconciliation and bounded extra cache cleanup. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_prune_item.delete_source_timeshift_action` (function/method, line 851): Delete only freshly authorized app-created Timeshift snapshots before removing their proven backups. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_apply_redundant_cache_cleanup` (function/method, line 1165): Merge cache-only counters without falsely increasing paired destination/state deletions. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_prune_item.delete_destination` (function/method, line 868): Delete the exact managed backup date using the shared Btrfs-only tree workflow. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_apply_redundant_destination_cleanup` (function/method, line 1180): Merge receiver-only counts without changing paired retention/state deletion totals. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_prune_item.delete_cache_action` (function/method, line 881): Delete the matching app-owned cache date after destination removal succeeds. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+
+- `_delete_prune_item.remove_state` (function/method, line 902): Remove the state record only after preceding required deletion actions complete. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+
+- `print_prune_plan` (function/method, line 921): Write an easy-to-read retention summary to terminal and .succes. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** counts tracked dates and lists tracked deletions with their backup/cache paths, tag source and why they are not a proven pair.
+
+- `_tracked_places` (function/method, line 988): "in the backup and in the send cache" style text for a tracked date.
+
+- `_delete_tracked_date` (function/method, line 993): Delete a tracked date's backup copy (paired-deletion checks), then its cache copy (below cache_root, never below snapshot_root), then its state entry; a failed step keeps the entry with the remaining places. **Why:** Everything in the cache or backup stays in state.json until it is gone from both.
+
+- `_confirmed_prune_parent` (function/method, line 1042): Prove a complete live send/receive anchor before pruning its siblings. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+
+- `prune` (function/method, line 1123): Apply paired retention; CLI callers enable inventory reconciliation and bounded extra cache cleanup. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.20:** after a real prune, every date outside the rules that was not deleted (paired, legacy source-only, untracked cache/backup) is held back, so the run ends as completed with warnings. **0.2.21:** deletes tracked dates outside the rules after the paired items, opens the source connection when a tracked cache copy must go, and reports tracked backups with unreadable tags.
+
+- `_apply_redundant_cache_cleanup` (function/method, line 1396): Merge cache-only counters without falsely increasing paired destination/state deletions. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+
+- `_apply_redundant_destination_cleanup` (function/method, line 1412): Merge receiver-only counts without changing paired retention/state deletion totals. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
 
-- `forecast_cleanup` (function/method, line 899): Estimate post-send date jobs from existing inventory; never probe, authorize or delete. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `forecast_cleanup` (function/method, line 1084): Estimate post-send date jobs from existing inventory; never probe, authorize or delete. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+## `timeshift_btrfs_sync/run_status.py`
+
+**Role:** Current source/build entry. Items a run held back for a retry or that need checking, so the run never ends as a plain success.
+
+**Why:** A run that finishes its work but leaves something undone (a deletion outside the retention rules, an unproven backup date, a failed notification) must be visible to schedulers, mail and MQTT. Failures that make the result unsafe still raise; this module is only for deliberately kept work.
+
+- `WARNING_EXIT_CODE` (constant): 4. **Why:** Non-zero so schedulers never show the run as green, and distinct from 1 (failure), 2 (configuration) and 3 (lock busy).
+
+- `reset` (function/method, line 22): Start a run with no held-back items. **Why:** Called by the logging wrapper and when live monitoring starts, so items never leak into the next run.
+
+- `held_back` (function/method, line 28): Record one item, once; an optional `key` lets a later step withdraw it. **Why:** One place for every kind of held-back work.
+
+- `resolve` (function/method, line 42): Withdraw an item recorded with a key. **Why:** A backup date that could not be adopted into state.json because its receive was interrupted, and that the same run then transfers completely, must not leave a false warning (found in the real-Timeshift lab).
+
+- `collected` (function/method, line 48): The current run's items, in order.
+
+- `format_block` (function/method, line 54): The `COMPLETED WITH WARNINGS` summary block. **Why:** Same text in the terminal, `.log`, `.succes` and mail.
+
 ## `timeshift_btrfs_sync/source.py`
 
 **Role:** Current source/build entry. Command runner for local or SSH Timeshift and backup endpoints.
@@ -3181,59 +3317,61 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `empty_state` (function/method, line 28): Return a new empty state document. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `empty_state` (function/method, line 40): Return a new empty state document. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `_safe_relative_path` (function/method, line 34): Return a normalized destination-relative path or raise ValueError. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `_safe_relative_path` (function/method, line 46): Return a normalized destination-relative path or raise ValueError. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `_safe_source_relative_path` (function/method, line 46): Return a normalized safe POSIX path relative to a configured source root. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `_safe_source_relative_path` (function/method, line 58): Return a normalized safe POSIX path relative to a configured source root. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `_normalize_source_root` (function/method, line 65): Return one normalized absolute-style POSIX source root. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `_normalize_source_root` (function/method, line 77): Return one normalized absolute-style POSIX source root. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `_source_path_relative_to_root` (function/method, line 72): Return ``path`` relative to ``root`` when it is currently below that root. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `_source_path_relative_to_root` (function/method, line 84): Return ``path`` relative to ``root`` when it is currently below that root. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `_expected_snapshot_relative_path` (function/method, line 90): Return the canonical ``<snapshot>/<subvolume>`` source-relative path. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `_expected_snapshot_relative_path` (function/method, line 102): Return the canonical ``<snapshot>/<subvolume>`` source-relative path. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `source_path_to_relative` (function/method, line 98): Convert a current source path to canonical configured-root-relative state form. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `source_path_to_relative` (function/method, line 110): Convert a current source path to canonical configured-root-relative state form. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `resolve_source_path` (function/method, line 124): Resolve a current root-relative state path under its configured source root. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `resolve_source_path` (function/method, line 136): Resolve a current root-relative state path under its configured source root. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `destination_path_to_relative` (function/method, line 143): Convert a current destination path to target-root-relative state form. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `destination_path_to_relative` (function/method, line 155): Convert a current destination path to target-root-relative state form. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `resolve_destination_path` (function/method, line 155): Resolve a current target-root-relative state destination path. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `resolve_destination_path` (function/method, line 167): Resolve a current target-root-relative state destination path. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `send_path_kind_for_state_subvolume` (function/method, line 160): Return the explicitly stored current send-path ownership kind. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `send_path_kind_for_state_subvolume` (function/method, line 172): Return the explicitly stored current send-path ownership kind. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `_source_root_for_kind` (function/method, line 168): Return the configured source root used by one stored send-path kind. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `_source_root_for_kind` (function/method, line 180): Return the configured source root used by one stored send-path kind. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `resolve_state_send_path` (function/method, line 180): Resolve stored ``send_path`` under its current configured source root. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `resolve_state_send_path` (function/method, line 192): Resolve stored ``send_path`` under its current configured source root. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `_reject_unknown_state_keys` (function/method, line 213): Reject state fields outside the current schema before workflows trust persisted identities. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `_reject_unknown_state_keys` (function/method, line 225): Reject state fields outside the current schema before workflows trust persisted identities. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `validate_state_document` (function/method, line 219): Validate the complete current state schema before any workflow uses it. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `validate_state_document` (function/method, line 231): Validate the complete current state schema before any workflow uses it. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof. **0.2.21:** accepts version 3 or 4 and validates `tracked_dates`.
 
-- `load_state` (function/method, line 297): Load and validate the current state document, or return an empty one when absent. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `_validate_tracked_dates` (function/method, line 310): Each tracked date: valid name, not also a proven pair, known fields only, tags, comment/created, `tags_source`, present in the backup and/or cache, reason. **Why:** A malformed entry must not steer retention.
 
-- `_fsync_directory` (function/method, line 309): Fsync a directory after a rename; best effort where unsupported. **Why:** Makes the atomic `state.json` replacement durable across power loss.
+- `load_state` (function/method, line 343): Load and validate the current state document, or return an empty one when absent. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof. **0.2.21:** upgrades a version 3 document to 4 in memory.
 
-- `save_state` (function/method, line 324): Validate and atomically write the current state document. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof. The temporary file is flushed and fsynced before `os.replace`, then the directory is fsynced.
+- `_fsync_directory` (function/method, line 360): Fsync a directory after a rename; best effort where unsupported. **Why:** Makes the atomic `state.json` replacement durable across power loss.
 
-- `refresh_snapshot_metadata_from_source` (function/method, line 348): Refresh mutable Timeshift metadata for already-known snapshots. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `save_state` (function/method, line 375): Validate and atomically write the current state document. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof. The temporary file is flushed and fsynced before `os.replace`, then the directory is fsynced.
 
-- `snapshot_is_synced` (function/method, line 375): Return True when a snapshot is recorded as fully synced. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `refresh_snapshot_metadata_from_source` (function/method, line 399): Refresh mutable Timeshift metadata for already-known snapshots. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `_kind_for_absolute_source_path` (function/method, line 387): Classify a current absolute source path by configured ownership root. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `snapshot_is_synced` (function/method, line 426): Return True when a snapshot is recorded as fully synced. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `mark_subvolume_synced` (function/method, line 404): Record one successful send/receive using only root-relative state paths. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `_kind_for_absolute_source_path` (function/method, line 438): Classify a current absolute source path by configured ownership root. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `state_send_path_is_app_cache` (function/method, line 519): Return True when the stored send path belongs to the app cache. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `mark_subvolume_synced` (function/method, line 455): Record one successful send/receive using only root-relative state paths. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof. **0.2.21:** removes the date from `tracked_dates`; it is now a proven record.
 
-- `state_send_path_is_protected_timeshift_original` (function/method, line 524): Return True when the stored send path belongs to Timeshift. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `state_send_path_is_app_cache` (function/method, line 573): Return True when the stored send path belongs to the app cache. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `remove_snapshot_from_state` (function/method, line 529): Remove a pruned snapshot from state. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `state_send_path_is_protected_timeshift_original` (function/method, line 578): Return True when the stored send path belongs to Timeshift. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `refresh_state_metadata_and_report` (function/method, line 535): Refresh only Timeshift tags/comment/created/path, report, and save. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `remove_snapshot_from_state` (function/method, line 583): Remove a pruned snapshot from state. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
-- `latest_synced_before` (function/method, line 559): Return newest older synced parent candidate. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+- `refresh_state_metadata_and_report` (function/method, line 589): Refresh only Timeshift tags/comment/created/path, report, and save. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
+
+- `latest_synced_before` (function/method, line 613): Return newest older synced parent candidate. **Why:** Validates and atomically records completed transfers with relocatable root-relative paths and explicit send-path ownership for later UUID proof.
 
 ## `timeshift_btrfs_sync/sync.py`
 
@@ -3241,153 +3379,173 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Orchestrates oldest-to-newest backup, run-start full-seed authorization, UUID-proven incremental parents, metadata completion and bounded relevant-source recovery.
 
-- `SyncError` (class, line 57): Raised for sync safety errors. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `SyncError` (class, line 58): Raised for sync safety errors. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_local_meta` (function/method, line 61): Read optional exact local Btrfs metadata through the destination command endpoint. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_local_meta` (function/method, line 62): Read optional exact local Btrfs metadata through the destination command endpoint. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_source_meta` (function/method, line 67): Return source metadata, preferring bulk indexes over one-off probes. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_source_meta` (function/method, line 68): Return source metadata, preferring bulk indexes over one-off probes. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_human_blank` (function/method, line 91): Print one blank line to separate human-readable status blocks. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_human_blank` (function/method, line 92): Print one blank line to separate human-readable status blocks. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_human_rule` (function/method, line 97): Print a visual separator with blank lines around it. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_human_rule` (function/method, line 98): Print a visual separator with blank lines around it. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_transfer_size_preflight` (function/method, line 105): Measure one planned send and refuse it when Btrfs free space is too small. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_transfer_size_preflight` (function/method, line 106): Measure one planned send and refuse it when Btrfs free space is too small. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_record_sync_event` (function/method, line 193): Add one planned or completed transfer to the run summary. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_record_sync_event` (function/method, line 194): Add one planned or completed transfer to the run summary. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `SyncRunSummary` (class, line 227): Completed sync statistics retained until the final end-of-run report. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization. `clock_skew_skipped` lists newer snapshots left below the floor; `format_sync_summary` prints them as NOT backed up.
+- `SyncRunSummary` (class, line 228): Completed sync statistics retained until the final end-of-run report. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization. `clock_skew_skipped` lists newer snapshots left below the floor; `format_sync_summary` prints them as NOT backed up.
 
-- `format_duration` (function/method, line 239): Format a monotonic elapsed duration as human-readable wall time. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `format_duration` (function/method, line 240): Format a monotonic elapsed duration as human-readable wall time. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `format_transferred_snapshots` (function/method, line 251): Return the transfer list that must be third-from-last in sync output. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `format_transferred_snapshots` (function/method, line 252): Return the transfer list that must be third-from-last in sync output. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `format_transferred_bytes_total` (function/method, line 281): Format an actual successful-transfer total as MB, GB, or TB. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `format_transferred_bytes_total` (function/method, line 282): Format an actual successful-transfer total as MB, GB, or TB. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_summary_transferred_bytes` (function/method, line 297): Return known bytes, known transfer count, and unknown transfer count. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_summary_transferred_bytes` (function/method, line 298): Return known bytes, known transfer count, and unknown transfer count. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `format_sync_summary` (function/method, line 306): Return the compact sync summary that is second-from-last in sync output. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `format_sync_summary` (function/method, line 307): Return the compact sync summary that is second-from-last in sync output. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `prepare_destination` (function/method, line 351): Create/validate destination helper folders before writes. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `prepare_destination` (function/method, line 352): Create/validate destination helper folders before writes. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `list_source_snapshots` (function/method, line 371): Discover source Timeshift snapshots. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `list_source_snapshots` (function/method, line 372): Discover source Timeshift snapshots. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `source_snapshot_index` (function/method, line 394): Index discovered Timeshift snapshots by timestamp name for shared workflow lookups. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `source_snapshot_index` (function/method, line 395): Index discovered Timeshift snapshots by timestamp name for shared workflow lookups. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_snapshots_from_source_inventory` (function/method, line 398): Build Timeshift snapshot objects from one coherent source inventory. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_snapshots_from_source_inventory` (function/method, line 399): Build Timeshift snapshot objects from one coherent source inventory. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_required_pipeline_source_changes` (function/method, line 416): Return identity changes to source paths required by current work. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_required_pipeline_source_changes` (function/method, line 417): Return identity changes to source paths required by current work. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_terminal_destination_receive_failure_reason` (function/method, line 463): Return a clear destination-side reason that must not be source-retried. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_terminal_destination_receive_failure_reason` (function/method, line 464): Return a clear destination-side reason that must not be source-retried. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_revalidate_missing_required_pipeline_paths` (function/method, line 482): Exact-probe required source paths omitted by the refreshed bulk index. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_revalidate_missing_required_pipeline_paths` (function/method, line 483): Exact-probe required source paths omitted by the refreshed bulk index. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `confirm_source_identity_before_manual_snapshot` (function/method, line 550): Print and enforce the shared manual-snapshot source identity guard. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `confirm_source_identity_before_manual_snapshot` (function/method, line 551): Print and enforce the shared manual-snapshot source identity guard. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_is_app_manual_snapshot` (function/method, line 602): Return True for source Timeshift O snapshots created by this app. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_is_app_manual_snapshot` (function/method, line 603): Return True for source Timeshift O snapshots created by this app. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_pending_app_manual_snapshots` (function/method, line 618): Return app-created on-demand snapshots that still need syncing. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_pending_app_manual_snapshots` (function/method, line 619): Return app-created on-demand snapshots that still need syncing. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_maybe_create_manual_snapshot` (function/method, line 643): Optionally create a source Timeshift tag O snapshot before sync. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_maybe_create_manual_snapshot` (function/method, line 644): Optionally create a source Timeshift tag O snapshot before sync. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_snapshots_in_sync_order` (function/method, line 732): Return source snapshots oldest-to-newest for Btrfs send. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `MANUAL_SNAPSHOT_VERIFY_CHECKS` / `MANUAL_SNAPSHOT_VERIFY_WAIT_SECONDS` (constants): 4 reads, 30 s apart, for the new manual snapshot.
 
-- `_select_initial_sync_snapshots` (function/method, line 738): Select retained snapshots for any sync, plus completed metadata refreshes. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_new_manual_snapshot_names` (function/method, line 739): New snapshots since the create that carry tag O and the app comment (the marker when the comment contains it). **Why:** The snapshot Timeshift reported as created must be identified, not just any new name.
 
-- `print_snapshot_table` (function/method, line 775): Print source snapshots in table form. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_snapshots_in_sync_order` (function/method, line 760): Return source snapshots oldest-to-newest for Btrfs send. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_dest_subvolume_path` (function/method, line 786): Return the final local path for one received subvolume. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_select_initial_sync_snapshots` (function/method, line 766): Select retained snapshots for any sync, plus completed metadata refreshes. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_target_snapshot_dir` (function/method, line 796): Return the managed destination date subvolume passed to `btrfs receive`. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `print_snapshot_table` (function/method, line 803): Print source snapshots in table form. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_destination_info_json_path` (function/method, line 806): Return the destination Timeshift control-file path for one snapshot. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_dest_subvolume_path` (function/method, line 814): Return the final local path for one received subvolume. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_ensure_destination_snapshot_subvolume` (function/method, line 812): Create or validate one managed destination date subvolume. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_target_snapshot_dir` (function/method, line 824): Return the managed destination date subvolume passed to `btrfs receive`. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_validate_destination_snapshot_layout` (function/method, line 862): Refuse ordinary/symlinked date entries after exact Btrfs verification. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_destination_info_json_path` (function/method, line 834): Return the destination Timeshift control-file path for one snapshot. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_atomic_write_snapshot_info_json` (function/method, line 923): Atomically write one captured Timeshift ``info.json`` file. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_ensure_destination_snapshot_subvolume` (function/method, line 840): Create or validate one managed destination date subvolume. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_received_payload_problem` (function/method, line 1107): Return why a just-received payload is not proven complete (missing metadata, not read-only, no Received UUID, or Received UUID different from the send-stream UUID), or None. **Why:** `sync_once` records a payload as synced only after this proof; a zero pipeline exit status alone is not accepted.
+- `_validate_destination_snapshot_layout` (function/method, line 890): Refuse ordinary/symlinked date entries after exact Btrfs verification. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_clock_skew_unsynced_snapshots` (function/method, line 2276): Return floor-skipped dates that were never backed up but were created (by Btrfs subvolume ID) after a backed-up date with a later name. **Why:** A source clock that was ahead makes later snapshots fall below the sync floor; without this, they would never be backed up while the run reports success. Genuinely old snapshots are created before every later-named one and are never reported.
+- `_atomic_write_snapshot_info_json` (function/method, line 951): Atomically write one captured Timeshift ``info.json`` file. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_clock_skew_unsynced_snapshots.creation_ids` (function/method, line 2300): Return creation-order IDs for one date from its originals, or from its cache copies when the originals are gone (more conservative).
+- `_received_payload_problem` (function/method, line 1157): Return why a just-received payload is not proven complete (missing metadata, not read-only, no Received UUID, or Received UUID different from the send-stream UUID), or None. **Why:** `sync_once` records a payload as synced only after this proof; a zero pipeline exit status alone is not accepted. **0.2.20:** an unreadable send side (with the read error) or a send side without UUID is "not verified"; 0.2.19 skipped the comparison and recorded the payload.
 
-- `_print_clock_skew_warning` (function/method, line 2332): Print the affected dates, the cause and the `sync --run --snapshot DATE` recovery command.
+- `RECEIVE_VERIFY_ATTEMPTS` (constant): 2: an unproven receive is cleaned up and sent once more in the same run.
 
-- `_require_snapshot_info_json` (function/method, line 956): Return captured control-file content or raise a precise sync error. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_read_meta_with_one_retry` (function/method, line 1140): Run a metadata read, retrying once after an error; return the result or the error. **Why:** A transient SSH/sudo hiccup does not fail the item, and a persistent one is reported instead of hidden.
 
-- `_sync_snapshot_info_json` (function/method, line 990): Create or refresh destination ``info.json`` for one complete snapshot. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_clock_skew_unsynced_snapshots` (function/method, line 2508): Return floor-skipped dates that were never backed up but were created (by Btrfs subvolume ID) after a backed-up date with a later name. **Why:** A source clock that was ahead makes later snapshots fall below the sync floor; without this, they would never be backed up while the run reports success. Genuinely old snapshots are created before every later-named one and are never reported.
 
-- `_destination_has_existing_snapshots` (function/method, line 1030): Return true only when a date directory contains a configured payload subvolume. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_clock_skew_unsynced_snapshots.creation_ids` (function/method, line 2532): Return creation-order IDs for one date from its originals, or from its cache copies when the originals are gone (more conservative).
 
-- `_snapshot_destination_paths_exist` (function/method, line 1051): Return True only when every expected destination subvolume path exists. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_print_clock_skew_warning` (function/method, line 2564): Print the affected dates, the cause and the `sync --run --snapshot DATE` recovery command.
 
-- `_preview_send_path` (function/method, line 1056): Return the send path that would be used, without creating cache snapshots. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_require_snapshot_info_json` (function/method, line 984): Return captured control-file content or raise a precise sync error. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_send_path_kind_text` (function/method, line 1070): Return human text explaining who owns the selected send path. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_sync_snapshot_info_json` (function/method, line 1018): Create or refresh destination ``info.json`` for one complete snapshot. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_ensure_source_send_path` (function/method, line 1080): Resolve one real send path through the shared cache operation. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_destination_has_existing_snapshots` (function/method, line 1058): Return true only when a date directory contains a configured payload subvolume. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_cleanup_incomplete_destination_receive` (function/method, line 1126): Delete one exact incomplete destination Btrfs child before retrying. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_snapshot_destination_paths_exist` (function/method, line 1079): Return True only when every expected destination subvolume path exists. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_cleanup_source_cache_snapshot_version` (function/method, line 1156): Delete one app-owned cache date through the shared tree engine. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_preview_send_path` (function/method, line 1084): Return the send path that would be used, without creating cache snapshots. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_cleanup_destination_snapshot_version` (function/method, line 1187): Delete one destination date through the shared tree engine. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_send_path_kind_text` (function/method, line 1098): Return human text explaining who owns the selected send path. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_refresh_snapshot_source_subvolumes_live` (function/method, line 1216): Return configured source subvolumes, preferring the bulk index. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_ensure_source_send_path` (function/method, line 1108): Resolve one real send path through the shared cache operation. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_snapshot_destination_has_any_path` (function/method, line 1245): Return True when the destination date folder or configured children exist. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_cleanup_incomplete_destination_receive` (function/method, line 1184): Delete one exact incomplete destination Btrfs child before retrying. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_snapshot_state_is_complete_with_destination` (function/method, line 1254): Return True only when state and destination contain every configured subvolume. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_cleanup_source_cache_snapshot_version` (function/method, line 1214): Delete one app-owned cache date through the shared tree engine. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_recover_snapshot_version` (function/method, line 1261): Remove stale current-version traces from cache, destination, and state. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_cleanup_destination_snapshot_version` (function/method, line 1245): Delete one destination date through the shared tree engine. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_recover_snapshot_version.handle` (function/method, line 1294): Dispatch cache, destination and state recovery actions in the planned whole-date order. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_refresh_snapshot_source_subvolumes_live` (function/method, line 1274): Return configured source subvolumes, preferring the bulk index. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_prepare_snapshot_for_transfer_or_recover` (function/method, line 1316): Return True when a snapshot can be transferred, False when skipped. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_snapshot_destination_has_any_path` (function/method, line 1303): Return True when the destination date folder or configured children exist. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_recover_stale_state_snapshots_missing_from_source` (function/method, line 1390): Clean incomplete state entries whose Timeshift source name is gone. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_snapshot_state_is_complete_with_destination` (function/method, line 1312): Return True only when state and destination contain every configured subvolume. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_read_local_destination_parent_metadata` (function/method, line 1422): Read metadata for the destination snapshot that would be the receiver parent. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_recover_snapshot_version` (function/method, line 1319): Remove stale current-version traces from cache, destination, and state. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_match_source_path_to_destination_received_uuid` (function/method, line 1444): Check whether a source send-stream UUID matches destination identity. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_recover_snapshot_version.handle` (function/method, line 1352): Dispatch cache, destination and state recovery actions in the planned whole-date order. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_select_verified_parent_send_path` (function/method, line 1506): Select a safe source parent path for incremental send without recreating it. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_prepare_snapshot_for_transfer_or_recover` (function/method, line 1374): Return True when a snapshot can be transferred, False when skipped. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_select_verified_parent_send_path.add_candidate` (function/method, line 1535): Add distinct candidate send paths with metadata and an origin label before exact parent UUID validation. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_recover_stale_state_snapshots_missing_from_source` (function/method, line 1448): Clean incomplete state entries whose Timeshift source name is gone. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_state_uuid_values_for_path` (function/method, line 1613): Return a saved UUID hint for a candidate; never authorize receiver identity. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_read_local_destination_parent_metadata` (function/method, line 1480): Read metadata for the destination snapshot that would be the receiver parent. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_find_confirmed_sync_floor` (function/method, line 1630): Return the newest complete state date with a proven immutable shared parent. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_match_source_path_to_destination_received_uuid` (function/method, line 1502): Check whether a source send-stream UUID matches destination identity. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_destination_snapshot_names` (function/method, line 1733): Return destination snapshot folder names sorted oldest-to-newest. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_select_verified_parent_send_path` (function/method, line 1564): Select a safe source parent path for incremental send without recreating it. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_expected_original_source_path` (function/method, line 1742): Return the Timeshift-owned original source path for one snapshot/subvolume. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_select_verified_parent_send_path.add_candidate` (function/method, line 1593): Add distinct candidate send paths with metadata and an origin label before exact parent UUID validation. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_source_cache_meta_by_uuid` (function/method, line 1748): Return indexed read-only source-cache metadata for one send UUID. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_state_uuid_values_for_path` (function/method, line 1671): Return a saved UUID hint for a candidate; never authorize receiver identity. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_match_existing_destination_to_source` (function/method, line 1767): Match one existing destination subvolume to an exact source/cache UUID. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_find_confirmed_sync_floor` (function/method, line 1688): Return the newest complete state date with a proven immutable shared parent. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_recover_state_from_existing_destination` (function/method, line 1847): Merge missing complete UUID-proven dates into empty or populated state without inventing parents. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_destination_snapshot_names` (function/method, line 1791): Return destination snapshot folder names sorted oldest-to-newest. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_filesystem_parent_candidates` (function/method, line 1972): Find local destination parent candidates by matching snapshot names. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_expected_original_source_path` (function/method, line 1800): Return the Timeshift-owned original source path for one snapshot/subvolume. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_select_parent` (function/method, line 1996): Choose the newest valid incremental parent. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_source_cache_meta_by_uuid` (function/method, line 1806): Return indexed read-only source-cache metadata for one send UUID. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `_verify_sync_viability_before_manual_snapshot` (function/method, line 2148): Prove sync can start before asking Timeshift to create a snapshot. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_match_existing_destination_to_source` (function/method, line 1825): Match one existing destination subvolume to an exact source/cache UUID. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization. **0.2.20:** when Timeshift lists the date, its original must be readable (one retry) and a Btrfs subvolume with a UUID; otherwise the date is not adopted, with the reason.
 
-- `_verify_sync_viability_before_manual_snapshot.verify_parent_for` (function/method, line 2205): Verify a pending or future manual snapshot can use a safe incremental parent; abort source creation on failure. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_recover_state_from_existing_destination` (function/method, line 1913): Merge missing complete UUID-proven dates into empty or populated state without inventing parents. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization. **0.2.20:** a listed date whose original could not be proven is skipped; each skipped date is held back with key `state-date:<date>`, withdrawn if the same run then completes that date. **0.2.21:** now runs `_adopt_proven_destination_dates`, then `_track_repository_dates`, and saves when the tracked map changed.
 
-- `sync_once` (function/method, line 2349): Run one sync pass. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization. At the end it reports clock-skew-skipped dates through `_clock_skew_unsynced_snapshots` and `_print_clock_skew_warning` and returns them in the summary.
+- `_repository_dates` (function/method, line 1951): Snapshot-date names directly below a root in a Btrfs index.
 
-- `sync_once.load_source_inventory` (function/method, line 2391): Build and report one coherent source inventory generation. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_track_repository_dates` (function/method, line 1970): Record every cache/backup date that is not a proven pair in `tracked_dates`, with tags from Timeshift, else the backup's info.json, else unknown; drop dates gone from both places or now proven; report newly tracked dates once (withdrawn if the run completes them); print `TRACKED DATES`. **Why:** Nothing the app holds may be outside state.json and retention.
 
-- `sync_once.pending_snapshot_names` (function/method, line 2554): Count only dates needing sends, respecting floor, completed work and limit. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_adopt_proven_destination_dates` (function/method, line 2069): The previous adoption of complete UUID-proven pairs; returns its skip reasons for tracking instead of warning. **Why:** Proven pairs and tracked dates are kept apart.
 
-- `sync_once.build_snapshot_queue` (function/method, line 2576): Build one pure oldest-to-newest sync plan, then return its snapshot queue. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_filesystem_parent_candidates` (function/method, line 2204): Find local destination parent candidates by matching snapshot names. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
 
-- `sync_once.recover_from_source_inventory_change` (function/method, line 2625): Recover one failed snapshot version and rebuild all source lists. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+- `_select_parent` (function/method, line 2228): Choose the newest valid incremental parent. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+
+- `_verify_sync_viability_before_manual_snapshot` (function/method, line 2380): Prove sync can start before asking Timeshift to create a snapshot. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+
+- `_verify_sync_viability_before_manual_snapshot.verify_parent_for` (function/method, line 2437): Verify a pending or future manual snapshot can use a safe incremental parent; abort source creation on failure. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+
+- `sync_once` (function/method, line 2581): Run one sync pass. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization. At the end it reports clock-skew-skipped dates through `_clock_skew_unsynced_snapshots` and `_print_clock_skew_warning` and returns them in the summary. **0.2.17:** in SSH mode one startup session replaces `source.test()`, the source path preflight session and the first inventory session; local mode is unchanged. **0.2.20:** after a manual snapshot the new one must be listed with tag O and the app comment (up to `MANUAL_SNAPSHOT_VERIFY_CHECKS` reads), or the run fails; an unproven receive goes through `recover_from_unverified_receive`; a completed date resolves its held-back `state-date` item.
+
+- `sync_once.load_source_inventory` (function/method, line 2647): Build and report one coherent source inventory generation. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization. **0.2.17:** the first call returns the inventory already read in the SSH startup session instead of reading again.
+
+- `sync_once.pending_snapshot_names` (function/method, line 2838): Count only dates needing sends, respecting floor, completed work and limit. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+
+- `sync_once.build_snapshot_queue` (function/method, line 2860): Build one pure oldest-to-newest sync plan, then return its snapshot queue. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization.
+
+- `sync_once.recover_from_source_inventory_change` (function/method, line 2909): Recover one failed snapshot version and rebuild all source lists. **Why:** Reuses the existing UUID-proven transfer, inventory/recovery and retention plan; binds optional live byte measurement without changing parent, destination or deletion authorization. **0.2.20:** the cleanup/rebuild/restart part moved to `restart_snapshot_version`, shared with unverified receives.
+
+- `sync_once.restart_snapshot_version` (function/method, line 2979): Remove one snapshot version's cache/destination/state traces, correct in-run accounting, reload the source inventory and rebuild the queue. **Why:** One recovery path for source changes and unverified receives.
+
+- `sync_once.recover_from_unverified_receive` (function/method, line 3049): Print `RECEIVED PAYLOAD NOT VERIFIED`, then clean up and send again, or stop after `RECEIVE_VERIFY_ATTEMPTS`. **Why:** Nothing is recorded as synced without a proven Received UUID.
+
+- `sync_once._read_send_meta` (function/method, line 3531): Read the send-side metadata from the cache index or the source. **Why:** Wrapped by `_read_meta_with_one_retry` for the receive check.
 
 ## `timeshift_btrfs_sync/timeshift.py`
 
@@ -3423,11 +3581,15 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `create_remote_manual_snapshot_cmd` (function/method, line 228): Build the Timeshift manual/on-demand snapshot create command. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
 
-- `create_source_manual_snapshot` (function/method, line 247): Create a source Timeshift on-demand snapshot through SSH or locally. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `create_source_manual_snapshot` (function/method, line 254): Create a source Timeshift on-demand snapshot through SSH or locally. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands. **0.2.20:** Timeshift's "snapshots are currently paused" refusal (26.11 and later) becomes `TimeshiftSnapshotsPausedError` with a clear explanation.
 
-- `delete_remote_manual_snapshot_cmd` (function/method, line 253): Build one Timeshift delete command with an in-command verification list. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `TimeshiftSnapshotsPausedError` (class, line 247): Timeshift refused a scripted snapshot because snapshots are paused. **Why:** A specific, actionable error instead of a generic command failure.
 
-- `delete_source_manual_snapshot` (function/method, line 277): Delete one app-created source snapshot through Timeshift and verify it is gone. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `TIMESHIFT_PAUSED_RE` (constant): Matches Timeshift's paused message.
+
+- `delete_remote_manual_snapshot_cmd` (function/method, line 274): Build one Timeshift delete command with an in-command verification list. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+
+- `delete_source_manual_snapshot` (function/method, line 298): Delete one app-created source snapshot through Timeshift and verify it is gone. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
 
 ## `timeshift_btrfs_sync/topology.py`
 
@@ -3477,29 +3639,39 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `TreeDeleteResult` (class, line 17): Record planned, confirmed and remaining paths plus errors and final root-absence proof for one cleanup. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `TreeDeleteResult` (class, line 18): Record planned, confirmed and remaining paths plus errors and final root-absence proof for one cleanup. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
 - `TreeDeleteResult.success` (property, line 27): Report success only when there are no errors and the configured root is independently verified absent. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused. Scoped within `TreeDeleteResult` to use its existing endpoint, state or callback context.
 
-- `NativeCacheDeletionProof` (class, line 33): Exact native identities below a repository root anchored to state/cache/receiver pairs. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `NativeCacheDeletionProof` (class, line 34): Exact native identities below a repository root anchored to state/cache/receiver pairs. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `_native_cache_view` (function/method, line 43): Check the surviving repository identity and read live IDs without ordinary directory access. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `_native_cache_view` (function/method, line 44): Check the surviving repository identity and read live IDs without ordinary directory access. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `_path_exists` (function/method, line 81): Probe endpoint path existence and distinguish absent paths from command errors. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `_path_exists` (function/method, line 82): Probe endpoint path existence and distinguish absent paths from command errors. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `discover_subvolume_tree` (function/method, line 92): Discover a complete nested Btrfs tree in one endpoint list command. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `discover_subvolume_tree` (function/method, line 93): Discover a complete nested Btrfs tree in one endpoint list command. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused. **0.2.16:** with `probe`, reuses that probe's `show` and parent graph instead of reading them again.
 
-- `list_direct_entries` (function/method, line 118): List exact direct children with shell built-ins on either endpoint. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `list_direct_entries` (function/method, line 130): List exact direct children with shell built-ins on either endpoint. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `_validate_confirmations` (function/method, line 134): Compare planned and confirmed exact paths and record missing or unexpected deletion confirmations. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `_validate_confirmations` (function/method, line 146): Compare planned and confirmed exact paths and record missing or unexpected deletion confirmations. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `_verify_absent` (function/method, line 151): Independently prove the configured root is gone and inventory any surviving subvolumes. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
+- `_verify_absent` (function/method, line 163): Independently prove the configured root is gone and inventory any surviving subvolumes. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused.
 
-- `delete_subvolume_tree` (function/method, line 203): Delete one managed tree deepest-first and prove the root is absent. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused. A protected root is refused in both directions: the tree may not be inside a protected root, and it may not contain one (deleting an ancestor would delete the protected tree as descendants). Both checks run before any command, first on the path text and then on the physical paths (symlinks and `..` resolved on the endpoint that owns the paths). If the physical paths cannot be resolved, deletion is refused.
+- `delete_subvolume_tree` (function/method, line 356): Delete one managed tree deepest-first and prove the root is absent. **Why:** Uses one deepest-first Btrfs deletion engine with protected-root checks, exact confirmations and final absence proof; ordinary non-empty roots are refused. A protected root is refused in both directions: the tree may not be inside a protected root, and it may not contain one (deleting an ancestor would delete the protected tree as descendants). Both checks run before any command, first on the path text and then on the physical paths (symlinks and `..` resolved on the endpoint that owns the paths). If the physical paths cannot be resolved, deletion is refused. **0.2.16:** the ordinary path reads the tree once through `_probe_tree` (one SSH session remotely) and verifies through `_verify_absent_probed`; native ID-based deletion keeps its exact previous reads and never uses ordinary path readers.
 
-- `_resolve_physical_paths` (function/method, line 168): Resolve the deletion root and protected roots to physical paths. **Why:** Path text cannot prove separation: an ancestor symlink can make an apparently separate path point into Timeshift snapshots. Local paths use `os.path.realpath`; remote paths use one unprivileged `realpath -m --` on their own host (no new sudo rule). Any failure, wrong line count or newline in a path returns `None`, so the caller fails closed.
+- `_resolve_physical_paths` (function/method, line 180): Resolve the deletion root and protected roots to physical paths. **Why:** Path text cannot prove separation: an ancestor symlink can make an apparently separate path point into Timeshift snapshots. Local paths use `os.path.realpath`; remote paths use one unprivileged `realpath -m --` on their own host (no new sudo rule). Any failure, wrong line count or newline in a path returns `None`, so the caller fails closed.
 
-- `_protected_root_error` (function/method, line 192): Return the refusal message when a root is, is inside, or contains a protected root, by text or by physical path. **Why:** Keeps the lexical and physical checks identical in both directions.
+- `_protected_root_error` (function/method, line 345): Return the refusal message when a root is, is inside, or contains a protected root, by text or by physical path. **Why:** Keeps the lexical and physical checks identical in both directions.
+
+- `_TreeProbe` (class, line 205): Results of the read-only probes for one tree: existence, physical paths, `show`, descendants and direct entries. **Why:** lets the deletion logic stay unchanged while the reads are combined.
+
+- `_probe_tree_individually` (function/method, line 228): Local endpoint: the same reads through the individual helpers. **Why:** no SSH to save locally, and existing behaviour and checks stay identical.
+
+- `_probe_tree` (function/method, line 241): Run all read-only probes for a tree in one endpoint shell over SSH, each result framed and base64-encoded. **Why:** replaces one SSH session per read (about 9 per deleted date). `realpath -m` runs unprivileged, only when protected roots apply; the parent graph only when `show` succeeded.
+
+- `_discover_from_probe` (function/method, line 309): The same plan as `discover_subvolume_tree`, from a probe. **Why:** no second `show` and parent-graph read.
+
+- `_verify_absent_probed` (function/method, line 324): `_verify_absent` with existence, `show` and the remaining tree in one SSH call; local endpoints use `_verify_absent`. **Why:** fewer SSH sessions per deletion with the same proof of absence.
 
 ## `tools/pyinstaller_entry.py`
 
@@ -3742,7 +3914,7 @@ Opt-in, root-only scripts that test the app against real Timeshift 24.01 on a vi
 
 - `lab_common.sh`: shared, environment-overridable settings (`TS_LAB_DIR`, `TS_LAB_ROOT`, ports, suite, mirror, disk sizes) and helpers. `lab_require_opt_in` refuses with exit 2 unless `TS_BTRFS_INTEGRATION=1`; `lab_require_root`; `lab_require_commands`; `lab_load_state`/`lab_record` read and append the lab's own resource record (`lab-state.env`) so teardown touches only what setup created; `lab_chroot`; `lab_app` runs this checkout on the host (SSH-source and backup-host role); `lab_guest_app` runs the copy inside the virtual system (local mode and pull restore).
 - `setup_timeshift_lab.sh`: removes a previous lab, optionally installs host packages, builds and caches a guest system with `debootstrap` (Timeshift, OpenSSH, sudo, faketime, mbuffer; build-host SSH keys removed), adds a zram udev probe rule because Timeshift reads disks through `lsblk`, creates two zram system disks (Timeshift ignores loop devices as system disk; RAID1 metadata so it has free space), mounts the guest with `rslave` binds so later unmounting cannot reach the host's `/dev` or `/sys`, writes `timeshift.json` with H/D/W/M schedules, creates the restricted `ts-btrfs-sync-user` with the project's `sudoers/source-minimal.example` plus the README's restore rights, generates lab-only SSH keys, starts the guest sshd and a separate host sshd that reads only lab files, and writes the host SSH config.
-- `run_timeshift_scenarios.sh`: one PASS/FAIL line per check and `RESULT: N passed, M failed`; exit 0 only if all passed. Refuses to run twice on one lab. Covers real `--create --tags` snapshots with every tag and a tag-like comment, SSH full/incremental sync with byte-level verification, state tags against Timeshift's `info.json`, refusal after a lost send cache, incremental sync with prune, app on-demand retention, Timeshift's own `--check` scheduler under `faketime` over about six weeks, clock skew detection and recovery, SIGTERM during a throttled transfer, push, pull and local restore, local-mode sync, final integrity of both repositories and absence of key material. Helpers: `ts_dates`/`ts_count` (Timeshift's listing), `info_tags` (Timeshift's tag words to letters), `create` (change data, then `timeshift --create`, optionally under `faketime`), `derive_config`, `state_tags_match_timeshift`, `restore_input` (piped confirmations), `common_dates`.
+- `run_timeshift_scenarios.sh`: one PASS/FAIL line per check and `RESULT: N passed, M failed`; exit 0 only if all passed. Refuses to run twice on one lab. Covers real `--create --tags` snapshots with every tag and a tag-like comment, SSH full/incremental sync with byte-level verification, state tags against Timeshift's `info.json`, refusal after a lost send cache, incremental sync with prune, app on-demand retention, Timeshift's own `--check` scheduler under `faketime` over about six weeks, read counts (a `sync` with nothing new: one SSH session, no command naming a date, Timeshift UUID check not skipped; `list-snapshots`: one SSH session, three complete tables, no Btrfs `filesystem usage`/`show`), clock skew detection and recovery, SIGTERM during a throttled transfer, push, pull and local restore, local-mode sync, final integrity of both repositories and absence of key material. Helpers: `ts_dates`/`ts_count` (Timeshift's listing), `info_tags` (Timeshift's tag words to letters), `create` (change data, then `timeshift --create`, optionally under `faketime`), `derive_config`, `state_tags_match_timeshift`, `restore_input` (piped confirmations), `common_dates`.
 - `verify_backup.sh`: per payload an `rsync --checksum` dry-run (content, permissions, owners, devices, ACLs, xattrs), read-only flag and Received UUID; identical `info.json`. Only the payload root's own mtime is ignored (a known `btrfs receive` property).
 - `teardown_timeshift_lab.sh`: refuses an unsafe `TS_LAB_DIR`, runs `lab_release_resources` and exits 1 if anything is left; with `--purge` it then runs `lab_purge_dir`. Keeps `TS_LAB_DIR` (cached guest system, outputs, logs) without `--purge`.
 - `lab_common.sh` path safety and teardown helpers: `lab_unsafe_reason` resolves a path with `realpath -m` and refuses relative paths, `/` and top-level paths, system directories, shared directories such as `/var/tmp`, and a bare home folder or mounted disk (`/home/example_user`, `/mnt/data`, `/media/disk`), so spellings like `/tmp/`, `//tmp`, `/tmp/.` or `/home/example_user/..` cannot pass. `lab_mounted_at_or_below` reads `/proc/mounts`. `lab_check_dirs_for_setup` accepts only a new, empty or lab-marked `TS_LAB_DIR` and a new or empty, unmounted `TS_LAB_ROOT` that does not contain the lab folder; `lab_mark_dir` writes the `.ts-btrfs-lab-dir` marker. `lab_purge_dir` deletes only a safe, marked folder with no recorded resources and nothing mounted below it, and checks the folder is gone. `lab_release_resources` stops only live `sshd` processes named in the lab pid files, unmounts, detaches only loop devices still backed by lab images, resets only zram disks labelled `ts-lab-system`, removes the udev rule it added, and then verifies each item; the record is deleted only when everything is gone, otherwise the leftovers are listed and it returns 1.
@@ -3762,7 +3934,7 @@ Opt-in, root-only scripts that test the app against real Timeshift 24.01 on a vi
 - No prebuilt executable is distributed. `scripts/build_pyinstaller.py` builds `dist/ts-btrfs` locally; `dist/` is ignored by Git and excluded from the project ZIP.
 - The older nested project and its duplicate docs/tests/helpers were removed in an earlier release. Root documents describe current usage.
 
-Coverage: 649 current source/build symbols; 1032 test symbols (unit suite and the opt-in integration wrapper).
+Coverage: 704 current source/build symbols; 1201 test symbols (unit suite and the opt-in integration wrapper).
 
 ## Python environment installation
 
@@ -4125,63 +4297,63 @@ These flags are registered by `cli.build_parser`, using the shared config, run-m
 
 - `ForecastTests.setUp` (function/method, line 110): Model two daily backups and a future daily send under one-day retention. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ForecastTests.test_project_pending_transfers_without_mutating_state_or_reading_disk` (function/method, line 120): An upcoming newest date changes expected retention before it is sent. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ForecastTests.test_project_pending_transfers_without_mutating_state_or_reading_disk` (function/method, line 124): An upcoming newest date changes expected retention before it is sent. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ForecastTests.test_tag_change_replans_existing_dates_from_current_metadata` (function/method, line 130): Refresh retention tags of already stored dates in the disposable projection. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ForecastTests.test_tag_change_replans_existing_dates_from_current_metadata` (function/method, line 134): Refresh retention tags of already stored dates in the disposable projection. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ForecastTests.test_source_disappearance_changes_forecast_for_pending_sends` (function/method, line 140): An unsent future date disappearing can shrink the initial cleanup estimate. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ForecastTests.test_source_disappearance_changes_forecast_for_pending_sends` (function/method, line 144): An unsent future date disappearing can shrink the initial cleanup estimate. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ForecastTests.test_disabled_cleanup_never_invokes_planner` (function/method, line 148): No new inventory or planning is added to runs without requested monitoring/cleanup. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ForecastTests.test_disabled_cleanup_never_invokes_planner` (function/method, line 152): No new inventory or planning is added to runs without requested monitoring/cleanup. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ForecastTests.test_failed_forecast_is_unknown_and_does_not_fail_backup` (function/method, line 154): Optional planning errors cannot authorize or interrupt the actual workflow. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ForecastTests.test_failed_forecast_is_unknown_and_does_not_fail_backup` (function/method, line 158): Optional planning errors cannot authorize or interrupt the actual workflow. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ForecastTests.test_extra_estimate_reuses_selectors_and_avoids_paired_double_count` (function/method, line 160): Existing cache-only and receiver-only dates contribute separate date jobs. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ForecastTests.test_extra_estimate_reuses_selectors_and_avoids_paired_double_count` (function/method, line 164): Existing cache-only and receiver-only dates contribute separate date jobs. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests` (class, line 178): Connect real prune decisions and final monitor outcomes through isolated boundaries. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests` (class, line 182): Connect real prune decisions and final monitor outcomes through isolated boundaries. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests.test_overall_combines_both_dynamic_plans_and_keeps_completed_history` (function/method, line 181): Changing either denominator updates the same combined total immediately. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests.test_overall_combines_both_dynamic_plans_and_keeps_completed_history` (function/method, line 185): Changing either denominator updates the same combined total immediately. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests.test_unverified_cleanup_is_incomplete_even_after_all_transfers` (function/method, line 194): A normal CLI return cannot silently declare an unknown cleanup stage successful. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests.test_unverified_cleanup_is_incomplete_even_after_all_transfers` (function/method, line 198): A normal CLI return cannot silently declare an unknown cleanup stage successful. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests.test_prune_requires_yes_delete_and_never_uses_estimate_as_consent` (function/method, line 201): Live planning must leave the existing destructive authorization guard intact. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests.test_prune_requires_yes_delete_and_never_uses_estimate_as_consent` (function/method, line 205): Live planning must leave the existing destructive authorization guard intact. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests.test_real_prune_reports_partial_paired_failure_and_retains_state` (function/method, line 210): A successful destination delete followed by failed cache cleanup completes no job. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests.test_real_prune_reports_partial_paired_failure_and_retains_state` (function/method, line 214): A successful destination delete followed by failed cache cleanup completes no job. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests.test_real_prune_advances_after_required_sides_and_exposes_current_date` (function/method, line 220): The active item stays visible during deletion and completes only with state removal. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests.test_real_prune_advances_after_required_sides_and_exposes_current_date` (function/method, line 224): The active item stays visible during deletion and completes only with state removal. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests.test_real_prune_advances_after_required_sides_and_exposes_current_date.destination` (function/method, line 225): Inspect the active date while the original delete handler is running. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests.test_real_prune_advances_after_required_sides_and_exposes_current_date.destination` (function/method, line 229): Inspect the active date while the original delete handler is running. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests.test_interrupt_marks_current_cleanup_unconfirmed_without_transfer_failure` (function/method, line 236): Ctrl+C preserves partial cleanup progress and the existing exit 130 behavior. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests.test_interrupt_marks_current_cleanup_unconfirmed_without_transfer_failure` (function/method, line 240): Ctrl+C preserves partial cleanup progress and the existing exit 130 behavior. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests.test_prune_cli_dry_run_does_not_activate_monitor` (function/method, line 245): Standalone prune keeps the original no-lock/no-live dry-run boundary. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests.test_prune_cli_dry_run_does_not_activate_monitor` (function/method, line 249): Standalone prune keeps the original no-lock/no-live dry-run boundary. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests.test_prune_cli_live_metrics_only_start_while_lock_owned` (function/method, line 282): Standalone cleanup uses the same exclusive-lock ownership as real sync monitoring. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests.test_prune_cli_live_metrics_only_start_while_lock_owned` (function/method, line 286): Standalone cleanup uses the same exclusive-lock ownership as real sync monitoring. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests.test_prune_cli_live_metrics_only_start_while_lock_owned.prune` (function/method, line 289): Verify real flock exclusion at the actual prune command boundary. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests.test_prune_cli_live_metrics_only_start_while_lock_owned.prune` (function/method, line 293): Verify real flock exclusion at the actual prune command boundary. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ExtraCleanupProgressTests` (class, line 304): Reuse repository safety fixtures to observe actual one-sided cleanup paths. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ExtraCleanupProgressTests` (class, line 308): Reuse repository safety fixtures to observe actual one-sided cleanup paths. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ExtraCleanupProgressTests.cache_fixture` (function/method, line 307): Prepare proven bounds and one untracked cache-only date in temporary storage. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ExtraCleanupProgressTests.cache_fixture` (function/method, line 311): Prepare proven bounds and one untracked cache-only date in temporary storage. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ExtraCleanupProgressTests.destination_fixture` (function/method, line 315): Prepare a receiver-only date with the existing native-root proof fixtures. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ExtraCleanupProgressTests.destination_fixture` (function/method, line 319): Prepare a receiver-only date with the existing native-root proof fixtures. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ExtraCleanupProgressTests.test_cache_success_replaces_forecast_with_fresh_candidates` (function/method, line 323): Refresh a stale two-item estimate and count one confirmed real cache deletion. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ExtraCleanupProgressTests.test_cache_success_replaces_forecast_with_fresh_candidates` (function/method, line 327): Refresh a stale two-item estimate and count one confirmed real cache deletion. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ExtraCleanupProgressTests.test_cache_absence_race_is_blocked_and_never_completes` (function/method, line 333): A newly appearing receiver keeps the original race guard and remains unconfirmed. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ExtraCleanupProgressTests.test_cache_absence_race_is_blocked_and_never_completes` (function/method, line 337): A newly appearing receiver keeps the original race guard and remains unconfirmed. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ExtraCleanupProgressTests.test_cache_delete_failure_retains_pending_job` (function/method, line 342): A failed shared tree deletion advances evaluated count but not completion. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ExtraCleanupProgressTests.test_cache_delete_failure_retains_pending_job` (function/method, line 346): A failed shared tree deletion advances evaluated count but not completion. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ExtraCleanupProgressTests.test_cache_incomplete_inventory_remains_unknown` (function/method, line 350): Fresh inventory errors replace stale estimates with unknown totals. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ExtraCleanupProgressTests.test_cache_incomplete_inventory_remains_unknown` (function/method, line 354): Fresh inventory errors replace stale estimates with unknown totals. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ExtraCleanupProgressTests.test_standalone_extra_stage_keeps_successful_sync_guard` (function/method, line 359): Standalone prune reports no authorized extra work and performs no deletion. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ExtraCleanupProgressTests.test_standalone_extra_stage_keeps_successful_sync_guard` (function/method, line 363): Standalone prune reports no authorized extra work and performs no deletion. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `ExtraCleanupProgressTests.test_destination_success_and_failure_have_separate_confirmed_counts` (function/method, line 369): Receiver-only deletion uses its own group and counts only verified absence. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `ExtraCleanupProgressTests.test_destination_success_and_failure_have_separate_confirmed_counts` (function/method, line 373): Receiver-only deletion uses its own group and counts only verified absence. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests.test_legacy_source_progress_respects_current_backup_authorization` (function/method, line 253): Count only confirmed app-created source-only deletions; preserve blocked proof cases. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests.test_legacy_source_progress_respects_current_backup_authorization` (function/method, line 257): Count only confirmed app-created source-only deletions; preserve blocked proof cases. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests.test_cleanup_start_replaces_old_estimate_before_first_delete` (function/method, line 267): Display a changed initial/current count at the first actual cleanup operation. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests.test_cleanup_start_replaces_old_estimate_before_first_delete` (function/method, line 271): Display a changed initial/current count at the first actual cleanup operation. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
-- `CleanupLifecycleTests.test_cleanup_start_replaces_old_estimate_before_first_delete.destination` (function/method, line 273): Check the fresh plan while the first guarded delete is active. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
+- `CleanupLifecycleTests.test_cleanup_start_replaces_old_estimate_before_first_delete.destination` (function/method, line 277): Check the fresh plan while the first guarded delete is active. **Why:** Exercises changed inventories, guarded deletion outcomes, truthful progress and actual card rendering using isolated storage/HA fixtures without production data.
 
 ## `tests/test_mail_transports.py`
 
@@ -4258,6 +4430,92 @@ These flags are registered by `cli.build_parser`, using the shared config, run-m
 
 - `InstalledGNUUtilityTests.test_real_mailx_preserves_unicode_body_and_binary_attachment.isolated` (function/method, line 250): Force real GNU mail to an isolated capture MTA and empty mail configuration. **Why:** Verifies SMTP compatibility and local utility config, MIME, recipient and failure behavior with isolated fixtures and no real mail delivery.
 
+## `tests/test_command_count_regressions.py`
+
+**Role:** Regression tests for 0.2.16: reads do not grow with the number of snapshots.
+
+**Why:** Pins one combined read per root (local and SSH), restore scans without per-entry sudo, index reuse within a run, one-call cache date creation and one-call deletion probes, using real btrfs-progs output as fixtures and fakes that count commands.
+
+- `synthetic_listing` (function/method, line 56): Direct, tree and read-only listings for N dates in the real btrfs-progs format.
+
+- `RecordingLocalEndpoint` (class, line 71): Local endpoint stand-in that answers Btrfs list commands and records them.
+
+- `RecordingLocalEndpoint.__init__` (function/method, line 77): Store canned answers.
+
+- `RecordingLocalEndpoint.run_argv` (function/method, line 82): Answer one Btrfs list command and record it.
+
+- `build_index` (function/method, line 95): Build a local index through the recording endpoint.
+
+- `OneListingTreeTests` (class, line 102): One-listing tree read for the local index.
+
+- `OneListingTreeTests.test_real_listing_maps_nested_payloads_exactly` (function/method, line 103): Real btrfs-progs output maps nested payloads exactly and keeps unrelated subvolumes out.
+
+- `OneListingTreeTests.test_command_count_does_not_grow_with_dates` (function/method, line 116): 3 and 60 dates need the same three commands; none names a date.
+
+- `OneListingTreeTests.test_unavailable_tree_listing_falls_back_per_date` (function/method, line 129): Without the tree listing, the scoped per-date fallback still finds payloads.
+
+- `OneListingTreeTests.test_listing_from_another_filesystem_is_never_applied` (function/method, line 136): A UUID mismatch is never applied; only that date falls back.
+
+- `RemoteInventoryScriptTests` (class, line 146): The one-SSH source inventory script.
+
+- `RemoteInventoryScriptTests.test_one_session_and_one_whole_filesystem_listing_for_both_roots` (function/method, line 147): One `list -p` and one `list -r` for both roots, no per-date loop.
+
+- `RemoteInventoryScriptTests.test_cache_section_reuses_the_snapshot_section_listing` (function/method, line 157): The cache section uses the snapshot section's listings.
+
+- `RepositoryListingTests` (class, line 180): Repository discovery for listing and reconciliation.
+
+- `RepositoryListingTests.test_repository_discovery_is_one_batch_without_per_date_commands` (function/method, line 181): 40 dates need five reads in one batch.
+
+- `RepositoryListingTests.test_repository_discovery_is_one_batch_without_per_date_commands.batch` (function/method, line 185): Answer the batched reads.
+
+- `RestoreScanPrivilegeTests` (class, line 208): Restore directory scan privilege use.
+
+- `RestoreScanPrivilegeTests.run_scan` (function/method, line 211): Run the real scan script with a logging privilege prefix.
+
+- `RestoreScanPrivilegeTests.make_tree` (function/method, line 230): Create Timeshift-like date folders with payloads and `info.json`.
+
+- `RestoreScanPrivilegeTests.test_readable_tree_needs_no_privileged_call` (function/method, line 239): A readable tree of 25 dates needs no privileged call.
+
+- `RestoreScanPrivilegeTests.test_only_a_refused_folder_uses_the_privilege_prefix` (function/method, line 249): As a non-root user, only the refused folder uses the prefix.
+
+- `CacheStepTests` (class, line 262): Send-cache steps.
+
+- `CacheStepTests.make_manager` (function/method, line 263): A cache manager on a remote-looking endpoint with canned script output.
+
+- `CacheStepTests.test_date_creation_is_one_endpoint_call_and_proves_the_date_empty` (function/method, line 271): Show, create and verify are one call; the new date is proven empty.
+
+- `CacheStepTests.test_scoped_parent_probe_is_skipped_only_for_proven_dates` (function/method, line 284): The parent probe runs unless the date is proven.
+
+- `ReconciliationReuseTests` (class, line 303): Index reuse in reconciliation.
+
+- `ReconciliationReuseTests.test_complete_inventory_indexes_are_reused_without_a_second_discovery` (function/method, line 304): Complete indexes are reused; only the filesystem identity is read. Also: the reused cache index keeps its root, and ensuring the cache root runs no command. **0.2.19:** without an identity in the inventory, exactly one unprivileged findmnt read and no Btrfs `run`.
+
+- `InventoryFilesystemIdentityTests` (class, line 349): The Timeshift UUID check uses the identity read in the inventory session.
+
+- `InventoryFilesystemIdentityTests._built` (function/method, line 352): Build an inventory with a Timeshift UUID line and the given identity.
+
+- `InventoryFilesystemIdentityTests._config` (function/method, line 359): Minimal config without a cache root.
+
+- `InventoryFilesystemIdentityTests._refresh` (function/method, line 368): Run reconciliation with a complete destination index and return the mocked source endpoint.
+
+- `InventoryFilesystemIdentityTests.test_matching_identity_from_the_session_needs_no_read` (function/method, line 375): A matching UUID from the session runs no command.
+
+- `InventoryFilesystemIdentityTests.test_different_filesystem_refuses_reconciliation` (function/method, line 381): A different UUID stops reconciliation.
+
+- `InventoryFilesystemIdentityTests.test_unknown_snapshot_root_uuid_refuses_reconciliation` (function/method, line 386): An unknown snapshot_root UUID stops reconciliation (0.2.19 printed a note).
+
+- `InventoryFilesystemIdentityTests.test_missing_timeshift_uuid_refuses_reconciliation` (function/method, line 392): Timeshift output without a UUID line ("Not Selected") stops reconciliation.
+
+- `RemoteTreeProbeTests` (class, line 401): The real deletion probe script behind a remote-looking endpoint and a fake `btrfs`.
+
+- `RemoteTreeProbeTests.setUp` (function/method, line 404): Create the tree, the fake `btrfs` and the endpoint.
+
+- `RemoteTreeProbeTests.setUp.run_shell` (function/method, line 435): Run one script locally and count it.
+
+- `RemoteTreeProbeTests.test_dry_run_reads_the_whole_tree_in_one_call` (function/method, line 443): A dry-run plan needs one call.
+
+- `RemoteTreeProbeTests.test_real_deletion_uses_three_calls_and_proves_absence` (function/method, line 450): A real deletion needs three calls and proves absence.
+
 ## `tests/test_config_profile_contract.py`
 
 **Role:** Isolated regression checks using temporary files/processes or simulated HA/broker boundaries.
@@ -4329,3 +4587,136 @@ These flags are registered by `cli.build_parser`, using the shared config, run-m
 - `ScriptLauncherTests.test_python_version_guard_runs_before_cli_import` (function/method, line 124): Unsupported interpreters receive the required version before tomllib/import failures. **Why:** Exercises the direct-source launcher, shared CLI/resources and safety refusals with site packages disabled and isolated files, without live backup endpoints.
 
 - `ScriptLauncherTests.test_executable_shebang_launch` (function/method, line 131): The source script also runs directly when the archive executable bit is preserved. **Why:** Exercises the direct-source launcher, shared CLI/resources and safety refusals with site packages disabled and isolated files, without live backup endpoints.
+
+## `tests/test_listing_one_session.py`
+
+**Role:** Regression tests for 0.2.19: `list-snapshots` reads each host in one session, and filesystem identity comes from findmnt.
+
+**Why:** The real combined shell script runs against logging fake `sudo`, `btrfs`, `findmnt`, `df` and `timeshift` tools on PATH, so the session count, the order of reads and the absence of fallback reads are checked without root, Btrfs, Timeshift or SSH.
+
+- `FakeHost` (class, line 127): Temporary snapshot, cache and backup roots with date subvolumes, payloads and `info.json`, a JSON spec of subvolumes/filesystems, and the fake tools.
+- `FakeHost.__init__` (function/method, line 130): Create the roots (cache optionally on another filesystem, findmnt UUID optionally blanked) and install the fake tools.
+- `FakeHost.environment` (function/method, line 175): PATH with the fake tools first, plus spec/log paths and the UUID Timeshift reports.
+- `FakeHost.config` (function/method, line 183): The shared test config pointed at the temporary roots with `sudo -n`.
+- `FakeHost.calls` (function/method, line 192): Every logged fake tool call, in order.
+- `OneSessionListingTests` (class, line 196): Session and read counts of a whole `list-snapshots` run.
+- `OneSessionListingTests.setUp` (function/method, line 197): Temporary directory per test.
+- `OneSessionListingTests._run` (function/method, line 202): Run `collect_snapshot_listings`, counting every `run_shell` session; any unbatched `run_argv` fails the test.
+- `OneSessionListingTests._run.counting` (function/method, line 206): Record the endpoint and script of each session, then run it.
+- `OneSessionListingTests.test_each_endpoint_is_read_in_one_session_without_fallback_reads` (function/method, line 216): One source session (Timeshift, then snapshot root, then cache) and one backup session; no `filesystem show`/`usage`, no `property get`, one whole-filesystem tree per filesystem; findmnt fills df's `-` for the cache; tags reach every table.
+- `OneSessionListingTests.test_mismatched_timeshift_filesystem_is_reported` (function/method, line 252): A Timeshift UUID that differs from findmnt's is reported and the snapshot root's own `info.json` is read once.
+- `OneSessionListingTests.test_missing_findmnt_uuid_reads_btrfs_show_on_the_mountpoint` (function/method, line 260): Without a findmnt UUID, `filesystem show` runs only on the mountpoint and supplies the UUID.
+- `OneSessionListingTests.test_cache_on_another_filesystem_reads_its_own_tree_once` (function/method, line 270): The shared tree proves nothing for a cache on another filesystem; one extra read of its own pair, never a per-date listing.
+- `OneSessionListingTests.test_a_lost_session_fails_every_section_on_that_host_visibly` (function/method, line 279): A refused SSH session marks both source sections incomplete with the error; the backup table stays complete.
+- `OneSessionListingTests.test_a_lost_session_fails_every_section_on_that_host_visibly.broken` (function/method, line 283): Fail the source session, run others normally.
+- `FilesystemIdentityTests` (class, line 296): Parser and script of `filesystem_identity`.
+- `FilesystemIdentityTests.test_parser_strips_mounted_subvolume_from_device_and_rejects_bad_uuid` (function/method, line 297): Device suffix stripped, invalid UUID ignored, missing findmnt reported.
+- `FilesystemIdentityTests.test_script_needs_no_privilege_and_handles_a_missing_findmnt` (function/method, line 306): The script has no sudo of its own and exits 0 with a note when findmnt is absent.
+- `FilesystemIdentityTests.test_inventory_session_carries_the_snapshot_root_identity` (function/method, line 318): The inventory script contains the identity block and the parser removes it cleanly.
+- `MetadataReadTests` (class, line 332): `info.json` follow-up reads.
+- `MetadataReadTests.test_dates_the_scan_already_tried_are_not_read_again` (function/method, line 333): Only dates the scan did not try are read; nothing to read means no session.
+
+## `tests/test_fail_closed_regressions.py`
+
+**Role:** Regression tests for 0.2.20: no safety check is skipped because a value is unknown, and held-back work ends as completed with warnings.
+
+**Why:** 0.2.19 could record an unproven receive, skip the Timeshift UUID check, adopt a date on the cache alone, skip a restore lineage check, end with 0 while leaving retention work, and treat a missing manual snapshot or a failed notification as a stderr line. These run without root, Btrfs, Timeshift or SSH.
+
+- `ident` (function/method, line 51): Deterministic UUID for a date/payload.
+- `SyncHarness` (class, line 55): Runs the real `sync_once` against fake source/destination reads, counting transfers, inventory reads and recoveries.
+- `SyncHarness.__init__` (function/method, line 58): Config with temporary target and state; controllable Received UUID, send-side read failures and manual-snapshot result.
+- `SyncHarness.scan` (function/method, line 79): Next source inventory generation, with a real Timeshift `UUID :` line and same-session identity.
+- `SyncHarness.meta` (function/method, line 92): Btrfs metadata: received payloads carry the configured Received UUID.
+- `SyncHarness.receive` (function/method, line 100): Fake send/receive that creates the received folder.
+- `SyncHarness.ensure` (function/method, line 107): Create the destination date folder.
+- `SyncHarness.recover` (function/method, line 112): Like the real recovery: remove the whole date version and its state entry; record the reason.
+- `SyncHarness.source_meta` (function/method, line 122): Source metadata read that can fail while chosen transfers run.
+- `SyncHarness.run` (function/method, line 127): Run `sync_once` with every patch in place.
+- `UnverifiedReceiveTests` (class, line 159): #1: an unproven receive is never recorded.
+- `UnverifiedReceiveTests.setUp` (function/method, line 162): Fresh held-back list.
+- `UnverifiedReceiveTests.test_mismatched_received_uuid_is_cleaned_and_sent_again` (function/method, line 165): A mismatch triggers one cleanup and a second send, then the payload is recorded.
+- `UnverifiedReceiveTests.test_unreadable_send_side_is_retried_then_cleaned_and_sent_again` (function/method, line 178): A send-side read failure is retried once, then the version is cleaned and sent again.
+- `UnverifiedReceiveTests.test_a_second_unproven_receive_stops_without_recording` (function/method, line 188): Two unproven receives stop the run with nothing recorded.
+- `ManualSnapshotVerificationTests` (class, line 201): #7: the snapshot Timeshift created must be listed.
+- `ManualSnapshotVerificationTests.setUp` (function/method, line 204): Fresh held-back list.
+- `ManualSnapshotVerificationTests.test_missing_new_snapshot_is_an_error_after_repeated_checks` (function/method, line 207): No new O snapshot after all checks fails the run before any send.
+- `ManualSnapshotVerificationTests.test_snapshot_appearing_on_a_later_check_is_confirmed` (function/method, line 216): A snapshot listed on the second read is confirmed.
+- `ManualSnapshotVerificationTests.test_new_snapshot_must_carry_tag_o_and_the_app_comment` (function/method, line 230): Tag O and the app comment (or marker) identify it.
+- `ManualSnapshotVerificationTests.test_paused_timeshift_is_reported_clearly` (function/method, line 243): Timeshift's paused refusal becomes its own error; other failures stay command errors.
+- `TimeshiftUuidTests` (class, line 252): #2: Timeshift UUID parsing and the both-known-and-equal rule.
+- `TimeshiftUuidTests.test_real_timeshift_header_formats` (function/method, line 255): Real `print_status` formats, translated labels, Not Selected, empty and malformed values.
+- `TimeshiftUuidTests.test_unknown_on_either_side_is_an_error` (function/method, line 264): Missing Timeshift UUID, unknown snapshot_root UUID and mismatch all raise.
+- `TimeshiftUuidTests.test_restore_refuses_before_any_change_on_another_filesystem` (function/method, line 273): Restore refuses before scanning or changing anything.
+- `StateRebuildProofTests` (class, line 285): #3: adoption needs the listed Timeshift original.
+- `StateRebuildProofTests._match` (function/method, line 288): Call the adoption matcher with a cache match and a given original read.
+- `StateRebuildProofTests.test_unreadable_listed_original_blocks_adoption` (function/method, line 304): An unreadable original blocks adoption with the reason.
+- `StateRebuildProofTests.test_listed_original_that_is_not_a_subvolume_blocks_adoption` (function/method, line 309): A listed date without a readable subvolume blocks adoption.
+- `StateRebuildProofTests.test_one_failed_read_is_retried` (function/method, line 314): One failed read is retried and the cache is then proven against the original.
+- `StateRebuildProofTests.test_one_failed_read_is_retried.source_meta` (function/method, line 317): Fail once, then return the original.
+- `RestoreStopReportTests` (class, line 327): #4: the stop report.
+- `RestoreStopReportTests.test_report_lists_progress_rollback_and_safety_snapshot` (function/method, line 330): Counts, complete rollback and the safety snapshot are named.
+- `RestoreStopReportTests.test_incomplete_rollback_lists_leftovers` (function/method, line 344): Leftovers of an incomplete rollback are listed.
+- `RetentionHeldBackTests` (class, line 355): #5: undeleted dates outside the rules are held back.
+- `RetentionHeldBackTests.setUp` (function/method, line 358): Fresh held-back list.
+- `RetentionHeldBackTests._prune` (function/method, line 361): Real prune with one date whose destination delete fails.
+- `RetentionHeldBackTests.test_failed_deletion_is_held_back` (function/method, line 373): The date is named in the held-back item.
+- `RetentionHeldBackTests.test_dry_run_holds_nothing_back` (function/method, line 380): A dry run records nothing.
+- `WarningStatusTests` (class, line 389): Exit code 4, warning state and cross-reported notification failures through `_with_logging`.
+- `WarningStatusTests.setUp` (function/method, line 392): Config with MQTT and mail enabled (example addresses).
+- `WarningStatusTests._run` (function/method, line 402): Run `_with_logging` with recording or failing channels.
+- `WarningStatusTests._run.publish` (function/method, line 405): Record or fail an MQTT publish.
+- `WarningStatusTests._run.send` (function/method, line 410): Record or fail a mail.
+- `WarningStatusTests.test_held_back_item_gives_exit_4_and_warning_state` (function/method, line 420): Held-back work gives exit 4 and state warning with the list.
+- `WarningStatusTests.test_held_back_item_gives_exit_4_and_warning_state.work` (function/method, line 421): Hold one item back.
+- `WarningStatusTests.test_clean_run_stays_success_and_items_do_not_leak_into_the_next_run` (function/method, line 430): A clean run stays 0 even after an earlier run's items.
+- `WarningStatusTests.test_mqtt_failure_is_carried_by_mail_and_turns_success_into_warning` (function/method, line 436): MQTT failure appears in the mail and on stderr; exit 4.
+- `WarningStatusTests.test_mqtt_failure_is_carried_by_mail_and_turns_success_into_warning.broken` (function/method, line 437): Failing broker.
+- `WarningStatusTests.test_mail_failure_is_published_again_on_mqtt` (function/method, line 444): Mail failure is published again on MQTT; exit 4.
+- `WarningStatusTests.test_mail_failure_is_published_again_on_mqtt.broken` (function/method, line 445): Failing mail server.
+- `WarningStatusTests.test_failure_payload_still_lists_held_back_items` (function/method, line 452): A failure notification still lists held-back items.
+- `WarningStatusTests.test_failure_payload_still_lists_held_back_items.work` (function/method, line 453): Hold one item back, then fail.
+- `WarningStatusTests.test_mail_subject_and_body_name_the_warning` (function/method, line 464): Subject `WARNING` and both lists in the body.
+- `HeldBackResolutionTests` (class, line 473): Items withdrawn when the same run finishes the work (found in the real lab after SIGTERM).
+- `HeldBackResolutionTests.setUp` (function/method, line 477): Fresh held-back list.
+- `HeldBackResolutionTests.test_resolved_item_is_withdrawn_and_others_stay` (function/method, line 480): Keyed resolve withdraws only its item.
+- `HeldBackResolutionTests.test_completed_transfer_withdraws_its_state_date_item` (function/method, line 488): A completed transfer withdraws its `state-date` item.
+- `LiveMonitorWarningTests` (class, line 498): Live monitor status for held-back runs.
+- `LiveMonitorWarningTests.test_held_back_run_is_published_as_warning` (function/method, line 499): Status warning, exit 4, list and event; earlier items cleared at start.
+
+## `tests/test_tracked_retention.py`
+
+**Role:** Regression tests for 0.2.21: every cache/backup date is in state.json, and retention follows Timeshift's own rule.
+
+**Why:** Dates that were not proven pairs were outside state.json and retention; the backup used counts only. These run without root, Btrfs, Timeshift or SSH.
+
+- `name_at` (function/method, line 36): Snapshot name for a datetime.
+- `hours_ago` (function/method, line 40): Snapshot name N hours before the fixed test time.
+- `tracked` (function/method, line 44): A tracked_dates record.
+- `proven` (function/method, line 49): A minimal proven-pair record for planning.
+- `TimeshiftRuleTests` (class, line 53): Timeshift's SnapshotRepo.auto_remove, identical in 24.01.1 .. 26.11.2.
+- `TimeshiftRuleTests.test_tag_is_dropped_only_when_over_count_and_older_than_count_units` (function/method, line 56): Tag is dropped only when over count and older than count units.
+- `TimeshiftRuleTests.test_commented_snapshot_keeps_its_tag_and_still_counts` (function/method, line 62): Commented snapshot keeps its tag and still counts.
+- `TimeshiftRuleTests.test_month_arithmetic_clamps_the_day_like_glib` (function/method, line 68): Month arithmetic clamps the day like glib.
+- `TimeshiftRuleTests.test_age_is_measured_from_the_newest_snapshot_when_the_clock_is_behind` (function/method, line 72): Age is measured from the newest snapshot when the clock is behind.
+- `PlanTests` (class, line 78): Plantests.
+- `PlanTests._config` (function/method, line 79): Test config with retention overrides.
+- `PlanTests.test_daily_rule_with_age_and_comment_protection` (function/method, line 85): Daily rule with age and comment protection.
+- `PlanTests.test_count_only_when_the_age_rule_is_off` (function/method, line 95): Count only when the age rule is off.
+- `PlanTests.test_app_created_snapshot_is_not_comment_protected` (function/method, line 102): App created snapshot is not comment protected.
+- `PlanTests.test_tracked_dates_follow_the_same_rules` (function/method, line 114): Tracked dates follow the same rules.
+- `PlanTests.test_tracked_newest_date_is_never_the_kept_latest_or_common_parent` (function/method, line 134): Tracked newest date is never the kept laor common parent.
+- `TrackingTests` (class, line 144): Trackingtests.
+- `TrackingTests.setUp` (function/method, line 145): Fresh held-back list, temporary backup root, cache root.
+- `TrackingTests._indexes` (function/method, line 153): Backup and cache Btrfs indexes with the given dates.
+- `TrackingTests._track` (function/method, line 162): Run `_track_repository_dates` quietly.
+- `TrackingTests.test_every_unproven_cache_or_backup_date_is_recorded_with_its_tags` (function/method, line 169): Every unproven cache or backup date is recorded with its tags.
+- `TrackingTests.test_a_date_gone_from_both_places_or_now_proven_leaves_the_tracked_map` (function/method, line 191): A date gone from both places or now proven leaves the tracked map.
+- `TrackingTests.test_marking_a_payload_synced_turns_a_tracked_date_into_a_proven_record` (function/method, line 198): Marking a payload synced turns a tracked date into a proven record.
+- `StateSchemaTests` (class, line 216): Stateschematests.
+- `StateSchemaTests.test_version_3_is_read_and_upgraded` (function/method, line 217): Version 3 is read and upgraded.
+- `StateSchemaTests.test_invalid_tracked_entries_are_rejected` (function/method, line 224): Invalid tracked entries are rejected.
+- `TrackedDeletionTests` (class, line 238): Trackeddeletiontests.
+- `TrackedDeletionTests.setUp` (function/method, line 239): Fresh held-back list.
+- `TrackedDeletionTests._prune` (function/method, line 242): Real prune with one tracked date, faked backup/cache deletions.
+- `TrackedDeletionTests.test_tracked_date_is_deleted_from_both_places_then_from_state` (function/method, line 256): Tracked date is deleted from both places then from state.
+- `TrackedDeletionTests.test_failed_cache_deletion_keeps_the_date_and_is_held_back` (function/method, line 267): Failed cache deletion keeps the date and is held back.

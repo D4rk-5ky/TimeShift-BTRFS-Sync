@@ -110,6 +110,10 @@ class ForecastTests(unittest.TestCase):
     def setUp(self):
         """Model two daily backups and a future daily send under one-day retention."""
         self.config = _config(cleanup_enabled=False)
+        # Forecast mechanics with fixture dates near "now": count-only retention
+        # keeps the expected candidates independent of Timeshift's age rule.
+        self.config.retention.timeshift_age_rule = False
+        self.config.retention.keep_commented = False  # fixtures carry the comment "daily"
         self.config.retention.daily = 1
         self.state = _state([_name(1), _name(2)])
         for item in self.state["snapshots"].values(): item.update(tags=["D"], comment="daily")
@@ -246,7 +250,7 @@ class CleanupLifecycleTests(unittest.TestCase):
         """Standalone prune keeps the original no-lock/no-live dry-run boundary."""
         config = _config(cleanup_enabled=False); config.mqtt_monitor.enabled = True
         args = SimpleNamespace(config="job.toml", run=False, dry_run=True, yes_delete=False)
-        with patch.object(cli, "load_config", return_value=config), patch.object(cli, "_load_config_state", return_value=_state([])), patch.object(cli, "prune"), patch.object(cli, "_with_logging", side_effect=lambda c, command, fn: fn()), patch.object(cli, "LiveMonitor") as live, patch.object(cli, "FileLock") as lock, redirect_stdout(StringIO()):
+        with patch.object(cli, "load_config", return_value=config), patch.object(cli, "_load_config_state", return_value=_state([])), patch.object(cli, "prune"), patch.object(cli, "_with_logging", side_effect=lambda c, command, fn, **_kwargs: fn()), patch.object(cli, "LiveMonitor") as live, patch.object(cli, "FileLock") as lock, redirect_stdout(StringIO()):
             cli.cmd_prune(args)
         live.assert_not_called(); lock.assert_not_called()
 
@@ -294,7 +298,7 @@ class CleanupLifecycleTests(unittest.TestCase):
                 finally:
                     if contender._fh: contender._fh.close()
                 observed.append(monitor._ACTIVE.get().payload())
-            with patch.object(cli, "load_config", return_value=config), patch.object(cli, "prepare_lock_path"), patch.object(cli, "prepare_destination_helper_paths"), patch.object(cli, "_load_config_state", return_value=_state([])), patch.object(cli, "prune", side_effect=prune), patch.object(cli, "_with_logging", side_effect=lambda c, command, fn: fn()), patch.object(monitor.LiveMonitor, "_start_worker"), redirect_stdout(StringIO()):
+            with patch.object(cli, "load_config", return_value=config), patch.object(cli, "prepare_lock_path"), patch.object(cli, "prepare_destination_helper_paths"), patch.object(cli, "_load_config_state", return_value=_state([])), patch.object(cli, "prune", side_effect=prune), patch.object(cli, "_with_logging", side_effect=lambda c, command, fn, **_kwargs: fn()), patch.object(monitor.LiveMonitor, "_start_worker"), redirect_stdout(StringIO()):
                 cli.cmd_prune(args)
             self.assertEqual(observed[0]["operation"], "prune")
             self.assertEqual(observed[0]["total_snapshots"], 0)

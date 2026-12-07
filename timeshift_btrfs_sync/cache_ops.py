@@ -68,26 +68,75 @@ class CacheManager:
 
     def _ensure_subvolume(self, path: str, index: BtrfsIndex | None) -> SubvolumeMeta:
         indexed = index.meta(path) if index else None
+        if indexed is None and index is not None and index.root_meta is not None \
+                and normalize_source_path(path) == normalize_source_path(index.root):
+            indexed = index.root_meta
         if indexed:
             return indexed
-        existing = self.ops.meta(path, required=False)
-        if existing:
-            if index:
-                index.add(existing)
-            return existing
-        result = self.ops.create(path, check=False)
+        # Probe, create when absent, and verify in ONE endpoint command (one SSH
+        # session in SSH mode) instead of show + create + show as three.
+        show = self.ops.endpoint.shell_command(self.ops.argv(["subvolume", "show", path]))
+        create = self.ops.endpoint.shell_command(self.ops.argv(["subvolume", "create", path]))
+        path_q = shlex.quote(path)
+        script = f"""
+existing_output=$({show} 2>&1); existing_status=$?
+printf 'TSBTRFS_ENSURE_EXISTING_STATUS\\t%s\\n' "$existing_status"
+printf 'TSBTRFS_ENSURE_EXISTING_BEGIN\\n%s\\nTSBTRFS_ENSURE_EXISTING_END\\n' "$existing_output"
+if [ "$existing_status" -eq 0 ]; then exit 0; fi
+create_output=$({create} 2>&1); create_status=$?
+printf 'TSBTRFS_ENSURE_CREATE_STATUS\\t%s\\n' "$create_status"
+printf 'TSBTRFS_ENSURE_CREATE_BEGIN\\n%s\\nTSBTRFS_ENSURE_CREATE_END\\n' "$create_output"
+show_output=$({show} 2>&1); show_status=$?
+printf 'TSBTRFS_ENSURE_SHOW_STATUS\\t%s\\n' "$show_status"
+printf 'TSBTRFS_ENSURE_SHOW_BEGIN\\n%s\\nTSBTRFS_ENSURE_SHOW_END\\n' "$show_output"
+if [ "$show_status" -ne 0 ] && [ -e {path_q} ]; then printf 'TSBTRFS_ENSURE_ORDINARY_PATH\\n'; fi
+exit 0
+""".strip()
+        result = self.ops.endpoint.run_shell(script, check=False, log_stderr=False, mirror_stderr=False)
         if result.returncode != 0:
-            if "target path already exists" not in result.stderr.lower():
-                detail = result.stderr.strip() or result.stdout.strip() or f"return code {result.returncode}"
-                raise RuntimeError(f"Failed to create source cache Btrfs subvolume:\n  {path}\n{detail}")
-            existing = self.ops.meta(path, required=False)
-            if not existing:
-                raise RuntimeError(
-                    "Source cache path already exists but is not a Btrfs subvolume:\n"
-                    f"  {path}\nInspect or remove the ordinary path manually."
-                )
+            detail = result.stderr.strip() or result.stdout.strip() or f"return code {result.returncode}"
+            raise RuntimeError(f"Failed to probe/create source cache Btrfs subvolume:\n  {path}\n{detail}")
+        statuses: dict[str, int | None] = {"EXISTING": None, "CREATE": None, "SHOW": None}
+        outputs: dict[str, list[str]] = {key: [] for key in statuses}
+        section: str | None = None
+        ordinary_path = False
+        for line in result.stdout.splitlines():
+            if line == "TSBTRFS_ENSURE_ORDINARY_PATH":
+                ordinary_path = True
+                continue
+            matched = False
+            for key in statuses:
+                if line.startswith(f"TSBTRFS_ENSURE_{key}_STATUS\t"):
+                    try:
+                        statuses[key] = int(line.split("\t", 1)[1])
+                    except ValueError:
+                        statuses[key] = None
+                    matched = True
+                elif line == f"TSBTRFS_ENSURE_{key}_BEGIN":
+                    section = key
+                    matched = True
+                elif line == f"TSBTRFS_ENSURE_{key}_END":
+                    section = None
+                    matched = True
+            if not matched and section:
+                outputs[section].append(line)
+        created = False
+        if statuses["EXISTING"] == 0:
+            existing = parse_subvolume_show("\n".join(outputs["EXISTING"]), Path(path).name, path)
+        elif statuses["SHOW"] == 0:
+            existing = parse_subvolume_show("\n".join(outputs["SHOW"]), Path(path).name, path)
+            created = statuses["CREATE"] == 0
+        elif ordinary_path:
+            raise RuntimeError(
+                "Source cache path already exists but is not a Btrfs subvolume:\n"
+                f"  {path}\nInspect or remove the ordinary path manually."
+            )
         else:
-            existing = self.ops.meta(path, required=True)
+            detail = "\n".join(outputs["CREATE"]).strip() or f"return code {statuses['CREATE']}"
+            raise RuntimeError(f"Failed to create source cache Btrfs subvolume:\n  {path}\n{detail}")
+        if created and index is not None:
+            # Created empty by this command: it has no child subvolumes yet.
+            index.children_proven.add(normalize_source_path(path))
         assert existing is not None
         if index:
             index.add(existing)
@@ -339,14 +388,19 @@ exit 0
 
         self._ensure_subvolume(self.cache_root, cache_index)
         self._ensure_subvolume(parent, cache_index)
-        exact = self._probe_existing_from_parent(
-            original=original,
-            cache_path=child,
-        )
-        if exact is not None:
-            if cache_index:
-                cache_index.add(exact)
-            return exact
+        # The scoped parent probe guards against an index that missed an
+        # existing child. It is skipped only when this index has proven every
+        # child of this date (one-listing tree read, or created empty in this
+        # run); the create step below still refuses any existing path.
+        if cache_index is None or normalize_source_path(parent) not in cache_index.children_proven:
+            exact = self._probe_existing_from_parent(
+                original=original,
+                cache_path=child,
+            )
+            if exact is not None:
+                if cache_index:
+                    cache_index.add(exact)
+                return exact
         result = self._probe_create_verify(original=original, cache_path=child, subvolume_name=subvolume_name)
         if cache_index:
             cache_index.add(result)

@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import call, patch
 
+from timeshift_btrfs_sync.filesystem_identity import FilesystemIdentity
 from timeshift_btrfs_sync import restore
 from timeshift_btrfs_sync.commands import CommandError, Completed
 from timeshift_btrfs_sync.inventory import BtrfsIndex, SourceInventory
@@ -1032,11 +1033,12 @@ class RestoreSnapshotTests(unittest.TestCase):
                 )
             )
             inventory = SourceInventory(
-                "",
+                "UUID   : 5a5a5a5a-1111-4222-8333-444444444444\n",
                 snapshot_index,
                 BtrfsIndex(config.source.cache_root, "local"),
                 {S1: info(S1)},
             )
+            inventory.snapshot_filesystem = FilesystemIdentity("btrfs", "5a5a5a5a-1111-4222-8333-444444444444")  # same session (0.2.20 UUID check)
             records = {
                 S1: restore.BackupDirectoryRecord(S1, "directory", {"@": "directory", "@home": "directory", "info.json": "file"}, info(S1))
             }
@@ -1058,10 +1060,11 @@ class RestoreSnapshotTests(unittest.TestCase):
             config = self.make_config(root, remote=True)
             runner = FakeSource(True, [])
             inventory = SourceInventory(
-                "",
+                "UUID   : 5a5a5a5a-1111-4222-8333-444444444444\n",
                 BtrfsIndex(config.source.snapshot_root, "remote"),
                 BtrfsIndex(config.source.cache_root, "remote"),
             )
+            inventory.snapshot_filesystem = FilesystemIdentity("btrfs", "5a5a5a5a-1111-4222-8333-444444444444")  # same session (0.2.20 UUID check)
             with (
                 patch.object(restore, "build_source_inventory", return_value=inventory) as build_inventory,
                 patch.object(restore, "_scan_snapshot_directories", return_value={}),

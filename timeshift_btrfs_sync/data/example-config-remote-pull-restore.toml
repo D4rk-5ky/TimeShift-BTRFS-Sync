@@ -1,10 +1,10 @@
-# timeshift-btrfs-sync v0.2.15 config
+# timeshift-btrfs-sync v0.2.21 config
 # Profile: remote-pull-restore. Primary command: restore.
 # Run on: Local Timeshift host.
 # Backup direction: Not the intended command; sync is refused for restore.mode=ssh.
 # Restore direction: SSH backup -> local Timeshift.
 # SSH role: Remote backup host.
-# All 109 supported settings are active or have commented TOML examples below.
+# All 111 supported settings are active or have commented TOML examples below.
 # Mailx options use_mailx_util and to_addr are in the [mail] section.
 # Optional credentials/overrides stay commented; do not enable alternatives together.
 # Inventory: ts-btrfs list-snapshots --config ./config.toml
@@ -723,3 +723,13 @@ keep_latest_common_parent = true
 
 # Names listed here are never pruned.
 protected_snapshots = []
+
+# Timeshift's own rule for hourly/daily/weekly/monthly: a tag is dropped only
+# while more than N snapshots carry it AND the snapshot is older than N hours,
+# days, weeks or months. false = keep only the newest N. Boot is count only.
+timeshift_age_rule = true
+
+# Like Timeshift, never drop an H/D/W/M tag from a snapshot with a comment.
+# App-created on-demand snapshots (manual_snapshot.marker) are not protected by
+# this; manual_snapshot.retention_count governs them.
+keep_commented = true

@@ -15,9 +15,10 @@ from __future__ import annotations
 
 from pathlib import Path
 from dataclasses import dataclass, field
+import time
 import os
 import tempfile
-from . import timeshift
+from . import run_status, timeshift
 from .monitor import transfer_reporter, SnapshotProgress, report_phase
 from .btrfs_ops import BtrfsOps
 from .cache_ops import CacheManager, cache_parent_path, cache_child_path
@@ -729,6 +730,33 @@ def _maybe_create_manual_snapshot(
     return True
 
 
+# After `timeshift --create` reports success, its new snapshot must be listed.
+# Each check re-reads the source inventory (waiting while Timeshift is busy).
+MANUAL_SNAPSHOT_VERIFY_CHECKS = 4
+MANUAL_SNAPSHOT_VERIFY_WAIT_SECONDS = 30
+
+
+def _new_manual_snapshot_names(config: AppConfig, source_by_name: dict[str, SnapshotMeta], before: set[str]) -> list[str]:
+    """New snapshots since the create that carry tag O and the app's comment text.
+
+    The app marker identifies the snapshot when the configured comment
+    contains it; otherwise the configured comment itself does.
+    """
+
+    comment = (config.manual_snapshot.comment or "").lower().strip()
+    marker = (config.manual_snapshot.marker or "").lower().strip()
+    expected = marker if marker and marker in comment else comment
+    names = []
+    for name in sorted(set(source_by_name) - before):
+        snapshot = source_by_name[name]
+        if "O" not in snapshot.tags:
+            continue
+        if expected and expected not in (snapshot.comment or "").lower():
+            continue
+        names.append(name)
+    return names
+
+
 def _snapshots_in_sync_order(snapshots) -> list[SnapshotMeta]:
     """Return source snapshots oldest-to-newest for Btrfs send."""
 
@@ -1104,11 +1132,37 @@ def _ensure_source_send_path(
         original_index=source_snapshot_index,
     ).path
 
-def _received_payload_problem(received_meta: SubvolumeMeta | None, send_meta: SubvolumeMeta | None) -> str | None:
+# A receive that cannot be proven is cleaned up and sent once more in the same
+# run; a second unproven receive of the same payload stops the run.
+RECEIVE_VERIFY_ATTEMPTS = 2
+
+
+def _read_meta_with_one_retry(read, *, label: str) -> tuple[SubvolumeMeta | None, str | None]:
+    """Run one metadata read, retrying once after an error; return (meta, error).
+
+    ``meta`` None with ``error`` None means the read worked and found nothing.
+    """
+
+    error: str | None = None
+    for attempt in (1, 2):
+        try:
+            return read(), None
+        except Exception as exc:
+            error = f"{label} could not be read: {exc}"
+            if attempt == 1:
+                print(f"  {label}: read failed ({exc}); retrying once")
+    return None, error
+
+
+def _received_payload_problem(
+    received_meta: SubvolumeMeta | None, send_meta: SubvolumeMeta | None, *, send_error: str | None = None,
+) -> str | None:
     """Return why a just-received payload is not proven complete, or None when it is.
 
     A finished ``btrfs receive`` leaves a read-only subvolume whose Received UUID
-    equals the send stream identity. Exit codes alone are not proof.
+    equals the send stream identity. Exit codes alone are not proof, and an
+    unreadable send side is not proof either: without its UUID the comparison
+    cannot run, so the payload is not verified.
     """
 
     if received_meta is None:
@@ -1117,8 +1171,12 @@ def _received_payload_problem(received_meta: SubvolumeMeta | None, send_meta: Su
         return "received subvolume is not read-only (receive did not finish)"
     if not received_meta.received_uuid:
         return "received subvolume has no Received UUID"
-    expected = send_stream_uuid(send_meta) if send_meta is not None else None
-    if expected and received_meta.received_uuid != expected:
+    if send_meta is None:
+        return send_error or "send-side subvolume metadata could not be read, so the Received UUID cannot be compared"
+    expected = send_stream_uuid(send_meta)
+    if not expected:
+        return "send-side subvolume has no readable UUID, so the Received UUID cannot be compared"
+    if received_meta.received_uuid != expected:
         return f"Received UUID {received_meta.received_uuid} does not match send stream UUID {expected}"
     return None
 
@@ -1796,8 +1854,10 @@ def _match_existing_destination_to_source(
 
     original_meta = None
     if source_subvol:
-        try:
-            original_meta = _source_meta(
+        # Timeshift lists this date, so its original must be proven too: an
+        # unreadable original is never silently replaced by the cache alone.
+        original_meta, original_error = _read_meta_with_one_retry(
+            lambda: _source_meta(
                 config,
                 source,
                 original_path,
@@ -1805,10 +1865,16 @@ def _match_existing_destination_to_source(
                 required=False,
                 source_snapshot_index=source_snapshot_index,
                 source_cache_index=source_cache_index,
+            ),
+            label=f"Timeshift original {original_path}",
+        )
+        if original_error:
+            return None, None, None, None, None, original_error
+        if original_meta is None or not original_meta.uuid:
+            return None, None, None, None, None, (
+                f"Timeshift lists this date, but its original {original_path} is not a readable Btrfs subvolume with a UUID"
             )
-        except Exception:
-            original_meta = None
-        if original_meta and original_meta.readonly is True and send_stream_uuid(original_meta) == destination_meta.received_uuid:
+        if original_meta.readonly is True and send_stream_uuid(original_meta) == destination_meta.received_uuid:
             return (
                 source_snapshot,
                 original_subvol,
@@ -1855,6 +1921,163 @@ def _recover_state_from_existing_destination(
     source_snapshot_index: inventory.BtrfsIndex | None = None,
     destination_index: inventory.BtrfsIndex | None = None,
     destination_records: dict | None = None,
+) -> tuple[str | None, str]:
+    """Bring state.json up to date with what the cache and backup really hold.
+
+    First every missing date that is a complete UUID-proven pair is adopted
+    into "snapshots". Then every other date present in the send cache or the
+    backup repository is recorded in "tracked_dates", so nothing the app holds
+    is ever outside state.json and retention; it leaves state.json only when
+    retention has removed it from both places.
+    """
+
+    skip_reasons: dict[str, list[str]] = {}
+    result = _adopt_proven_destination_dates(
+        config, source, state, source_by_name, dry_run=dry_run,
+        source_cache_index=source_cache_index, source_snapshot_index=source_snapshot_index,
+        destination_index=destination_index, destination_records=destination_records, skip_reasons=skip_reasons,
+    )
+    changed = _track_repository_dates(
+        config, state, source_by_name, source_cache_index=source_cache_index, destination_index=destination_index,
+        destination_records=destination_records, skip_reasons=skip_reasons,
+    )
+    if changed and not dry_run:
+        save_state(config.state_file, state)
+    elif changed:
+        print("  dry-run: tracked dates used in memory; state.json not written")
+    return result
+
+
+def _repository_dates(index: inventory.BtrfsIndex | None, root: str) -> set[str]:
+    """Snapshot-date names directly below ``root`` in a Btrfs index."""
+
+    from pathlib import PurePosixPath
+
+    names: set[str] = set()
+    if index is None:
+        return names
+    base = PurePosixPath(str(root))
+    for path in index.by_path:
+        try:
+            relative = PurePosixPath(path).relative_to(base)
+        except ValueError:
+            continue
+        if relative.parts and timeshift.SNAPSHOT_RE.fullmatch(relative.parts[0]):
+            names.add(relative.parts[0])
+    return names
+
+
+def _track_repository_dates(
+    config: AppConfig,
+    state: dict,
+    source_by_name: dict[str, SnapshotMeta],
+    *,
+    source_cache_index: inventory.BtrfsIndex | None,
+    destination_index: inventory.BtrfsIndex | None,
+    destination_records: dict | None,
+    skip_reasons: dict[str, list[str]],
+) -> bool:
+    """Record every cache/backup date that is not a proven pair in state.json "tracked_dates".
+
+    Tags (for retention) come from Timeshift when it still lists the date,
+    otherwise from the backup's own info.json, otherwise they are unknown (no
+    tag rule then keeps the date). A newly tracked date is reported once as
+    held back; a date the same run then transfers completely withdraws it.
+    Returns whether the tracked map changed.
+    """
+
+    from copy import deepcopy
+    from .listing import _read_listing_metadata, _snapshot_description
+    from .restore import BackupDirectoryRecord
+
+    backup_root = str(config.destination.target_root / "snapshots")
+    if destination_index is not None:
+        backup_dates = _repository_dates(destination_index, backup_root)
+    else:
+        backup_dates = {name for name in _destination_snapshot_names(config) if timeshift.SNAPSHOT_RE.fullmatch(name)}
+    cache_dates = (
+        _repository_dates(source_cache_index, config.source.cache_root)
+        if source_cache_index is not None and config.source.cache_root and not source_cache_index.errors
+        else set()
+    )
+    proven = set(state.get("snapshots", {}))
+    tracked = state.setdefault("tracked_dates", {})
+    before = deepcopy(tracked)
+    wanted = sorted((backup_dates | cache_dates) - proven)
+    for name in list(tracked):
+        if name not in wanted:
+            tracked.pop(name)
+
+    records = dict(destination_records or {})
+    unread = {
+        name: records.get(name) or BackupDirectoryRecord(name, "directory", {}, None)
+        for name in wanted
+        if name not in source_by_name and name in backup_dates
+        and (records.get(name) is None or (records[name].info_content is None and records[name].info_error is None))
+    }
+    if unread:
+        _read_listing_metadata(CommandEndpoint.local(), backup_root, unread)
+        records.update(unread)
+
+    for name in wanted:
+        in_backup, in_cache = name in backup_dates, name in cache_dates
+        if name in source_by_name:
+            snapshot = source_by_name[name]
+            tags, comment, tags_source = list(snapshot.tags), snapshot.comment, "timeshift"
+        elif in_backup:
+            tag_text, info_comment, error = _snapshot_description(records.get(name))
+            if error:
+                tags, comment, tags_source = [], None, "unknown"
+            else:
+                tags = [] if tag_text == "-" else tag_text.split()
+                comment, tags_source = info_comment or None, "backup info.json"
+        else:
+            tags, comment, tags_source = [], None, "unknown"
+        if skip_reasons.get(name):
+            reason = "; ".join(skip_reasons[name])
+        elif in_backup and in_cache:
+            reason = "backup and send-cache copies were not proven as a pair"
+        elif in_backup:
+            reason = "backup copy without a send-cache copy or read-only Timeshift original that proves it"
+        else:
+            reason = "send-cache copy without a backup copy"
+        tracked[name] = {
+            "name": name, "tags": tags, "comment": comment, "created": name, "tags_source": tags_source,
+            "in_backup": in_backup, "in_cache": in_cache, "reason": reason,
+        }
+        if name not in before:
+            run_status.held_back(
+                f"state.json: date {name} ({'backup' if in_backup else ''}{' + ' if in_backup and in_cache else ''}"
+                f"{'send cache' if in_cache else ''}) is not a proven pair and is now tracked for retention: {reason}",
+                key=f"state-date:{name}",
+            )
+    if not tracked:
+        state.pop("tracked_dates", None)
+    if tracked:
+        _human_blank()
+        print("TRACKED DATES (in the backup and/or send cache, not proven pairs; retention decides)")
+        for name in sorted(tracked):
+            record = tracked[name]
+            places = " + ".join(label for label, present in (("backup", record["in_backup"]), ("send cache", record["in_cache"])) if present)
+            new = "  [new]" if name not in before else ""
+            print(f"  {name}  {places:<19} tags={''.join(record['tags']) or '-'} ({record['tags_source']}){new}")
+            print(f"      {record['reason']}")
+        _human_rule("----")
+    return (tracked or {}) != before
+
+
+def _adopt_proven_destination_dates(
+    config: AppConfig,
+    source: SourceRunner,
+    state: dict,
+    source_by_name: dict[str, SnapshotMeta],
+    *,
+    dry_run: bool,
+    source_cache_index: inventory.BtrfsIndex | None,
+    source_snapshot_index: inventory.BtrfsIndex | None = None,
+    destination_index: inventory.BtrfsIndex | None = None,
+    destination_records: dict | None = None,
+    skip_reasons: dict[str, list[str]] | None = None,
 ) -> tuple[str | None, str]:
     """Merge missing complete UUID-proven dates into empty or populated state without inventing parents."""
 
@@ -1926,6 +2149,9 @@ def _recover_state_from_existing_destination(
                 skipped.append(f"{name}/{payload}: matching stream is outside the canonical date/payload path")
                 break
             is_cache = bool(config.source.cache_root and send_path == cache_child_path(config.source.cache_root, name, payload))
+            if is_cache and name in source_by_name and (original_meta is None or not original_meta.uuid):
+                skipped.append(f"{name}/{payload}: Timeshift lists this date but its original could not be proven; pair preserved")
+                break
             if is_cache and original_meta and original_meta.uuid and send_meta.parent_uuid != original_meta.uuid:
                 skipped.append(f"{name}/{payload}: cache lineage differs from current Timeshift original; pair preserved")
                 break
@@ -1956,6 +2182,7 @@ def _recover_state_from_existing_destination(
             )
         # Commit a whole configured date only after every payload is proven.
         state.setdefault("snapshots", {})[name] = draft["snapshots"][name]
+        state.get("tracked_dates", {}).pop(name, None)
         state["version"] = draft["version"]
         adopted.append(name)
     print("STATE RECONCILIATION")
@@ -1963,6 +2190,11 @@ def _recover_state_from_existing_destination(
     print(f"  recovered dates: {len(adopted)}; skipped dates/payloads: {len(skipped)}")
     for reason in skipped:
         print(f"  [KEEP] {reason}")
+    # Dates that could not be proven are recorded as tracked dates (with these
+    # reasons) by _track_repository_dates, so retention still governs them.
+    if skip_reasons is not None:
+        for reason in skipped:
+            skip_reasons.setdefault(reason.split("/", 1)[0].split(":", 1)[0], []).append(reason)
     if adopted and not dry_run:
         save_state(config.state_file, state)
     elif adopted:
@@ -2362,9 +2594,32 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
     # Create one source runner. In ssh mode it wraps SSH; in local mode it runs
     # the same source-side sudo+btrfs/timeshift commands locally and skips SSH.
     source = SourceRunner.from_config(config)
+    startup_inventory: inventory.SourceInventory | None = None
     if source.uses_ssh:
-        source.test()
+        # ONE SSH session instead of three: it proves the connection (and that no
+        # login banner pollutes output), runs the source path preflight, and only
+        # when every source path check passed, reads the full source inventory.
+        # It runs at the same point as the old connection test, so the source is
+        # still verified before anything is prepared on the backup side.
+        path_check_script, cache_path_invalid = preflight.source_path_check_script(config, dry_run=dry_run)
+        startup = inventory.build_source_inventory_with_startup_checks(
+            source,
+            snapshot_root=config.source.snapshot_root,
+            cache_root=config.source.cache_root,
+            sudo=config.source.sudo,
+            btrfs_command=config.source.btrfs_command,
+            timeshift_command=config.source.timeshift_command,
+            path_check_script=path_check_script,
+            required=True,
+        )
+        source_path_results = preflight.parse_source_path_checks(
+            config, source.location, startup.path_check_returncode, startup.path_check_stdout, "",
+            cache_path_invalid=cache_path_invalid,
+        )
+        startup_inventory = startup.inventory
+        print("SSH: one session checked the connection and the source paths and read the source inventory.")
     else:
+        source_path_results = None
         print("Source mode: local; SSH setup/test skipped. Source commands run on this machine.")
         _human_rule("----")
 
@@ -2372,8 +2627,9 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
     # snapshots are created, and before any send/receive pipeline starts,
     # preflight verifies required roots. In real-run mode, missing configured
     # roots are created here first; if creation or Btrfs verification fails, the
-    # exact configured path is reported as a hard error.
-    preflight.check_required_sync_paths(config, source, dry_run=dry_run)
+    # exact configured path is reported as a hard error. In SSH mode the source
+    # checks above already ran; this adds the local destination checks.
+    preflight.check_required_sync_paths(config, source, dry_run=dry_run, source_results=source_path_results)
 
     if not dry_run:
         prepare_destination(config)
@@ -2391,6 +2647,13 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
     def load_source_inventory(reason: str) -> tuple[inventory.SourceInventory, dict[str, SnapshotMeta]]:
         """Build and report one coherent source inventory generation."""
 
+        nonlocal startup_inventory
+        if startup_inventory is not None:
+            # Read moments ago in the SSH startup session; nothing has changed
+            # on the source since (only local destination checks ran).
+            built_inventory, startup_inventory = startup_inventory, None
+            print(f"Using the source inventory read in the SSH startup session ({reason}).")
+            return built_inventory, _snapshots_from_source_inventory(config, source, built_inventory)
         print(f"Reading one combined source inventory ({reason})...")
         built_inventory = inventory.build_source_inventory(
             source,
@@ -2446,7 +2709,9 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
     state_empty_at_start = not state.get("snapshots")
     if not destination_empty_at_start:
         from .reconciliation import refresh_repository_indexes
-        destination_index, destination_records = refresh_repository_indexes(config, source, source_inventory)
+        destination_index, destination_records = refresh_repository_indexes(
+            config, source, source_inventory, destination_index=destination_index,
+        )
         _validate_destination_snapshot_layout(config, destination_index)
         source_cache_index = source_inventory.cache_index
         snapshot_root_btrfs_index = source_inventory.snapshot_index
@@ -2521,16 +2786,35 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
         destination_index=destination_index,
     )
     if created_manual_snapshot:
-        source_inventory, source_by_name = load_source_inventory("after manual snapshot creation")
-        snapshot_root_btrfs_index = source_inventory.snapshot_index
-        source_cache_index = source_inventory.cache_index
-        created_names = sorted(set(source_by_name) - before_manual_snapshot_names)
+        # Timeshift reported success. The new on-demand snapshot must now be
+        # in its list (tag O, with the app marker); every re-read waits while
+        # Timeshift is busy. Not appearing is an error, never a warning.
+        created_names: list[str] = []
+        for check in range(1, MANUAL_SNAPSHOT_VERIFY_CHECKS + 1):
+            source_inventory, source_by_name = load_source_inventory(
+                "after manual snapshot creation" if check == 1 else f"manual snapshot check {check}"
+            )
+            snapshot_root_btrfs_index = source_inventory.snapshot_index
+            source_cache_index = source_inventory.cache_index
+            created_names = _new_manual_snapshot_names(config, source_by_name, before_manual_snapshot_names)
+            if created_names or check == MANUAL_SNAPSHOT_VERIFY_CHECKS:
+                break
+            print(f"  new on-demand snapshot not listed yet; checking again in {MANUAL_SNAPSHOT_VERIFY_WAIT_SECONDS} seconds "
+                  f"(check {check} of {MANUAL_SNAPSHOT_VERIFY_CHECKS})")
+            time.sleep(MANUAL_SNAPSHOT_VERIFY_WAIT_SECONDS)
+        if not created_names:
+            other_new = sorted(set(source_by_name) - before_manual_snapshot_names)
+            raise SyncError(
+                "Timeshift reported that it created the on-demand snapshot, but no new snapshot with tag O"
+                + f" and the comment {config.manual_snapshot.comment!r}"
+                + f" appeared in `timeshift --list` after {MANUAL_SNAPSHOT_VERIFY_CHECKS} checks "
+                f"over {(MANUAL_SNAPSHOT_VERIFY_CHECKS - 1) * MANUAL_SNAPSHOT_VERIFY_WAIT_SECONDS} seconds."
+                + (f" Other new snapshots: {', '.join(other_new)}." if other_new else "")
+                + " Nothing was sent. Check the Timeshift log on the source."
+            )
         _human_blank()
         print("MANUAL SNAPSHOT SYNC ORDER")
-        if created_names:
-            print(f"  detected new snapshot(s): {', '.join(created_names)}")
-        else:
-            print("  warning: no new snapshot name was detected after Timeshift create")
+        print(f"  confirmed new on-demand snapshot: {', '.join(created_names)}")
         print("  sending rule: no special early send; snapshots are processed in normal oldest-to-newest order")
         _human_rule("----")
 
@@ -2686,6 +2970,28 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
         source_by_name = refreshed_source_by_name
         snapshot_root_btrfs_index = source_inventory.snapshot_index
         source_cache_index = source_inventory.cache_index
+        restart_snapshot_version(
+            failed_snapshot,
+            subvolume_name,
+            reason=f"required source path changed during {operation}: " + "; ".join(required_changes),
+        )
+
+    def restart_snapshot_version(failed_snapshot: SnapshotMeta, subvolume_name: str, *, reason: str) -> None:
+        """Delete one snapshot version's cache/destination/state traces, rebuild lists, restart the queue.
+
+        Shared by source changes during transfer and by a receive that could
+        not be proven (Received UUID not matching the send stream). The caller
+        has already loaded the current source inventory.
+        """
+
+        nonlocal source_inventory
+        nonlocal source_by_name
+        nonlocal snapshot_root_btrfs_index
+        nonlocal source_cache_index
+        nonlocal snapshot_queue
+        nonlocal transferred
+        nonlocal already_synced
+
         refreshed_snapshot = source_by_name.get(failed_snapshot.name)
         source_still_exists = bool(
             refreshed_snapshot
@@ -2715,7 +3021,7 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
             source,
             state,
             failed_snapshot.name,
-            reason=f"required source path changed during {operation}: " + "; ".join(required_changes),
+            reason=reason,
             source_still_exists=source_still_exists,
             dry_run=False,
             source_cache_index=source_cache_index,
@@ -2737,6 +3043,50 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
         print(f"  rebuilt queue: {len(snapshot_queue)} snapshot(s) currently available")
         print("  continuation:  restarting queue evaluation; surviving completed destination/state entries will be skipped")
         _human_rule("---")
+
+    receive_verify_retries: dict[tuple[str, str], int] = {}
+
+    def recover_from_unverified_receive(failed_snapshot: SnapshotMeta, subvolume_name: str, *, problem: str, dest_path: Path) -> None:
+        """Never record an unproven receive: clean the version and send it again, once.
+
+        ``btrfs receive`` exited 0, but the received payload's Received UUID
+        could not be proven equal to the send stream UUID. The version is
+        cleaned up and re-sent within this run; a second unproven receive of
+        the same payload stops the run.
+        """
+
+        nonlocal source_inventory
+        nonlocal source_by_name
+        nonlocal snapshot_root_btrfs_index
+        nonlocal source_cache_index
+
+        retry_key = (failed_snapshot.name, subvolume_name)
+        attempt = receive_verify_retries.get(retry_key, 0) + 1
+        receive_verify_retries[retry_key] = attempt
+        _human_blank()
+        print("RECEIVED PAYLOAD NOT VERIFIED")
+        print(f"  item:        {failed_snapshot.name}/{subvolume_name}")
+        print(f"  destination: {dest_path}")
+        print(f"  problem:     {problem}")
+        print(f"  attempt:     {attempt} of {RECEIVE_VERIFY_ATTEMPTS}")
+        if attempt >= RECEIVE_VERIFY_ATTEMPTS:
+            print("  action:      stop; the payload was NOT recorded as synced")
+            _human_rule("---")
+            raise SyncError(
+                "Btrfs send/receive exited successfully, but the received payload could not be verified "
+                f"after {RECEIVE_VERIFY_ATTEMPTS} attempt(s); it was NOT recorded as synced:\n"
+                f"  destination: {dest_path}\n"
+                f"  problem:     {problem}\n"
+                "The incomplete destination path is handled by cleanup_incomplete_receive on the next sync."
+            )
+        print("  action:      delete this snapshot version's incomplete copy, rebuild the lists and send it again")
+        _human_rule("---")
+        source_inventory, source_by_name = load_source_inventory(
+            f"after unverified receive {failed_snapshot.name}/{subvolume_name}"
+        )
+        snapshot_root_btrfs_index = source_inventory.snapshot_index
+        source_cache_index = source_inventory.cache_index
+        restart_snapshot_version(failed_snapshot, subvolume_name, reason=f"received payload not verified: {problem}")
 
     while snapshot_queue:
         snapshot = snapshot_queue.pop(0)
@@ -3154,19 +3504,19 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
             original_meta = None
             send_meta = None
             if dest_path.exists():
-                try:
-                    received_meta = inventory.refresh_path(
+                received_meta, _received_error = _read_meta_with_one_retry(
+                    lambda: inventory.refresh_path(
                         destination_index, BtrfsOps(CommandEndpoint.local(), config.destination.sudo, config.destination.btrfs_command), dest_path, name=subvol_name
-                    )
-                except Exception:
-                    received_meta = None
+                    ),
+                    label="received payload metadata",
+                )
 
             # Save both the original Timeshift source UUID and the exact send-path
             # UUID. When source cache is used, those are different subvolumes. This
             # metadata lets later runs establish a prune-safe high-watermark without
             # maintaining tombstones for every deleted destination snapshot.
-            try:
-                original_meta = _source_meta(
+            original_meta, _original_error = _read_meta_with_one_retry(
+                lambda: _source_meta(
                     config,
                     source,
                     subvolume.path,
@@ -3174,36 +3524,31 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
                     required=False,
                     source_snapshot_index=snapshot_root_btrfs_index,
                     source_cache_index=source_cache_index,
-                )
-            except Exception:
-                original_meta = None
-            try:
+                ),
+                label="Timeshift original metadata",
+            )
+
+            def _read_send_meta():
                 if source_cache_index is not None and is_under(current_send_path, config.source.cache_root):
-                    send_meta = source_cache_index.meta(current_send_path) or inventory.refresh_path(
+                    return source_cache_index.meta(current_send_path) or inventory.refresh_path(
                         source_cache_index, BtrfsOps(CommandEndpoint.for_source(source), config.source.sudo, config.source.btrfs_command), current_send_path, name=subvol_name
                     )
-                else:
-                    send_meta = _source_meta(
-                        config,
-                        source,
-                        current_send_path,
-                        subvol_name,
-                        required=False,
-                        source_snapshot_index=snapshot_root_btrfs_index,
-                        source_cache_index=source_cache_index,
-                    )
-            except Exception:
-                send_meta = None
-
-            receive_problem = _received_payload_problem(received_meta, send_meta)
-            if receive_problem:
-                raise SyncError(
-                    "Btrfs send/receive exited successfully, but the received payload could not be verified; "
-                    "it was NOT recorded as synced:\n"
-                    f"  destination: {dest_path}\n"
-                    f"  problem:     {receive_problem}\n"
-                    "The incomplete destination path is handled by cleanup_incomplete_receive on the next sync."
+                return _source_meta(
+                    config,
+                    source,
+                    current_send_path,
+                    subvol_name,
+                    required=False,
+                    source_snapshot_index=snapshot_root_btrfs_index,
+                    source_cache_index=source_cache_index,
                 )
+
+            send_meta, send_error = _read_meta_with_one_retry(_read_send_meta, label="send-side metadata")
+
+            receive_problem = _received_payload_problem(received_meta, send_meta, send_error=send_error)
+            if receive_problem:
+                recover_from_unverified_receive(snapshot, subvol_name, problem=receive_problem, dest_path=dest_path)
+                break
 
             mark_subvolume_synced(
                 state,
@@ -3267,6 +3612,7 @@ def sync_once(config: AppConfig, state: dict, *, dry_run: bool, limit: int | Non
             )
             if not dry_run:
                 processed_names.add(snapshot.name)
+                run_status.resolve(f"state-date:{snapshot.name}")
             if not dry_run and snapshot.name in progress.pending:
                 progress.complete(snapshot.name)
                 if limit is not None and transferred >= limit:

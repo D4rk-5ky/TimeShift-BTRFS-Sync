@@ -40,7 +40,7 @@ SOURCE_KEYS = {
 }
 DESTINATION_KEYS = {"target_root", "sudo", "btrfs_command", "create_target_root", "cleanup_incomplete_receive", "delete_redundant_snapshots"}
 STREAM_KEYS = {"use_mbuffer", "mbuffer_command", "mbuffer_size", "mbuffer_rate", "mbuffer_extra_args", "btrfs_verbose", "transfer_size_check", "transfer_size_mode", "transfer_size_safety_margin"}
-RETENTION_KEYS = {"hourly", "daily", "weekly", "monthly", "boot", "ondemand", "cleanup_ondemand", "keep_latest", "keep_latest_common_parent", "protected_snapshots"}
+RETENTION_KEYS = {"hourly", "daily", "weekly", "monthly", "boot", "ondemand", "cleanup_ondemand", "keep_latest", "keep_latest_common_parent", "protected_snapshots", "timeshift_age_rule", "keep_commented"}
 MANUAL_SNAPSHOT_KEYS = {"enabled", "cleanup_enabled", "comment", "marker", "retention_count"}
 RESTORE_KEYS = {"mode"}
 SSH_KEYS = {"host", "user", "port", "identity_file", "identity_passphrase", "identity_passphrase_file", "password", "password_file", "compression", "cipher", "control_master", "control_persist", "control_path", "extra_args"}
@@ -221,6 +221,14 @@ class RetentionConfig:
     keep_latest: bool = True
     keep_latest_common_parent: bool = True
     protected_snapshots: list[str] = field(default_factory=list)
+    # Timeshift's own rule for H/D/W/M: a tag is dropped only while more than
+    # N snapshots carry it AND the snapshot is older than N hours/days/weeks/
+    # months. False: keep only the newest N (count only). Boot is always count only.
+    timeshift_age_rule: bool = True
+    # Timeshift never drops an H/D/W/M tag from a snapshot that has a comment.
+    # App-created on-demand snapshots (comment with manual_snapshot.marker) are
+    # governed by manual_snapshot.retention_count instead and are not protected.
+    keep_commented: bool = True
 
     def counts_by_tag(self) -> dict[str, int]:
         """Return retention counts keyed by Timeshift tag letters."""
@@ -528,6 +536,8 @@ def load_config(path: str | Path) -> AppConfig:
         keep_latest=_bool(retention_raw, "retention", "keep_latest", True),
         keep_latest_common_parent=_bool(retention_raw, "retention", "keep_latest_common_parent", True),
         protected_snapshots=_string_list(retention_raw.get("protected_snapshots"), "retention.protected_snapshots"),
+        timeshift_age_rule=_bool(retention_raw, "retention", "timeshift_age_rule", True),
+        keep_commented=_bool(retention_raw, "retention", "keep_commented", True),
     )
 
     manual_raw = _table(raw, "manual_snapshot")

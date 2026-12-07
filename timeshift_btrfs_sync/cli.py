@@ -19,7 +19,8 @@ from .endpoint import CommandEndpoint
 from .listing import collect_snapshot_listings, format_snapshot_listings
 from .config import CONFIG_PROFILES, ConfigError, load_config
 from .lock import FileLock
-from .log import active_logger, create_run_logger, emit_final_terminal_summary, stage_final_run_summary
+from .log import active_logger, create_run_logger, emit_final_terminal_summary, get_logger, stage_final_run_summary
+from . import run_status
 from .mail import send_status as send_mail_status
 from .mqtt import publish_status
 from .models import SnapshotMeta
@@ -129,6 +130,28 @@ def _stderr_tail_for_exception(exc: BaseException, logger) -> str:
     return ""
 
 
+def _notification_wanted(channel_config, state: str) -> bool:
+    """A warning is sent when either success or failure notifications are enabled."""
+
+    if state == "success":
+        return bool(channel_config.notify_on_success)
+    if state == "failure":
+        return bool(channel_config.notify_on_failure)
+    return bool(channel_config.notify_on_failure or channel_config.notify_on_success)
+
+
+def _report_notification_failure(message: str) -> None:
+    """Put a failed notification on the terminal and in the run log (.log and .err)."""
+
+    print(f"WARNING: {message}", file=sys.stderr)
+    logger = get_logger()
+    if logger is not None:
+        try:
+            logger.err(f"WARNING: {message}")
+        except Exception:
+            pass  # The terminal line above already carries it.
+
+
 def _send_notifications(
     config,
     command_name: str,
@@ -138,35 +161,58 @@ def _send_notifications(
     error: str = "",
     stderr_tail: str = "",
     attachment_paths: list[Path] | None = None,
-) -> None:
-    """Send optional MQTT/email status without changing the command exit code."""
+    state: str | None = None,
+    warnings: list[str] | None = None,
+) -> list[str]:
+    """Send optional MQTT/email status and return the channels that failed.
 
+    ``state`` is success, warning or failure. A failed channel is reported on
+    the terminal and in the run log, and through the other channel when that
+    one works: mail carries an MQTT failure, and a mail failure is published
+    once more on MQTT. The caller turns a failed notification of an otherwise
+    successful run into a "completed with warnings" result.
+    """
+
+    state = state or ("success" if success else "failure")
     payload = build_notification_payload(
         job_name=config.name,
         command=command_name,
-        state="success" if success else "failure",
+        state=state,
         success=success,
         exit_code=exit_code,
         stderr_tail=stderr_tail,
         error=error,
         version=__version__,
     )
+    if warnings:
+        payload["warnings"] = list(warnings)
 
+    failures: list[str] = []
     mqtt_config = config.mqtt
-    if mqtt_config and mqtt_config.enabled:
-        if (success and mqtt_config.notify_on_success) or (not success and mqtt_config.notify_on_failure):
-            try:
-                publish_status(mqtt_config, payload)
-            except Exception as mqtt_exc:
-                print(f"WARNING: MQTT notification failed: {mqtt_exc}", file=sys.stderr)
+    mqtt_sent = False
+    if mqtt_config and mqtt_config.enabled and _notification_wanted(mqtt_config, state):
+        try:
+            publish_status(mqtt_config, payload)
+            mqtt_sent = True
+        except Exception as mqtt_exc:
+            failures.append(f"MQTT notification failed: {mqtt_exc}")
+            _report_notification_failure(failures[-1])
 
     mail_config = config.mail
-    if mail_config and mail_config.enabled:
-        if (success and mail_config.notify_on_success) or (not success and mail_config.notify_on_failure):
-            try:
-                send_mail_status(mail_config, payload, attachments=attachment_paths)
-            except Exception as mail_exc:
-                print(f"WARNING: mail notification failed: {mail_exc}", file=sys.stderr)
+    if mail_config and mail_config.enabled and _notification_wanted(mail_config, state):
+        mail_payload = {**payload, "notification_errors": list(failures)} if failures else payload
+        try:
+            send_mail_status(mail_config, mail_payload, attachments=attachment_paths)
+        except Exception as mail_exc:
+            failures.append(f"mail notification failed: {mail_exc}")
+            _report_notification_failure(failures[-1])
+            if mqtt_sent:
+                try:
+                    publish_status(mqtt_config, {**payload, "notification_errors": list(failures)})
+                except Exception as mqtt_exc:
+                    failures.append(f"MQTT report of the mail failure failed: {mqtt_exc}")
+                    _report_notification_failure(failures[-1])
+    return failures
 
 
 def _mail_attachment_paths(logger) -> list[Path] | None:
@@ -228,8 +274,13 @@ def _with_logging(
     log_dir_override: Path | None = None,
     finalizer=None,
     mail_finalizer=None,
+    initial_warnings: list[str] | None = None,
 ):
     """Run a command with optional logging, notifications, and final summary.
+
+    Items recorded through :mod:`run_status` (plus ``initial_warnings`` found
+    before the run started) turn an exit code 0 into
+    ``run_status.WARNING_EXIT_CODE`` and the notification state into warning.
 
     If config.log_dir is None, this is a direct callback call plus optional
     notifications. With logging, split run files are created before command work.
@@ -240,6 +291,9 @@ def _with_logging(
     """
 
     logger = create_run_logger(config.log_dir if log_dir_override is None else log_dir_override, config.name)
+    run_status.reset()
+    for item in initial_warnings or []:
+        run_status.held_back(item)
 
     def _summary_text(exc: BaseException | None) -> str:
         if finalizer is None:
@@ -275,15 +329,31 @@ def _with_logging(
             result = int(callback() or 0)
             summary_text = _summary_text(None)
             mail_summary_text = _mail_summary_text(None, summary_text)
+            held_back = run_status.collected()
+            if result == 0 and held_back:
+                result = run_status.WARNING_EXIT_CODE
+            warning_block = run_status.format_block(held_back)
+            if warning_block:
+                summary_text = (summary_text.rstrip("\n") + "\n\n" + warning_block + "\n").lstrip("\n")
+                mail_summary_text = (mail_summary_text.rstrip("\n") + "\n\n" + warning_block + "\n").lstrip("\n")
             _stage(summary_text, mail_text=mail_summary_text)
-            _send_notifications(
+            state = "success" if result == 0 else ("warning" if result == run_status.WARNING_EXIT_CODE else "failure")
+            notification_failures = _send_notifications(
                 config,
                 command_name,
                 success=(result == 0),
                 exit_code=result,
                 attachment_paths=_mail_attachment_paths(logger),
+                state=state,
+                warnings=held_back,
             )
+            if notification_failures and result == 0:
+                result = run_status.WARNING_EXIT_CODE
+                summary_text = (summary_text.rstrip("\n") + "\n\n"
+                                + run_status.format_block(notification_failures) + "\n").lstrip("\n")
             _emit_terminal(summary_text)
+            if not summary_text and (held_back or notification_failures):
+                print(run_status.format_block(held_back + notification_failures), file=sys.stderr)
             return result
         except KeyboardInterrupt as exc:
             if logger:
@@ -316,6 +386,7 @@ def _with_logging(
                 command_name,
                 success=False,
                 exit_code=exit_code,
+                warnings=run_status.collected(),
                 error=str(exc),
                 stderr_tail=stderr_tail,
                 attachment_paths=_mail_attachment_paths(logger),
@@ -627,13 +698,16 @@ def cmd_sync(args) -> int:
         except BlockingIOError:
             duplicate_event(config, args.config)
             raise
+        monitor_warnings: list[str] = []
         if config.mqtt_monitor.enabled:
             try:
                 stack.enter_context(LiveMonitor(config, args.config, started_monotonic=backup_started,
                                                 started_at=getattr(args, "script_started_at", None)))
             except Exception as exc:
                 print(f"WARNING: live MQTT monitoring could not start: {exc}", file=sys.stderr)
-        return _with_logging(config, "sync", _run_locked, finalizer=_finalize, mail_finalizer=_mail_finalize)
+                monitor_warnings.append(f"live MQTT monitoring could not start: {exc}")
+        return _with_logging(config, "sync", _run_locked, finalizer=_finalize, mail_finalizer=_mail_finalize,
+                             initial_warnings=monitor_warnings)
 
 
 def cmd_prune(args) -> int:
@@ -680,6 +754,7 @@ def cmd_prune(args) -> int:
         except BlockingIOError:
             duplicate_event(config, args.config)
             raise
+        monitor_warnings: list[str] = []
         if config.mqtt_monitor.enabled:
             try:
                 stack.enter_context(LiveMonitor(config, args.config,
@@ -687,7 +762,8 @@ def cmd_prune(args) -> int:
                     started_at=getattr(args, "script_started_at", None)))
             except Exception as exc:
                 print(f"WARNING: live MQTT monitoring could not start: {exc}", file=sys.stderr)
-        return _with_logging(config, "prune", _run_locked)
+                monitor_warnings.append(f"live MQTT monitoring could not start: {exc}")
+        return _with_logging(config, "prune", _run_locked, initial_warnings=monitor_warnings)
 
 
 def cmd_restore(args) -> int:

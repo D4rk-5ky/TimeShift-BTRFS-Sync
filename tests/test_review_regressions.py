@@ -76,6 +76,8 @@ class TimeshiftListParsingTests(unittest.TestCase):
             retention=SimpleNamespace(
                 protected_snapshots=[], keep_latest=False, keep_latest_common_parent=False,
                 cleanup_ondemand=False, ondemand=10,
+                # This test is about tag parsing, so it uses the count-only rule.
+                timeshift_age_rule=False, keep_commented=False,
                 counts_by_tag=lambda: {"D": 2, "W": 0, "M": 0, "B": 0, "H": 0, "O": 10},
             ),
             manual_snapshot=SimpleNamespace(marker="ts-btrfs-sync", cleanup_enabled=True, retention_count=10),
@@ -175,7 +177,14 @@ class ReceivedPayloadVerificationTests(unittest.TestCase):
         send = SubvolumeMeta("@", "/cache/d/@", uuid="send-uuid", readonly=True)
         received = SubvolumeMeta("@", "/b/@", received_uuid="send-uuid", readonly=True)
         self.assertIsNone(_received_payload_problem(received, send))
-        self.assertIsNone(_received_payload_problem(received, None))
+
+    def test_unreadable_send_side_is_never_verified(self):
+        """0.2.20: without the send-side UUID the comparison cannot run, so the payload is not proven."""
+        received = SubvolumeMeta("@", "/b/@", received_uuid="send-uuid", readonly=True)
+        self.assertIn("could not be read", _received_payload_problem(received, None))
+        self.assertIn("ssh timeout", _received_payload_problem(received, None, send_error="send-side metadata could not be read: ssh timeout"))
+        no_uuid = SubvolumeMeta("@", "/cache/d/@", readonly=True)
+        self.assertIn("no readable UUID", _received_payload_problem(received, no_uuid))
 
 
 class NestedLocalIndexTests(unittest.TestCase):

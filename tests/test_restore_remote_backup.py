@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from timeshift_btrfs_sync.filesystem_identity import FilesystemIdentity
 from timeshift_btrfs_sync import restore
 from timeshift_btrfs_sync.commands import Completed
 from timeshift_btrfs_sync.config import load_config
@@ -280,10 +281,11 @@ class RemoteBackupRestoreTests(unittest.TestCase):
         config = self.make_config(Path("/tmp"))
         timeshift_runner = FakeRunner(ssh=False)
         inventory = restore.SourceInventory(
-            "",
+            "UUID   : 5a5a5a5a-1111-4222-8333-444444444444\n",
             restore.BtrfsIndex(config.source.snapshot_root, "local"),
             restore.BtrfsIndex(config.source.cache_root, "local"),
         )
+        inventory.snapshot_filesystem = FilesystemIdentity("btrfs", "5a5a5a5a-1111-4222-8333-444444444444")  # same session (0.2.20 UUID check)
         with (
             patch.object(restore, "build_source_inventory", return_value=inventory) as build_inventory,
             patch.object(restore, "_scan_snapshot_directories", return_value={}),

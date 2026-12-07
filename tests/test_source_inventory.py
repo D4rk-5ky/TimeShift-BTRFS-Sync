@@ -357,6 +357,18 @@ if __name__ == "__main__":
 BUSY = "Another instance of this application is running (PID=2784388)"
 
 
+def startup_reply(reply: Completed) -> Completed:
+    """Frame an inventory reply as the single SSH startup session of ``sync`` returns it."""
+
+    prefix = (
+        "TSBTRFS_CONNECTED\nTSBTRFS_STARTUP_CHECKS_BEGIN\t0\n"
+        "TSBTRFS_PATH_OK\tsource.snapshot_root\t/snapshots\tok\n"
+        "TSBTRFS_PATH_OK\tsource.cache_root\t/cache\tok\n"
+        "TSBTRFS_STARTUP_CHECKS_END\nTSBTRFS_STARTUP_INVENTORY_BEGIN\n"
+    )
+    return Completed(reply.returncode, prefix + reply.stdout, reply.stderr)
+
+
 def wait_inventory_reply(status: int, listing: str, *, rows=()) -> Completed:
     """Model the real remote inventory protocol with independently dated UUIDs."""
     text = "TSBTRFS_TIMESHIFT_BEGIN\nTSBTRFS_TIMESHIFT_STATUS\t" + str(status) + "\n" + listing + "\nTSBTRFS_TIMESHIFT_END\n"
@@ -546,9 +558,11 @@ class TimeshiftWaitTests(unittest.TestCase):
         new = "2026-10-12_13-00-00"
         source = FakeSource(Completed(0, "", ""))
         source.test = Mock()
+        # sync reads the source in its single SSH startup session; Timeshift is
+        # busy on the first attempt, so the whole session waits and is repeated.
         source.run = Mock(side_effect=[
-            wait_inventory_reply(1, BUSY, rows=((old, "hourly"),)),
-            wait_inventory_reply(0, f"{kept} D W M B refreshed\n{new} H new", rows=((kept, "daily weekly monthly boot"), (new, "hourly"))),
+            startup_reply(wait_inventory_reply(1, BUSY, rows=((old, "hourly"),))),
+            startup_reply(wait_inventory_reply(0, f"{kept} D W M B refreshed\n{new} H new", rows=((kept, "daily weekly monthly boot"), (new, "hourly")))),
         ])
         with tempfile.TemporaryDirectory() as tmp:
             config = load_config("timeshift_btrfs_sync/data/config.example.toml")

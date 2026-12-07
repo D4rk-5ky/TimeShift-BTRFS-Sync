@@ -1,6 +1,209 @@
 # Versioning
 
-Current source version: **0.2.15**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+Current source version: **0.2.21**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+
+## 0.2.21 — 2026-12-07
+
+Every date that has a copy in the send cache or the backup repository is now recorded in `state.json` until retention has removed it from both places. Retention decides over all of them, and by default follows Timeshift's own rule.
+
+- **New: tracked dates (state schema 4).** A date with a cache or backup copy that is not a proven pair is added to `state.json` under `tracked_dates`. This covers dates Timeshift has already deleted.
+  - Each record holds its tags, comment, creation time, where the tags came from, whether it is in the backup and/or the cache, and why it is not a proven pair.
+  - Tags come from Timeshift when it still lists the date, otherwise from the backup `info.json`, otherwise they are recorded as unknown.
+  - A newly tracked date is reported once as held back (exit code 4). A tracked date that is later transferred and proven moves to the normal snapshot list.
+  - The entry is removed only after its backup copy and its cache copy are both gone.
+  - `state.json` is still built only after the dates are checked against the Timeshift snapshot folder, the cache and the backup.
+- **New: retention covers tracked dates.** The prune plan now works over proven pairs and tracked dates together, by tag (O, H, D, W, M, B).
+  - Dates outside the rules are pruned at the end of the run from the backup and the cache, even if Timeshift still lists them. The app's counts may be larger or smaller than Timeshift's.
+  - The newest proven date and the latest common parent are chosen only from proven pairs, as before.
+  - A backup whose tags cannot be read (no Timeshift listing, unreadable `info.json`) is kept and reported as held back until its tags can be checked.
+  - A cache-only date that Timeshift no longer lists has no tag source; it is pruned.
+  - Timeshift's own snapshots are still never deleted, except O snapshots the app itself created (through `timeshift --delete`, as before).
+- **New: `retention.timeshift_age_rule` (default `true`).** For H, D, W and M, a snapshot loses a tag only while more than the configured count exist and it is older than that many hours, days, weeks or months. Age is measured from the current time, or from the newest snapshot name when the source clock is ahead. Boot stays count-only. With `false`, the plain newest-N count from 0.2.20 applies.
+- **New: `retention.keep_commented` (default `true`).** Like Timeshift, a snapshot with a comment keeps its tags and still counts toward the limits. The comment the app writes on its own on-demand snapshots does not protect them. A commented backup stays until its comment is cleared in Timeshift or it is deleted by hand.
+- **Fix:** the redundant-cache cleanup now treats tracked dates as protected, so it no longer removes a cache copy that retention still keeps.
+- **Docs:** README has a new "Tracked dates" section, a rewritten retention section (age rule, comment protection, tracked deletion) and config-reference rows for the two options. INSTALL notes schema 4. All config templates list the two options.
+- **Code:**
+  - `state`: `STATE_VERSION = 4`, `READABLE_STATE_VERSIONS = {3, 4}`, `TRACKED_DATE_KEYS`, `TRACKED_TAG_SOURCES`, `_validate_tracked_dates`.
+  - `retention`: `timeshift_level_survivors`, `retention_records`, `PrunePlan.delete_tracked`, `_delete_tracked_date`.
+  - `sync`: `_track_repository_dates`, `_repository_dates`.
+  - `config.RetentionConfig.timeshift_age_rule` and `keep_commented`.
+- **Tests:** new `tests/test_tracked_retention.py` (16 tests) covers:
+  - Timeshift's age rule and comment protection;
+  - plans over tracked dates;
+  - tracking from Timeshift, `info.json` and unknown tags;
+  - schema validation;
+  - deleting tracked dates from both places.
+
+  Older fakes set the two new options off where they test the plain count. Full suite: 749 passed, 7 skipped.
+- **Lab:** all 25 checks pass. Scenario 4 now cleans 0 snapshots instead of 1, because the lab's seeded snapshots carry comments ("daily", "weekly", "monthly") and are now protected. With `keep_commented = false` the same state gives the old result. The lab runs Timeshift 24.01.1 only. Tracked dates of Timeshift-deleted snapshots are covered by unit tests, not by the lab.
+- **Behaviour changes to be aware of:**
+  - Retention keeps more by default: snapshots younger than their count in units, and commented snapshots. Set both options to `false` for the 0.2.20 behaviour.
+  - Cache and backup dates that 0.2.20 skipped silently are now recorded, pruned when outside the rules, and reported once.
+  - `state.json` is written as version 4 on the first run. 0.2.20 and older cannot read version 4; keep a copy of `state.json` before upgrading if you may go back.
+
+## 0.2.20 — 2026-12-07
+
+No safety check is skipped any more because a value is unknown. Work that is deliberately left for a retry ends the run as "completed with warnings" (exit code 4) instead of a plain success.
+
+- **Fix (receive recorded without proof):** if reading the send side's metadata failed after a transfer, the Received UUID comparison was skipped and the payload was recorded as synced and verified. `state.json` then stored the destination's own Received UUID as the send UUID. Now:
+  - each side's metadata read is retried once;
+  - an unreadable send side, a missing send UUID or a mismatch means "not verified";
+  - the app then deletes that snapshot version's incomplete copy (cache, destination date, state entry), rebuilds the source lists and sends it again in the same run;
+  - a second unproven receive of the same payload stops the run, and nothing is recorded.
+- **Fix (Timeshift UUID check skipped):** reconciliation and deletion now require both the UUID `timeshift --list` reports and the `snapshot_root` filesystem UUID, and they must be equal.
+  - Checked in the Timeshift source of 24.01.1 (Ubuntu 24.04), 24.06.6 (Debian 13), 25.07.7, 25.12.4 and 26.11.2 (Linux Mint 22.x, Mint 27 and LMDE 7). Every one prints `UUID   : <uuid>` (label not translated) whenever it has a snapshot device; with an encrypted disk it is the unlocked Btrfs filesystem. It prints no UUID line only when the device is "Not Selected" or unavailable.
+  - A missing or unreadable UUID on either side is now an error, as a mismatch already was; 0.2.19 only printed a note.
+  - The same check now runs before `restore` changes anything, and `list-snapshots` marks the Timeshift table incomplete when it fails.
+- **Fix (state.json rebuild):** when Timeshift still lists a backup date that `state.json` lacks, its original must be readable (one retry) and the cache's Parent UUID must equal it. Before, an unreadable original was replaced by the cache alone. A date that cannot be proven is not added, and is reported as held back unless the same run then transfers it completely.
+- **Fix (restore):** the check that each writable restored payload comes from its hidden received copy was skipped when either UUID could not be read; it now stops the restore. Every stopped restore prints a `RESTORE STOPPED` report:
+  - the error;
+  - how many backup snapshots were received into the hidden chain;
+  - how many writable copies were staged and committed;
+  - whether the rollback removed everything this attempt created, or which leftovers need manual cleanup;
+  - the pre-restore safety snapshot, when one was made.
+- **Fix (manual snapshot):** a successful `timeshift --create` followed by no new snapshot was a warning. Now:
+  - the new snapshot must appear with tag O and the app's comment;
+  - the app checks up to 4 times, 30 s apart, each read waiting while Timeshift is busy;
+  - if it never appears, the run fails before anything is sent.
+  - Timeshift's `--create` is synchronous in every release checked. Timeshift 26.11's "snapshots are currently paused" refusal is reported as its own error.
+- **New: completed with warnings.** Exit code 4; mail subject `WARNING`; MQTT `state: warning` with a `warnings` list; live MQTT monitoring `status: warning` and event `completed_with_warnings`. A final `COMPLETED WITH WARNINGS` block lists every held-back item in the terminal, `.log`, `.succes` and mail. Held back are:
+  - retention dates outside the rules that could not be deleted (or proven safe to delete);
+  - untracked cache/backup dates that could not be removed;
+  - backup dates `state.json` lacks that could not be proven;
+  - failed mail/MQTT notifications and live monitoring that could not run.
+- **New: failed notifications are cross-reported.** A failed channel is written to the terminal and the run log (`.log`/`.err`), and reported through the other channel: mail carries an MQTT failure (`notification_errors`), and a mail failure is published once more on MQTT. Warnings are sent when either `notify_on_success` or `notify_on_failure` is on.
+- **Docs:** README explains exit codes, what retention keeps (per-tag counts, the latest common parent and why, protected and O snapshots), how that differs from Timeshift's own rule (count and age, never untagging commented snapshots, never deleting O), and every reason a deletion is kept for retry.
+- **Code:**
+  - New module `run_status.py`: `WARNING_EXIT_CODE`, `reset`, `held_back` (with `key`), `resolve`, `collected`, `format_block`.
+  - `filesystem_identity.timeshift_filesystem_uuid` and `require_timeshift_filesystem_match` (used by reconciliation, restore and listing).
+  - `sync`: `_read_meta_with_one_retry`, `RECEIVE_VERIFY_ATTEMPTS`, `restart_snapshot_version` (shared with source-change recovery), `recover_from_unverified_receive`, `MANUAL_SNAPSHOT_VERIFY_CHECKS`/`_WAIT_SECONDS`, `_new_manual_snapshot_names`.
+  - `timeshift.TimeshiftSnapshotsPausedError`.
+  - `restore._print_restore_stop_report`.
+  - `cli._notification_wanted`, `_report_notification_failure`; `_send_notifications` returns failed channels; `_with_logging(initial_warnings=...)`.
+  - `mail._held_back_lines`.
+  - `retention.PruneResult.redundant_*_blocked_items`.
+- **Tests:** new `tests/test_fail_closed_regressions.py` (26 tests). It drives the real `sync_once` for:
+  - an unproven receive retried once and recorded only when proven;
+  - a second unproven receive stopping the run;
+  - a missing manual snapshot failing the run, and one appearing on a later check being confirmed.
+
+  It also covers the Timeshift UUID formats, restore refusing before any change, state-rebuild proof, the restore stop report, retention held back, warning exit code and notifications, mail subject/body, live monitor status, and resolved held-back items. Existing test fakes now print a real Timeshift `UUID :` line; `test_review_regressions` now requires an unreadable send side to be "not verified".
+- **Lab:** new scenario 6d: a dry-run `prune` with MQTT pointed at a closed port must exit 4 with the failed channel named (25 checks). The first lab run of this version found a false warning: after SIGTERM, the interrupted date could not be adopted into `state.json`, but the same run transferred it completely. Such items are now withdrawn when the date completes. All 25 checks pass, and no lab run prints "completed with warnings" except 6d.
+- **Behaviour changes to be aware of:**
+  - A sync or prune whose Timeshift reports no UUID, or whose `snapshot_root` UUID cannot be read, now stops instead of continuing without the check.
+  - Runs that used to end with 0 while leaving retention work for retry now end with 4.
+  - Schedulers that treat any non-zero exit as failed will show those runs.
+- Compatibility: no configuration key, default or state format changed.
+
+## 0.2.19 — 2026-12-06
+
+`list-snapshots` now reads the Timeshift machine in one SSH session instead of nine, and the Timeshift filesystem-UUID safety check works when `snapshot_root` is not a mountpoint.
+
+- Fix (safety check silently skipped): the Timeshift-vs-`snapshot_root` filesystem UUID check before reconciliation and deletion read the UUID with `btrfs filesystem show <snapshot_root>`. That command accepts only a mountpoint (or device). On a folder or subvolume below the mountpoint, the usual layout, it fails with "not a valid btrfs filesystem", and the check was then skipped without a message. The UUID now comes from `findmnt --target` (no sudo), which works for any path. Only when `findmnt` gives no UUID does the app ask `btrfs filesystem show`, and then for the mountpoint `findmnt` found. If neither gives a UUID, the run prints that the check was skipped.
+- Behaviour change that follows from the fix: a real mismatch between Timeshift's device UUID and the filesystem of `snapshot_root` now stops reconciliation and deletion, as documented, also for setups where the check used to be skipped. In the lab, Timeshift and `findmnt` report the same UUID.
+- Change: the source inventory session (the `sync` startup session and every re-read) now also reads the snapshot root's filesystem identity. Reconciliation no longer opens a separate SSH session for `btrfs filesystem show`.
+- Change: `list-snapshots` reads each host in one session:
+  - **Timeshift machine:** `timeshift --list`; then for `snapshot_root` its direct-children and read-only lists, the filesystem identity, the whole-filesystem tree and read-only lists, the directory scan and `df`; then the same for `cache_root`, which reuses the whole-filesystem lists (same filesystem).
+  - **Backup repository host:** its own single session.
+  - Follow-up reads run only for what a session could not settle: `info.json` of dates neither Timeshift nor the scan covered, payloads missing from the listing, a cache on another filesystem (one extra read of its own tree, never per date), or a failed `df`.
+  - A lost session marks every section of that host incomplete, with the SSH error; the other host's table is unaffected.
+- Fix: the cache `info.json` read always failed (app-created caches hold only payload subvolumes) and cost one SSH session. The directory scan already checks for that file, so dates it covered are no longer read again.
+- Fix: `df` prints `-` as type and device for a Btrfs subvolume that is not a mountpoint (send cache, backup `snapshots`). That made the listing fall back to a sudo `btrfs filesystem usage` (one more SSH session) and show an unavailable mountpoint. `findmnt` now supplies type, mountpoint and device, and df's correct size figures are kept. The usage reader remains the fallback when df fails or nothing can name the filesystem.
+- Measured with the real Timeshift lab over SSH (5 snapshots; SSH sessions, then `sudo` on the Timeshift machine / backup host):
+
+| Step | 0.2.18 | 0.2.19 |
+|---|---|---|
+| `sync`, nothing new | 2; 9 / 9 | 1; 8 / 9 |
+| `sync`, one new date | 8; 26 / 15 | 7; 25 / 15 |
+| `list-snapshots` | 9; 12 / 6 | 1; 7 / 4 |
+| `prune`, deletes 2 dates | 10; 29 / 25 | 9; 28 / 24 |
+| `sync`, first full sync of 5 dates | 31; 96 / 44 | 31; 96 / 44 |
+
+- Code:
+  - New module `filesystem_identity.py`: `FILESYSTEM_IDENTITY_SCRIPT`, `FilesystemIdentity`, `filesystem_identity_command`, `parse_filesystem_identity`.
+  - `inventory.SourceInventory.snapshot_filesystem`; `_remote_source_inventory_script` adds the identity block; `_extract_filesystem_identity_block`.
+  - `reconciliation.refresh_repository_indexes` uses the inventory's identity (or one findmnt read) and reports a skipped check.
+  - `listing`: `_run_batched_commands(max_script_bytes, partial)`, `_run_keyed`, `_repository_commands`, `_section_commands`, `_read_section`, `COMBINED_READ_SCRIPT_BYTES`; `_discover_repository(reads, shared_tree)`; `_collect_section(reads, shared_tree, space_reads)`; `_filesystem_space(result)`, `_scan_unprivileged(result)`, `_space_with_btrfs_fallback(identity, df_result)`; `_read_listing_metadata` skips dates the scan already tried. Removed `_filesystem_identity` (Btrfs `filesystem show` parser).
+  - `restore.snapshot_scan_script` / `parse_snapshot_scan` (split from `_scan_snapshot_directories`, which behaves as before).
+- Tests: new `tests/test_listing_one_session.py` runs the real combined script against logging fake `sudo`/`btrfs`/`findmnt`/`df`/`timeshift` tools (one session per host, no `filesystem show`/`usage`, no per-date read, findmnt fills df's `-`, UUID mismatch reported, missing findmnt UUID uses the mountpoint, cache on another filesystem, lost session). `InventoryFilesystemIdentityTests` covers the reconciliation check (no read when the inventory carries the identity, mismatch refuses, unknown UUID is reported). Updated fakes in existing listing tests for the new keyword arguments and the findmnt identity read.
+- Lab: scenario 6b now requires one SSH session for a `sync` with nothing new and that the UUID check is not skipped; new scenario 6c checks that `list-snapshots` uses one SSH session, three complete tables, no `filesystem usage`/`show` and no per-date read (24 checks).
+- Requirements: util-linux `findmnt` on each inspected host (standard on Linux; no sudo rule needed). Without it the app falls back to the previous Btrfs readers.
+- Compatibility: no command, flag, configuration key, default or state format changed.
+
+## 0.2.18 — 2026-12-06
+
+- Fix (since 0.2.16): when reconciliation reused the source inventory's send-cache index, it kept the cache root's own metadata out of that index, as scoped discovery returns it. The send-cache step then could not find the root and opened one extra SSH session only to run `btrfs subvolume show <cache_root>` again, once in every run that had new data. The reused index now keeps the root's metadata aside (`BtrfsIndex.root_meta`), and the send-cache step uses it. Found in the ordered 0.2.17 trace; a `sync` with one new date drops from 9 to 8 SSH sessions.
+- Tests: `ReconciliationReuseTests` now also checks that the reused cache index keeps its root and that ensuring the cache root runs no command (fails on 0.2.16 and 0.2.17).
+- Compatibility: no command, flag, configuration key, default or state format changed.
+
+## 0.2.17 — 2026-12-06
+
+A `sync` in SSH mode now starts with one SSH session instead of three.
+
+- Change: the connection test (`printf connected`), the source path preflight and the first source inventory were three separate SSH sessions at the start of every `sync`. They now run in one session, at the same point as the old connection test, so the source is still verified before anything is prepared on the backup side. The session:
+  1. Prints a fixed marker first. If the marker is missing, SSH did not connect. If text comes before it, a login banner or shell startup file is polluting output, which is reported, like the old test did.
+  2. Runs the unchanged source path checks, which may create a missing `cache_root` in a real run.
+  3. Reads the inventory only when every source check passed.
+  
+  Every check and error message is kept. `test-source` and `preflight` still run their checks on their own, and local mode is unchanged.
+- Measured with the real Timeshift lab over SSH, 5 snapshots (SSH sessions; `sudo` counts unchanged):
+
+| Step | 0.2.16 | 0.2.17 |
+|---|---|---|
+| `sync`, first full sync of 5 dates | 33 | 31 |
+| `sync`, one new date | 11 | 9 |
+| `sync`, nothing new | 4 | 2 |
+
+- Code:
+  - `preflight.source_path_check_script` / `parse_source_path_checks` (split from `_source_path_checks`).
+  - `check_required_sync_paths(source_results=…)`.
+  - `inventory.build_source_inventory_with_startup_checks`, `SourceStartupRead`, `_source_startup_script`, and `_parse_remote_source_inventory`, split out of the inventory builder.
+  - `sync_once` uses the startup session in SSH mode and reuses its inventory as the run's first inventory.
+- Integration lab fix (from 0.2.16): running setup a second time on the same lab folder failed. The command-count scenario leaves a `run/bin` folder, and setup's file-only `rm -f` could not remove it. Setup now clears its own generated folders, with a `${var:?}` guard. The command-count scenario now allows at most 3 SSH sessions for a `sync` with nothing new.
+- Tests:
+  - New `tests/test_startup_session.py` (5 tests, all failing on 0.2.16). It runs the real combined script through `sh` behind a fake SSH source with fake `btrfs` and `timeshift`, and covers:
+    - one session for connection, path checks and inventory;
+    - no inventory read after a failed path check;
+    - a login banner is reported;
+    - an SSH failure keeps its exit code;
+    - `sync` never calls the separate connection test and passes the session's path results to the preflight.
+  - Updated: the Timeshift busy-wait `sync` test now frames its fake replies as the startup session; the whole session still waits and is repeated.
+- Compatibility: no command, flag, configuration key, default or state format changed.
+
+## 0.2.16 — 2026-12-06
+
+Command-count release. Reading what exists no longer sends one command per snapshot date. Each root is read with a fixed number of commands, as originally intended.
+
+- Regression fix (introduced in 0.2.12): to see payloads nested in date subvolumes, the local index builder ran two extra `btrfs subvolume list -o` calls for **every date**, on every index rebuild. This produced the long runs of `list -u -q -R -o …/snapshots/<date>` and `list -r -o …/snapshots/<date>` `sudo` lines.
+  - The SSH inventory listed the send cache only one level deep, so `cache_ops` then probed each date separately.
+  - `listing.py` had its own per-date loop.
+  - All three now use one whole-filesystem `btrfs subvolume list -p` and one `btrfs subvolume list -r`. Nested subvolumes are mapped through their parent's subvolume ID and printed path, verified against real btrfs-progs 6.6 output.
+  - A listing is applied only when IDs and UUIDs match. Anything it cannot prove falls back to the scoped per-date listing for that date only.
+  - The snapshot root and the send cache share one listing, because they are on one filesystem.
+- Restore planning: the directory scan ran `sudo test`, `sudo ls` and `sudo base64` for every date folder and every entry, about 400 `sudo` lines per machine for 26 snapshots. Readable folders and `info.json` are now read directly. The privilege prefix is used only for an item that refuses this account, one call each.
+- No repeated reads within a run:
+  - Reconciliation reuses the source inventory's and the run's destination indexes when they are complete, reading only the filesystem identity again.
+  - A send-cache date created in this run, or proven by the listing, skips the scoped per-date probe.
+  - Creating a send-cache date subvolume is one endpoint call instead of three.
+- Deletion: over SSH, the shared tree-deletion engine now reads a tree in one call (existence, physical paths, `show`, parent graph, entries), deletes in one call and verifies in one call. That replaces about 9 SSH sessions per date. Native ID-based cache deletion keeps its exact previous reads.
+- Measured on the real Timeshift lab over SSH with 26 snapshots (SSH sessions; `sudo` on backup host / Timeshift machine):
+
+| Step | 0.2.15 | 0.2.16 |
+|---|---|---|
+| `sync`, nothing new | 6; 115 / 67 | 4; 9 / 9 |
+| `sync`, one new date | 17; 117 / 88 | 11; 15 / 27 |
+| `prune`, nothing to delete | 4; 59 / 65 | 2; 9 / 7 |
+| `list-snapshots` | 10; 56 / 60 | 9; 6 / 12 |
+| `restore` planning (dry-run) | 5; 421 / 376 | 5; 4 / 9 |
+| each date deleted by `prune` | about 9; 7 / 7 | 3; 6 / 6 |
+
+  With 56 snapshots, the 0.2.16 numbers for `sync`, `list-snapshots` and restore planning were identical to those with 26.
+- Tests:
+  - New `tests/test_command_count_regressions.py` (14 tests; 13 fail on 0.2.15, and one runs only as a non-root user) uses real btrfs-progs output as fixtures. It covers a fixed command count for 3 versus 60 dates, the fallback, refusal of a listing from another filesystem, the one-session inventory script with a shared listing, one-batch repository discovery, restore scans without `sudo` on readable trees, one-call cache date creation and the probe skip, index reuse in reconciliation, and the real probe script run behind a remote-looking endpoint.
+  - Updated as fallback tests: two listing tests (their fake now fails the new tree listing), one scanner text assertion, and the 0.2.15 remote-symlink tests (resolution now shares the single probe call).
+  - Integration lab: a new scenario counts real commands during a `sync` with nothing new and fails on any command that names a date. Setup adds a lab-only `sudo` log inside the virtual system for this.
+- Documentation: README section on reading snapshot folders, restore permission wording, integration README, code map.
+- Compatibility: no command, flag, configuration key, default or state format changed. Per-date work for new dates (cache snapshot, send/receive, verification, one combined source re-read per completed date) is unchanged by design.
 
 ## 0.2.15 — 2026-12-06
 

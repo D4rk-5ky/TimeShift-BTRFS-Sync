@@ -201,7 +201,7 @@ class RestoreTopologyRegressionTests(unittest.TestCase):
         self.assertEqual(records, {})
         script = endpoint.script
         self.assertIn('run_privileged test -d "$root"', script)
-        self.assertIn('run_privileged ls -1A -- "$root"', script)
+        self.assertIn('run_privileged ls -1A -- "$1"', script)
         self.assertIn('run_privileged base64 -w 0 -- "$info_path"', script)
         self.assertNotIn("sudo -n sh", script)
         self.assertNotIn("sudo -n bash", script)

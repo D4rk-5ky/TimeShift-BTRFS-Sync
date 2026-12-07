@@ -22,7 +22,19 @@ SEND_PATH_KIND_TIMESHIFT_ORIGINAL_READONLY = "timeshift-original-readonly"
 #                             selected by send_path_kind
 #   parent_source_path     -> the corresponding source root selected by
 #                             parent_source_path_kind
-STATE_VERSION = 3
+STATE_VERSION = 4
+# Version 3 files are read and written back as version 4 on the next save; the
+# only difference is the optional "tracked_dates" map.
+READABLE_STATE_VERSIONS = {3, 4}
+
+# tracked_dates: every date that exists in the send cache or the backup
+# repository but is not a proven pair in "snapshots" (for example a backup date
+# whose Timeshift original and cache are gone, or a cache date without a
+# backup copy). Retention keeps or prunes it like any other date, using its
+# tags; it is never used as an incremental parent or as proof of a backup.
+# It leaves state.json only after it is gone from both places.
+TRACKED_TAG_SOURCES = {"timeshift", "backup info.json", "unknown"}
+TRACKED_DATE_KEYS = {"name", "tags", "comment", "created", "tags_source", "in_backup", "in_cache", "reason"}
 
 
 def empty_state() -> dict[str, Any]:
@@ -201,7 +213,7 @@ def resolve_state_send_path(
     )
 
 
-STATE_ROOT_KEYS = {"version", "snapshots"}
+STATE_ROOT_KEYS = {"version", "snapshots", "tracked_dates"}
 STATE_SNAPSHOT_KEYS = {"name", "tags", "comment", "created", "path", "subvolumes"}
 STATE_SUBVOLUME_KEYS = {
     "status", "name", "source_path", "send_path", "send_path_kind",
@@ -220,8 +232,9 @@ def validate_state_document(data: dict[str, Any]) -> None:
     """Validate the complete current state schema before any workflow uses it."""
 
     _reject_unknown_state_keys(data, STATE_ROOT_KEYS, "root")
-    if data.get("version") != STATE_VERSION:
-        raise ValueError(f"state.json version must be {STATE_VERSION}")
+    if data.get("version") not in READABLE_STATE_VERSIONS:
+        raise ValueError(f"state.json version must be {STATE_VERSION} (version 3 is upgraded)")
+    _validate_tracked_dates(data.get("tracked_dates", {}), data.get("snapshots"))
     snapshots = data.get("snapshots")
     if not isinstance(snapshots, dict):
         raise ValueError("state.json snapshots must be an object")
@@ -294,8 +307,45 @@ def validate_state_document(data: dict[str, Any]) -> None:
                     raise ValueError(f"state.json {snapshot_name}/{subvolume_name} has invalid parent_source_path_kind")
 
 
+def _validate_tracked_dates(tracked: Any, snapshots: Any) -> None:
+    """Validate the optional tracked_dates map (see TRACKED_TAG_SOURCES above)."""
+
+    from .timeshift import SNAPSHOT_RE
+
+    if not isinstance(tracked, dict):
+        raise ValueError("state.json tracked_dates must be an object")
+    for name, record in tracked.items():
+        if not isinstance(name, str) or not SNAPSHOT_RE.fullmatch(name):
+            raise ValueError(f"state.json tracked_dates has an invalid date name: {name!r}")
+        if isinstance(snapshots, dict) and name in snapshots:
+            raise ValueError(f"state.json date {name} is both a proven pair and a tracked date")
+        if not isinstance(record, dict):
+            raise ValueError(f"state.json tracked date {name} must be an object")
+        _reject_unknown_state_keys(record, TRACKED_DATE_KEYS, f"tracked date {name}")
+        if record.get("name") != name:
+            raise ValueError(f"state.json tracked date {name} has a mismatching name field")
+        tags = record.get("tags")
+        if not isinstance(tags, list) or not all(isinstance(tag, str) and tag for tag in tags):
+            raise ValueError(f"state.json tracked date {name} tags must be non-empty strings")
+        for field_name in ("comment", "created"):
+            if record.get(field_name) is not None and not isinstance(record.get(field_name), str):
+                raise ValueError(f"state.json tracked date {name} {field_name} must be text or null")
+        if record.get("tags_source") not in TRACKED_TAG_SOURCES:
+            raise ValueError(f"state.json tracked date {name} has an invalid tags_source")
+        if not isinstance(record.get("in_backup"), bool) or not isinstance(record.get("in_cache"), bool):
+            raise ValueError(f"state.json tracked date {name} in_backup/in_cache must be true or false")
+        if not (record["in_backup"] or record["in_cache"]):
+            raise ValueError(f"state.json tracked date {name} must exist in the backup or the cache")
+        if not isinstance(record.get("reason"), str):
+            raise ValueError(f"state.json tracked date {name} reason must be text")
+
+
 def load_state(path: Path) -> dict[str, Any]:
-    """Load and validate the current state document, or return an empty one when absent."""
+    """Load and validate the current state document, or return an empty one when absent.
+
+    A version 3 document is upgraded in memory to version 4 (it simply has no
+    tracked dates yet) and written as version 4 on the next save.
+    """
 
     if not path.exists():
         return empty_state()
@@ -304,6 +354,7 @@ def load_state(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError("state.json must contain an object")
     validate_state_document(data)
+    data["version"] = STATE_VERSION
     return data
 
 def _fsync_directory(directory: Path) -> None:
@@ -425,6 +476,9 @@ def mark_subvolume_synced(
     path uses the same rule and records ``parent_source_path_kind`` explicitly.
     UUID fields remain the authority that proves identity after a root is moved.
     """
+
+    # The date becomes a proven record now; it is no longer a tracked date.
+    state.get("tracked_dates", {}).pop(snapshot.name, None)
 
     snapshots = state.setdefault("snapshots", {})
     snap_state = snapshots.setdefault(
