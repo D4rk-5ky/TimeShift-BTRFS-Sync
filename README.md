@@ -29,7 +29,7 @@ You are responsible for reviewing the code, testing it in a safe environment, ma
 
 ## Choose the current source application
 
-This source release is **0.2.21**. With Python **3.11 or newer**, run the normal Python script from the extracted project root:
+This source release is **0.2.22**. With Python **3.11 or newer**, run the normal Python script from the extracted project root:
 
 ```bash
 python3 timeshift_btrfs_sync.py --version

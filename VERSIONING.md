@@ -1,6 +1,17 @@
 # Versioning
 
-Current source version: **0.2.21**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+Current source version: **0.2.22**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+
+## 0.2.22 — 2026-12-07
+
+- **Change (`.gitignore`):** Git now tracks the folder-style launcher `dist/ts-btrfs/ts-btrfs`, so it can be committed and uploaded. Everything else under `dist/` stays ignored:
+  - the `_internal/` runtime next to the launcher;
+  - the one-file build `dist/ts-btrfs`;
+  - any other build output.
+- Git cannot re-include a file inside an ignored folder, so `dist/` became `dist/*`, `!dist/ts-btrfs/`, `dist/ts-btrfs/*`, `!dist/ts-btrfs/ts-btrfs`.
+- **Docs:** INSTALL says which build file Git tracks. The launcher does not run without its `_internal/` folder, so a checkout that holds only the launcher must be rebuilt before use.
+- **Tests:** the hygiene test now expects `dist/*` and the four rules in order. A new test runs `git check-ignore` against the real `.gitignore` in a temporary repository; it is skipped when Git is not installed. Both new tests fail against the old `dist/` rule. Full suite: 751 passed, 7 skipped.
+- Compatibility: no code, configuration or state change. The release ZIP still contains no prebuilt executable.
 
 ## 0.2.21 — 2026-12-07
 

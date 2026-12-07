@@ -4,6 +4,9 @@ import ast
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
+import tempfile
 import tomllib
 import unittest
 
@@ -55,7 +58,7 @@ class ReleaseHygieneTests(unittest.TestCase):
         with (PROJECT_ROOT / "pyproject.toml").open("rb") as handle:
             pyproject = tomllib.load(handle)
         self.assertEqual(pyproject["project"]["version"], __version__)
-        self.assertEqual(__version__, "0.2.21")
+        self.assertEqual(__version__, "0.2.22")
 
     def test_readme_documents_every_cli_command(self) -> None:
         readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
@@ -167,9 +170,39 @@ class PrivacyRegressionTests(unittest.TestCase):
     def test_gitignore_covers_secrets_runtime_and_build_outputs(self) -> None:
         lines = set((PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines())
         for pattern in (".env", "*.pem", "*.key", "id_ed25519*", "*.password", "state.json", "*.pid",
-                        "*.lock", "*.log", ".venv/", "dist/", "*.zip", ".idea/", ".vscode/"):
+                        "*.lock", "*.log", ".venv/", "dist/*", "*.zip", ".idea/", ".vscode/"):
             with self.subTest(pattern=pattern):
                 self.assertIn(pattern, lines)
+
+    def test_gitignore_tracks_only_the_folder_mode_launcher_under_dist(self) -> None:
+        lines = (PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        self.assertNotIn("dist/", lines, "an ignored dist/ folder cannot re-include the launcher")
+        expected = ["dist/*", "!dist/ts-btrfs/", "dist/ts-btrfs/*", "!dist/ts-btrfs/ts-btrfs"]
+        positions = [lines.index(pattern) for pattern in expected]
+        self.assertEqual(positions, sorted(positions), "the dist exceptions must follow their ignore rules")
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_git_tracks_the_launcher_and_ignores_the_rest_of_dist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copyfile(PROJECT_ROOT / ".gitignore", root / ".gitignore")
+            env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+            subprocess.run(["git", "init", "-q", str(root)], check=True, env=env)
+            for rel in ("dist/ts-btrfs/ts-btrfs", "dist/ts-btrfs/_internal/libpython.so",
+                        "dist/ts-btrfs/_internal/base_library.zip", "dist/ts-btrfs-onefile", "dist/other/tool"):
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_bytes(b"x")
+
+            def ignored(rel: str) -> bool:
+                result = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", "--no-index", rel], env=env)
+                self.assertIn(result.returncode, (0, 1))
+                return result.returncode == 0
+
+            self.assertFalse(ignored("dist/ts-btrfs/ts-btrfs"))
+            for rel in ("dist/ts-btrfs/_internal/libpython.so", "dist/ts-btrfs/_internal/base_library.zip",
+                        "dist/ts-btrfs-onefile", "dist/other/tool"):
+                with self.subTest(path=rel):
+                    self.assertTrue(ignored(rel))
 
     def test_queue_example_contains_only_placeholders(self) -> None:
         text = QUEUE_EXAMPLE.read_text(encoding="utf-8")
