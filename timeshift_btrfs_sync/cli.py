@@ -141,15 +141,34 @@ def _notification_wanted(channel_config, state: str) -> bool:
 
 
 def _report_notification_failure(message: str) -> None:
-    """Put a failed notification on the terminal and in the run log (.log and .err)."""
+    """Put a failed notification on the terminal and once each in .err and .log.
 
-    print(f"WARNING: {message}", file=sys.stderr)
+    The terminal line bypasses the stderr tee; going through it as well as
+    ``logger.err`` wrote the line to .err twice and never to .log.
+    """
+
+    line = f"WARNING: {message}"
     logger = get_logger()
-    if logger is not None:
-        try:
-            logger.err(f"WARNING: {message}")
-        except Exception:
-            pass  # The terminal line above already carries it.
+    if logger is None:
+        print(line, file=sys.stderr)
+        return
+    stream = getattr(sys.stderr, "_wrapped", sys.stderr)  # the terminal behind the .err tee
+    stream.write(line + "\n")
+    stream.flush()
+    try:
+        logger.err(line)
+        logger.info(line)
+    except Exception:
+        pass  # The terminal line above already carries it.
+
+
+def _with_warning_block(text: str, items: list[str]) -> str:
+    """Return ``text`` followed by the COMPLETED WITH WARNINGS block for ``items``."""
+
+    block = run_status.format_block(items)
+    if not block:
+        return text
+    return (text.rstrip("\n") + "\n\n" + block + "\n").lstrip("\n")
 
 
 def _send_notifications(
@@ -332,10 +351,9 @@ def _with_logging(
             held_back = run_status.collected()
             if result == 0 and held_back:
                 result = run_status.WARNING_EXIT_CODE
-            warning_block = run_status.format_block(held_back)
-            if warning_block:
-                summary_text = (summary_text.rstrip("\n") + "\n\n" + warning_block + "\n").lstrip("\n")
-                mail_summary_text = (mail_summary_text.rstrip("\n") + "\n\n" + warning_block + "\n").lstrip("\n")
+            base_summary_text, base_mail_summary_text = summary_text, mail_summary_text
+            summary_text = _with_warning_block(base_summary_text, held_back)
+            mail_summary_text = _with_warning_block(base_mail_summary_text, held_back)
             _stage(summary_text, mail_text=mail_summary_text)
             state = "success" if result == 0 else ("warning" if result == run_status.WARNING_EXIT_CODE else "failure")
             notification_failures = _send_notifications(
@@ -347,10 +365,15 @@ def _with_logging(
                 state=state,
                 warnings=held_back,
             )
-            if notification_failures and result == 0:
-                result = run_status.WARNING_EXIT_CODE
-                summary_text = (summary_text.rstrip("\n") + "\n\n"
-                                + run_status.format_block(notification_failures) + "\n").lstrip("\n")
+            if notification_failures:
+                # A failed notification is held back like any other item, also
+                # when the run already ends with warnings: one block lists all.
+                if result == 0:
+                    result = run_status.WARNING_EXIT_CODE
+                all_items = held_back + notification_failures
+                summary_text = _with_warning_block(base_summary_text, all_items)
+                mail_summary_text = _with_warning_block(base_mail_summary_text, all_items)
+                _stage(summary_text, mail_text=mail_summary_text)
             _emit_terminal(summary_text)
             if not summary_text and (held_back or notification_failures):
                 print(run_status.format_block(held_back + notification_failures), file=sys.stderr)

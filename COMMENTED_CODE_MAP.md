@@ -1,4 +1,4 @@
-# Commented code map — TimeShift-BTRFS-Sync 0.2.22
+# Commented code map — TimeShift-BTRFS-Sync 0.2.23
 
 This file explains every Python class, function, method and nested callback in the current project, plus application commands and supplied shell/integration commands. Line numbers refer to this release. COMMENTED_CODE_MAP.md is the canonical code map; VERSIONING.md is the canonical version ledger. Only these capitalized files are maintained; there are no lowercase copies.
 
@@ -1472,6 +1472,80 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 
 - `DurabilityAndLockTests.test_failed_lock_acquisition_closes_its_file_handle` (function/method, line 292): A failed lock acquisition leaves no open handle.
 
+## `tests/test_run_report_regressions.py`
+
+**Role:** Regression tests for 0.2.23, from a real run that ended "completed with warnings" with 26 held-back items.
+
+**Why:** Keeps the four fixes in place: withdrawn tracked-date warnings, the backup plan governing the app's own Timeshift snapshots, complete notification-failure reporting, and short `.log` command output, plus the default mail attachment cap. Twelve of the tests fail on 0.2.22.
+
+- `TrackedWarningWithdrawnTests` (class, line 41): A "now tracked" warning and a same-run deletion of that date.
+
+- `TrackedWarningWithdrawnTests.setUp` (function/method, line 42): Reset held-back items.
+
+- `TrackedWarningWithdrawnTests._prune_tracked` (function/method, line 45): Run `prune` on one cache-only tracked date whose cache deletion succeeds or fails.
+
+- `TrackedWarningWithdrawnTests.test_warning_is_withdrawn_when_the_date_is_pruned_in_the_same_run` (function/method, line 60): Regression assertion: no held-back item remains after the date is pruned.
+
+- `TrackedWarningWithdrawnTests.test_warning_stays_when_the_date_could_not_be_pruned` (function/method, line 64): Regression assertion: the warning stays, next to the retry item, when deletion fails.
+
+- `_snap` (function/method, line 71): Build a Timeshift snapshot, app-created or not.
+
+- `_entry` (function/method, line 76): Build a proven state entry with given tags and comment.
+
+- `BackupPlanGovernsAppSnapshotTests` (class, line 83): The reported case: Timeshift holds exactly `hourly` H tags, the backup holds more.
+
+- `BackupPlanGovernsAppSnapshotTests.setUp` (function/method, line 86): Three H snapshots in Timeshift; the backup also has two hourly dates Timeshift already removed.
+
+- `BackupPlanGovernsAppSnapshotTests.test_the_two_plans_disagree_exactly_as_in_the_report` (function/method, line 105): Regression assertion: the backup plan deletes the oldest app snapshot and a plan from Timeshift's list keeps it.
+
+- `BackupPlanGovernsAppSnapshotTests.test_backup_plan_makes_the_app_snapshot_a_timeshift_delete_candidate` (function/method, line 111): Regression assertion: with `state` and `backup_plan`, it is the one source candidate.
+
+- `BackupPlanGovernsAppSnapshotTests.test_complete_backup_proof_is_still_required` (function/method, line 117): Regression assertion: authorized with a complete backup, refused when its backup payloads are missing.
+
+- `BackupPlanGovernsAppSnapshotTests.test_a_date_the_backup_plan_keeps_is_never_a_candidate` (function/method, line 129): Regression assertion: a plan that keeps every date yields no candidate.
+
+- `BackupPlanGovernsAppSnapshotTests.test_dates_the_backup_does_not_know_still_follow_timeshifts_list` (function/method, line 134): Regression assertion: a legacy source-only app snapshot is still a candidate; a tracked one is not.
+
+- `BackupPlanGovernsAppSnapshotTests.test_prune_authorizes_and_deletes_the_app_snapshot` (function/method, line 144): Regression assertion: `prune` passes the app snapshot to deletion with `timeshift --delete` authorized and holds nothing back.
+
+- `BackupPlanGovernsAppSnapshotTests.test_prune_authorizes_and_deletes_the_app_snapshot.item` (function/method, line 147): Record which names each prune item was allowed to delete in Timeshift.
+
+- `NotificationFailureReportTests` (class, line 164): Failed mail reporting through `_with_logging` with real run logs.
+
+- `NotificationFailureReportTests.setUp` (function/method, line 165): Template config with mail on and a temporary `log_dir`.
+
+- `NotificationFailureReportTests.tearDown` (function/method, line 177): Remove the temporary log directory.
+
+- `NotificationFailureReportTests._run` (function/method, line 180): Run `_with_logging` with a mail transport that refuses the message; return exit code, terminal output and the run's files.
+
+- `NotificationFailureReportTests._run.refuse` (function/method, line 181): Raise like a refused mail message.
+
+- `NotificationFailureReportTests.test_failed_mail_joins_the_block_when_the_run_already_has_warnings` (function/method, line 189): Regression assertion: with exit 4 already set, the block lists 2 items in the terminal, `.log` and `.succes`; the failure is once in `.err`, once on the terminal and also in `.log`.
+
+- `NotificationFailureReportTests.test_failed_mail_joins_the_block_when_the_run_already_has_warnings.work` (function/method, line 190): Hold back one retention item.
+
+- `NotificationFailureReportTests.test_failed_mail_turns_a_clean_run_into_warnings` (function/method, line 202): Regression assertion: a clean run with failed mail ends with exit 4 and one item.
+
+- `_b64` (function/method, line 208): Base64-encode a text.
+
+- `LogCompactionTests` (class, line 212): `compact_command_output` and its use in `RunLogger.completed`.
+
+- `LogCompactionTests.test_long_subvolume_list_becomes_a_count` (function/method, line 215): Regression assertion: 300 listing lines become one count line between the kept markers.
+
+- `LogCompactionTests.test_short_listing_and_other_lines_are_kept` (function/method, line 220): Regression assertion: two listing lines and other output are unchanged.
+
+- `LogCompactionTests.test_long_base64_probe_field_becomes_its_size` (function/method, line 224): Regression assertion: a whole-filesystem probe field becomes its byte and line count.
+
+- `LogCompactionTests.test_subvolume_show_payload_and_non_base64_text_are_kept` (function/method, line 230): Regression assertion: a `subvolume show` payload and long plain text are kept.
+
+- `LogCompactionTests.test_run_logger_writes_the_compact_form_to_log` (function/method, line 236): Regression assertion: `.log` holds the count line, not the listing.
+
+- `AttachmentCapDefaultTests` (class, line 246): The 5000000-byte default attachment cap.
+
+- `AttachmentCapDefaultTests.test_default_cap_is_five_million_bytes` (function/method, line 247): Regression assertion: `MailConfig` and the template default to 5000000.
+
+- `AttachmentCapDefaultTests.test_a_larger_file_is_left_out_and_named` (function/method, line 251): Regression assertion: a file one byte over the cap is left out and named; a small one is attached.
+
 ## `tests/test_runtime_safety.py`
 
 **Role:** Regression tests. Keeps test fixtures and assertions close to the behavior they verify so regressions can be reproduced without production data.
@@ -2142,99 +2216,101 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `_stderr_tail_for_exception` (function/method, line 123): Return the best available recent stderr text for failure notifications. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_send_notifications` (function/method, line 155): Send optional MQTT/email status without changing the command exit code. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. **0.2.20:** takes `state` (success/warning/failure) and `warnings`; returns the failed channels, reports each on the terminal and in the run log, and through the other channel (mail carries an MQTT failure, a mail failure is published again on MQTT).
+- `_send_notifications` (function/method, line 174): Send optional MQTT/email status without changing the command exit code. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. **0.2.20:** takes `state` (success/warning/failure) and `warnings`; returns the failed channels, reports each on the terminal and in the run log, and through the other channel (mail carries an MQTT failure, a mail failure is published again on MQTT).
 
 - `_notification_wanted` (function/method, line 133): Whether a channel sends this state; a warning is sent when either success or failure notifications are on.
 
-- `_report_notification_failure` (function/method, line 143): Put a failed notification on stderr and in `.log`/`.err`. **Why:** A notification failure is a bug to report, not something to swallow.
+- `_report_notification_failure` (function/method, line 143): Put a failed notification on the terminal and once each in `.err` and `.log`. **Why:** A notification failure is a bug to report, not something to swallow. **0.2.23:** the terminal line bypasses the stderr tee (it had written the line to `.err` twice and never to `.log`), then `logger.err` and `logger.info` write it once each.
 
-- `_mail_attachment_paths` (function/method, line 218): Return current run log paths for optional email attachment. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_with_warning_block` (function/method, line 165): Return a summary followed by the `COMPLETED WITH WARNINGS` block for the given items. **Why:** One block lists the held-back items and any failed notifications. **0.2.23:** new.
 
-- `_safe_destroy_log_dir` (function/method, line 228): Return a log directory that will survive a destructive cleanup. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_mail_attachment_paths` (function/method, line 237): Return current run log paths for optional email attachment. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_with_logging` (function/method, line 269): Run a command with optional logging, notifications, and final summary. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. **0.2.20:** resets the held-back list (plus `initial_warnings` found before the run started), turns exit 0 into 4 when items were held back or a notification failed, appends the `COMPLETED WITH WARNINGS` block to the summaries and includes the items in failure notifications too.
+- `_safe_destroy_log_dir` (function/method, line 247): Return a log directory that will survive a destructive cleanup. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_with_logging._summary_text` (function/method, line 298): Call the terminal finalizer safely and report formatting failures without hiding the original outcome. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_with_logging` (function/method, line 288): Run a command with optional logging, notifications, and final summary. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. **0.2.20:** resets the held-back list (plus `initial_warnings` found before the run started), turns exit 0 into 4 when items were held back or a notification failed, appends the `COMPLETED WITH WARNINGS` block to the summaries and includes the items in failure notifications too. **0.2.23:** a failed notification is added to the same warning block also when the run already ends with exit code 4, and the final `.log`/`.succes` summary is staged again with it.
 
-- `_with_logging._mail_summary_text` (function/method, line 307): Call the mail finalizer safely, falling back to the normal summary. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_with_logging._summary_text` (function/method, line 317): Call the terminal finalizer safely and report formatting failures without hiding the original outcome. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_with_logging._stage` (function/method, line 316): Stage nonempty final summaries in the log and success-mail streams. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_with_logging._mail_summary_text` (function/method, line 326): Call the mail finalizer safely, falling back to the normal summary. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_with_logging._emit_terminal` (function/method, line 320): Emit the final terminal summary after notification handling. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_with_logging._stage` (function/method, line 335): Stage nonempty final summaries in the log and success-mail streams. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_resolve_dry_run` (function/method, line 398): Prefer explicit --dry-run or --run and otherwise use config.default_dry_run. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_with_logging._emit_terminal` (function/method, line 339): Emit the final terminal summary after notification handling. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_init_config` (function/method, line 406): Write the selected packaged config profile; refuse overwriting an existing file without --force. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_resolve_dry_run` (function/method, line 421): Prefer explicit --dry-run or --run and otherwise use config.default_dry_run. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_test_source` (function/method, line 421): Load config and run source connectivity, Timeshift listing and Btrfs version checks with logging. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_init_config` (function/method, line 429): Write the selected packaged config profile; refuse overwriting an existing file without --force. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_test_source._run` (function/method, line 424): Test SSH when selected, then run source Timeshift listing and Btrfs version through configured privilege. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_test_source` (function/method, line 444): Load config and run source connectivity, Timeshift listing and Btrfs version checks with logging. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_refresh_state_metadata_from_timeshift` (function/method, line 442): Refresh mutable state metadata and return the same current Timeshift index. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_test_source._run` (function/method, line 447): Test SSH when selected, then run source Timeshift listing and Btrfs version through configured privilege. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_list_snapshots` (function/method, line 451): Report repositories and pair differences using configured storage readers without state writes. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_refresh_state_metadata_from_timeshift` (function/method, line 465): Refresh mutable state metadata and return the same current Timeshift index. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_list_source` (function/method, line 465): List snapshots on the source machine. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_list_snapshots` (function/method, line 474): Report repositories and pair differences using configured storage readers without state writes. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_list_source._run` (function/method, line 475): Discover and print source snapshots with the requested optional Btrfs verification. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_list_source` (function/method, line 488): List snapshots on the source machine. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_format_cleanup_summary` (function/method, line 488): Return overall retention and separate destination/cache cleanup summaries. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_list_source._run` (function/method, line 498): Discover and print source snapshots with the requested optional Btrfs verification. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `_format_failed_sync_summary` (function/method, line 558): Return a final sync block when sync failed before a normal summary existed. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `_format_cleanup_summary` (function/method, line 511): Return overall retention and separate destination/cache cleanup summaries. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_sync` (function/method, line 575): Reject invalid sync topology, resolve run mode, coordinate the local lock and run shared sync/optional retention with final summaries. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. A real run that finishes with clock-skew-skipped snapshots raises `SyncError` after any requested cleanup, so exit code, logs, mail and MQTT report failure instead of success.
+- `_format_failed_sync_summary` (function/method, line 581): Return a final sync block when sync failed before a normal summary existed. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_sync._final_blocks` (function/method, line 596): Finalize elapsed time and produce transfer, sync and cleanup blocks, including early failures. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_sync` (function/method, line 598): Reject invalid sync topology, resolve run mode, coordinate the local lock and run shared sync/optional retention with final summaries. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. A real run that finishes with clock-skew-skipped snapshots raises `SyncError` after any requested cleanup, so exit code, logs, mail and MQTT report failure instead of success.
 
-- `cmd_sync._finalize` (function/method, line 622): Join final terminal blocks in transfer-list, sync-summary, cleanup-summary order. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_sync._final_blocks` (function/method, line 619): Finalize elapsed time and produce transfer, sync and cleanup blocks, including early failures. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_sync._mail_finalize` (function/method, line 626): Place the configured job name and sync/cleanup summaries before the transfer list in mail. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_sync._finalize` (function/method, line 645): Join final terminal blocks in transfer-list, sync-summary, cleanup-summary order. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_sync._run_dry` (function/method, line 640): Run sync and optional retention previews using in-memory state without acquiring a mutation lock. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_sync._mail_finalize` (function/method, line 649): Place the configured job name and sync/cleanup summaries before the transfer list in mail. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_sync._run_locked` (function/method, line 656): Run real sync and requested retention against state while the caller holds the local lock. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_sync._run_dry` (function/method, line 663): Run sync and optional retention previews using in-memory state without acquiring a mutation lock. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_prune` (function/method, line 713): Refresh current source metadata and apply shared retention under the real-run lock or in preview. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_sync._run_locked` (function/method, line 679): Run real sync and requested retention against state while the caller holds the local lock. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_prune._run_dry` (function/method, line 717): Refresh state metadata in memory and preview retention without saving or deleting. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_prune` (function/method, line 736): Refresh current source metadata and apply shared retention under the real-run lock or in preview. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_prune._run_locked` (function/method, line 730): Prepare helper paths, refresh state metadata and execute authorized retention under the local lock. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_prune._run_dry` (function/method, line 740): Refresh state metadata in memory and preview retention without saving or deleting. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_restore` (function/method, line 769): Restore one snapshot or the complete post-common backup chain into Timeshift. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_prune._run_locked` (function/method, line 753): Prepare helper paths, refresh state metadata and execute authorized retention under the local lock. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_restore._run` (function/method, line 775): Pass selection, direction and explicit safety choices to the shared restore_backups workflow. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_restore` (function/method, line 792): Restore one snapshot or the complete post-common backup chain into Timeshift. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_create_manual` (function/method, line 805): Verify source paths, identity and parent viability before requesting an on-demand Timeshift snapshot. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_restore._run` (function/method, line 798): Pass selection, direction and explicit safety choices to the shared restore_backups workflow. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_create_manual._run` (function/method, line 808): Check source connectivity/paths and identity, then call the existing manual-snapshot creator. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_create_manual` (function/method, line 828): Verify source paths, identity and parent viability before requesting an on-demand Timeshift snapshot. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_clear_state` (function/method, line 834): Guardedly remove the configured state_file with normal run logging. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_create_manual._run` (function/method, line 831): Check source connectivity/paths and identity, then call the existing manual-snapshot creator. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_clear_state._run` (function/method, line 840): Preview state removal, or hold the existing lock while confirmed state-file removal runs. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_clear_state` (function/method, line 857): Guardedly remove the configured state_file with normal run logging. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_delete_lock` (function/method, line 862): Guardedly remove the configured lock_file if it is stale, with logging. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_clear_state._run` (function/method, line 863): Preview state removal, or hold the existing lock while confirmed state-file removal runs. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_delete_lock._run` (function/method, line 868): Call guarded stale-lock removal with the selected preview and danger confirmation. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_delete_lock` (function/method, line 885): Guardedly remove the configured lock_file if it is stale, with logging. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_destroy_leftovers` (function/method, line 879): Destroy configured leftovers with normal run logging enabled. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_delete_lock._run` (function/method, line 891): Call guarded stale-lock removal with the selected preview and danger confirmation. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_destroy_leftovers._run` (function/method, line 893): Call the shared retirement workflow for only the selected source-cache/destination roots. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_destroy_leftovers` (function/method, line 902): Destroy configured leftovers with normal run logging enabled. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_show_state` (function/method, line 905): Print validated state as JSON or a compact snapshot/tag/subvolume table. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_destroy_leftovers._run` (function/method, line 916): Call the shared retirement workflow for only the selected source-cache/destination roots. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `cmd_show_state._run` (function/method, line 908): Load validated state and print JSON, a compact table or an empty-state message. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_show_state` (function/method, line 928): Print validated state as JSON or a compact snapshot/tag/subvolume table. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `build_parser` (function/method, line 974): Create the argparse parser and complete command-specific flag help. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
+- `cmd_show_state._run` (function/method, line 931): Load validated state and print JSON, a compact table or an empty-state message. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `main` (function/method, line 1480): Parse and dispatch CLI arguments; translate configuration, lock, runtime and interruption errors to documented exit codes. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. Installs SIGTERM/SIGHUP handlers for the command and restores them afterwards; a termination returns 128+signal (143 for SIGTERM, 129 for SIGHUP).
+- `build_parser` (function/method, line 997): Create the argparse parser and complete command-specific flag help. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases.
 
-- `TerminationRequested` (class, line 1450): KeyboardInterrupt subclass raised for SIGTERM/SIGHUP. **Why:** Python's default SIGTERM ends the process immediately, leaving `ssh`/`mbuffer`/`btrfs receive` children writing after the lock is released; reusing the Ctrl+C path runs pipeline termination, monitor status and lock release.
+- `main` (function/method, line 1503): Parse and dispatch CLI arguments; translate configuration, lock, runtime and interruption errors to documented exit codes. **Why:** Runs the existing guarded handlers and exposes complete help; records CLI-start time before config/path work so live runtime includes all job phases. Installs SIGTERM/SIGHUP handlers for the command and restores them afterwards; a termination returns 128+signal (143 for SIGTERM, 129 for SIGHUP).
 
-- `TerminationRequested.__init__` (function/method, line 1459): Keep the signal number for the exit code and message.
+- `TerminationRequested` (class, line 1473): KeyboardInterrupt subclass raised for SIGTERM/SIGHUP. **Why:** Python's default SIGTERM ends the process immediately, leaving `ssh`/`mbuffer`/`btrfs receive` children writing after the lock is released; reusing the Ctrl+C path runs pipeline termination, monitor status and lock release.
 
-- `_raise_termination` (function/method, line 1464): Signal handler that raises `TerminationRequested`.
+- `TerminationRequested.__init__` (function/method, line 1482): Keep the signal number for the exit code and message.
 
-- `_install_termination_handlers` (function/method, line 1468): Route SIGTERM/SIGHUP to `TerminationRequested` and return the previous handlers so `main` restores them.
+- `_raise_termination` (function/method, line 1487): Signal handler that raises `TerminationRequested`.
+
+- `_install_termination_handlers` (function/method, line 1491): Route SIGTERM/SIGHUP to `TerminationRequested` and return the previous handlers so `main` restores them.
 
 ## `timeshift_btrfs_sync/commands.py`
 
@@ -2286,57 +2362,57 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Validates the TOML schema before commands interpret paths, credentials or cleanup settings; rejects unknown or incompatible configuration.
 
-- `_reject_unknown_keys` (function/method, line 52): Reject configuration entries that are not part of the current schema. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_reject_unknown_keys` (function/method, line 53): Reject configuration entries that are not part of the current schema. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `ManualSnapshotConfig` (class, line 60): Optional source-side Timeshift on-demand snapshot creation and cleanup. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `ManualSnapshotConfig` (class, line 61): Optional source-side Timeshift on-demand snapshot creation and cleanup. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `SourceConfig` (class, line 96): Timeshift source/restore-target paths that always share one endpoint. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `SourceConfig` (class, line 97): Timeshift source/restore-target paths that always share one endpoint. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `DestinationConfig` (class, line 147): Backup repository and normal local receive settings. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `DestinationConfig` (class, line 148): Backup repository and normal local receive settings. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `StreamConfig` (class, line 164): Optional pipeline display/buffering settings. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `StreamConfig` (class, line 165): Optional pipeline display/buffering settings. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `StreamConfig.command` (function/method, line 192): Return mbuffer command argv or None when disabled. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `StreamConfig.command` (function/method, line 193): Return mbuffer command argv or None when disabled. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RetentionConfig` (class, line 206): Backup retention counts by Timeshift tag. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings. **0.2.21:** `timeshift_age_rule` and `keep_commented` (both default true).
+- `RetentionConfig` (class, line 207): Backup retention counts by Timeshift tag. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings. **0.2.21:** `timeshift_age_rule` and `keep_commented` (both default true).
 
-- `RetentionConfig.counts_by_tag` (function/method, line 233): Return retention counts keyed by Timeshift tag letters. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RetentionConfig.counts_by_tag` (function/method, line 234): Return retention counts keyed by Timeshift tag letters. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RestoreConfig` (class, line 239): Restore-only transport direction. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RestoreConfig` (class, line 240): Restore-only transport direction. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RestoreConfig.backup_uses_ssh` (function/method, line 249): Return True when restore reads the backup repository over SSH. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RestoreConfig.backup_uses_ssh` (function/method, line 250): Return True when restore reads the backup repository over SSH. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RestoreConfig.timeshift_uses_ssh` (function/method, line 255): Return True when snapshot_root and cache_root are on the SSH Timeshift host. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RestoreConfig.timeshift_uses_ssh` (function/method, line 256): Return True when snapshot_root and cache_root are on the SSH Timeshift host. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `AppConfig` (class, line 262): Complete validated app configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `AppConfig` (class, line 263): Complete validated app configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `ConfigError` (class, line 282): Raised when the TOML config is invalid. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `ConfigError` (class, line 283): Raised when the TOML config is invalid. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_table` (function/method, line 285): Read a config section or an empty default and reject values that are not TOML tables. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_table` (function/method, line 286): Read a config section or an empty default and reject values that are not TOML tables. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_optional_str` (function/method, line 291): Return a nonempty string option or None for an absent/blank/non-string optional value. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_optional_str` (function/method, line 292): Return a nonempty string option or None for an absent/blank/non-string optional value. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_positive_int` (function/method, line 294): Accept a positive integer or default and reject nonpositive/invalid values. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_positive_int` (function/method, line 295): Accept a positive integer or default and reject nonpositive/invalid values. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_stripped` (function/method, line 301): Read an option/default as stripped text for normalized config handling. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_stripped` (function/method, line 302): Read an option/default as stripped text for normalized config handling. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_bool` (function/method, line 304): Validate a section boolean through the shared typed boolean helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_bool` (function/method, line 305): Validate a section boolean through the shared typed boolean helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_int` (function/method, line 307): Validate a section count through the shared nonnegative integer helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_int` (function/method, line 308): Validate a section count through the shared nonnegative integer helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_str` (function/method, line 310): Require a nonempty string and include the field name in validation errors. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_str` (function/method, line 311): Require a nonempty string and include the field name in validation errors. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_path` (function/method, line 315): Validate nonempty path text and expand the local user-home shortcut. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_path` (function/method, line 316): Validate nonempty path text and expand the local user-home shortcut. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_bool` (function/method, line 318): Use the default for None and otherwise require an actual boolean. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_bool` (function/method, line 319): Use the default for None and otherwise require an actual boolean. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_int` (function/method, line 325): Use the default for None and otherwise require a nonnegative integer. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_int` (function/method, line 326): Use the default for None and otherwise require a nonnegative integer. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_string_list` (function/method, line 332): Require a list of nonempty strings, or return an empty list when absent. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_string_list` (function/method, line 333): Require a list of nonempty strings, or return an empty list when absent. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `load_config` (function/method, line 340): Read and validate the current TOML configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings. `source.snapshot_root`, `source.cache_root` and `destination.target_root` must be absolute; `source.snapshot_root` may not be inside `source.cache_root`; with `source.mode = "local"` the target root may not overlap the snapshot or cache root in either direction. Integer settings reject TOML booleans. `mail.tls_ca_file`, when set, must be an existing file.
+- `load_config` (function/method, line 341): Read and validate the current TOML configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings. `source.snapshot_root`, `source.cache_root` and `destination.target_root` must be absolute; `source.snapshot_root` may not be inside `source.cache_root`; with `source.mode = "local"` the target root may not overlap the snapshot or cache root in either direction. Integer settings reject TOML booleans. `mail.tls_ca_file`, when set, must be an existing file.
 
-- `load_config._source_paths_nest` (function/method, line 434): True when one source-side path is the same as or below another. **Why:** SSH source paths are compared as text (the deletion engine resolves them on the source host later); with `source.mode = "local"` they are also compared after resolving symlinks and `..`, so a symlinked cache, snapshot or target root cannot hide an overlap.
+- `load_config._source_paths_nest` (function/method, line 435): True when one source-side path is the same as or below another. **Why:** SSH source paths are compared as text (the deletion engine resolves them on the source host later); with `source.mode = "local"` they are also compared after resolving symlinks and `..`, so a symlinked cache, snapshot or target root cannot hide an overlap.
 
 ## `timeshift_btrfs_sync/destroy.py`
 
@@ -2586,85 +2662,91 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
 
-- `RunLogger` (class, line 32): Owns the split log files for one run. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+- `_compact_field` (function/method, line 45): Replace one base64 field longer than `LONG_FIELD_CHARS` (4096) with its decoded size; keep any other field. **Why:** The app's probe lines carry whole-filesystem subvolume lists as base64; `subvolume show` payloads (UUIDs) stay below the threshold and are kept. **0.2.23:** new.
 
-- `RunLogger.__post_init__` (function/method, line 38): Create the log directory and open the run log files. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `compact_command_output` (function/method, line 58): Return command stdout for `.log` with runs of more than 4 `btrfs subvolume list` lines replaced by one count line and long base64 probe fields by their size. **Why:** A real run's `.log` was 9.2 MB (too large to mail), 8.5 MB of it repeated listings; the same output compacts to 0.73 MB. The app still parses the full output. **0.2.23:** new.
 
-- `RunLogger.close` (function/method, line 72): Close all log files, leaving any queued final summary last in .log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `compact_command_output.end_listing` (function/method, line 72): Close a run of listing lines: a count line when longer than `SUBVOLUME_LIST_RUN_KEEP`, else the lines themselves.
 
-- `RunLogger.attachment_paths` (function/method, line 84): Return run log files in the order useful for mail attachments. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger` (class, line 93): Owns the split log files for one run. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
 
-- `RunLogger._write` (function/method, line 94): Write text safely from possible stream-reader threads. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.__post_init__` (function/method, line 99): Create the log directory and open the run log files. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger._remember_stderr` (function/method, line 101): Keep a small tail of stderr for failure notifications. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.close` (function/method, line 133): Close all log files, leaving any queued final summary last in .log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.last_stderr_tail` (function/method, line 109): Return the newest stderr text remembered for MQTT/error reports. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.attachment_paths` (function/method, line 145): Return run log files in the order useful for mail attachments. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger._line` (function/method, line 115): Write exactly one logical line. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger._write` (function/method, line 155): Write text safely from possible stream-reader threads. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.info` (function/method, line 122): Write a normal status line to .log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger._remember_stderr` (function/method, line 162): Keep a small tail of stderr for failure notifications. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.mbuffer` (function/method, line 127): Write one line to the .mbuffer transfer-progress log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.last_stderr_tail` (function/method, line 170): Return the newest stderr text remembered for MQTT/error reports. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.btrfs_out` (function/method, line 132): Write one line to the .btrfs Btrfs verbose-output log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger._line` (function/method, line 176): Write exactly one logical line. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.success` (function/method, line 137): Write one line to the .succes human-readable summary log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.info` (function/method, line 183): Write a normal status line to .log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.success_text` (function/method, line 142): Write a preformatted block to the .succes summary log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.mbuffer` (function/method, line 188): Write one line to the .mbuffer transfer-progress log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.set_success_text` (function/method, line 149): Replace .succes with the final mail-friendly run summary. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.btrfs_out` (function/method, line 193): Write one line to the .btrfs Btrfs verbose-output log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.log_text` (function/method, line 165): Write a preformatted block to the normal .log file. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.success` (function/method, line 198): Write one line to the .succes human-readable summary log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.queue_final_log_summary` (function/method, line 172): Queue the final sync/cleanup summary so it is last in .log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.success_text` (function/method, line 203): Write a preformatted block to the .succes summary log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.err` (function/method, line 179): Write an error/stderr line to .err and remember its tail. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.set_success_text` (function/method, line 210): Replace .succes with the final mail-friendly run summary. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.command` (function/method, line 186): Record a command that is about to run. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.log_text` (function/method, line 226): Write a preformatted block to the normal .log file. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.completed` (function/method, line 209): Record the output from a normal captured command. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.queue_final_log_summary` (function/method, line 233): Queue the final sync/cleanup summary so it is last in .log. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.pipeline_commands` (function/method, line 240): Record send/buffer/receive commands to the appropriate logs. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.err` (function/method, line 240): Write an error/stderr line to .err and remember its tail. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.pipeline_summary` (function/method, line 251): Record final pipeline status. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.command` (function/method, line 247): Record a command that is about to run. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `RunLogger.stream_text` (function/method, line 259): Write live pipeline text to terminal and/or split log files. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
+- `RunLogger.completed` (function/method, line 270): Record the output from a normal captured command. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context. **0.2.23:** stdout goes to `.log` through `compact_command_output`.
 
-- `emit_success_summary` (function/method, line 287): Write a readable summary to the real terminal and .succes only. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+- `RunLogger.pipeline_commands` (function/method, line 302): Record send/buffer/receive commands to the appropriate logs. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `stage_final_run_summary` (function/method, line 303): Stage final terminal/log text and optional mail-body text before notification. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+- `RunLogger.pipeline_summary` (function/method, line 313): Record final pipeline status. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `emit_final_terminal_summary` (function/method, line 324): Print the staged final summary after notifications have completed. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+- `RunLogger.stream_text` (function/method, line 321): Write live pipeline text to terminal and/or split log files. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `RunLogger` to use its existing endpoint, state or callback context.
 
-- `TeeTextIO` (class, line 333): Terminal stream wrapper that also writes normal app output to run logs. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+- `emit_success_summary` (function/method, line 349): Write a readable summary to the real terminal and .succes only. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
 
-- `TeeTextIO.__init__` (function/method, line 346): Store the original stream and logger while preserving encoding/error attributes. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
+- `stage_final_run_summary` (function/method, line 365): Stage final terminal/log text and optional mail-body text before notification. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
 
-- `TeeTextIO.write` (function/method, line 353): Mirror text to the terminal and the selected normal/error log stream. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
+- `emit_final_terminal_summary` (function/method, line 386): Print the staged final summary after notifications have completed. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
 
-- `TeeTextIO.flush` (function/method, line 366): Flush the underlying terminal stream. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
+- `TeeTextIO` (class, line 395): Terminal stream wrapper that also writes normal app output to run logs. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
 
-- `TeeTextIO.isatty` (function/method, line 369): Forward terminal detection to the underlying stream. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
+- `TeeTextIO.__init__` (function/method, line 408): Store the original stream and logger while preserving encoding/error attributes. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
 
-- `TeeTextIO.fileno` (function/method, line 372): Expose the original stream file descriptor for compatible consumers. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
+- `TeeTextIO.write` (function/method, line 415): Mirror text to the terminal and the selected normal/error log stream. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
 
-- `TeeTextIO.writable` (function/method, line 375): Advertise that the tee wrapper accepts text writes. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
+- `TeeTextIO.flush` (function/method, line 428): Flush the underlying terminal stream. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
 
-- `TeeTextIO.__getattr__` (function/method, line 378): Delegate other stream attributes to the original stream. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
+- `TeeTextIO.isatty` (function/method, line 431): Forward terminal detection to the underlying stream. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
 
-- `terminal_stdout` (function/method, line 386): Return the real terminal stdout, bypassing the run-log tee wrapper. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+- `TeeTextIO.fileno` (function/method, line 434): Expose the original stream file descriptor for compatible consumers. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
 
-- `terminal_stderr` (function/method, line 392): Return the real terminal stderr, bypassing the run-log tee wrapper. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+- `TeeTextIO.writable` (function/method, line 437): Advertise that the tee wrapper accepts text writes. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
 
-- `get_logger` (function/method, line 400): Return the active logger, if file logging is enabled. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+- `TeeTextIO.__getattr__` (function/method, line 440): Delegate other stream attributes to the original stream. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `TeeTextIO` to use its existing endpoint, state or callback context.
 
-- `active_logger` (function/method, line 407): Temporarily install a run logger and tee app output to files. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+- `terminal_stdout` (function/method, line 448): Return the real terminal stdout, bypassing the run-log tee wrapper. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
 
-- `create_run_logger` (function/method, line 443): Create a logger when log_dir is configured; otherwise return None. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+- `terminal_stderr` (function/method, line 454): Return the real terminal stderr, bypassing the run-log tee wrapper. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
 
-- `tee_pipe_to_log` (function/method, line 465): Start a thread that reads bytes from a process pipe and logs them live. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+- `get_logger` (function/method, line 462): Return the active logger, if file logging is enabled. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
 
-- `tee_pipe_to_log._reader` (function/method, line 484): Read pipe chunks in a background thread, capture/log them and optionally mirror them without blocking the streaming pipeline. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `tee_pipe_to_log` to use its existing endpoint, state or callback context.
+- `active_logger` (function/method, line 469): Temporarily install a run logger and tee app output to files. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+
+- `create_run_logger` (function/method, line 505): Create a logger when log_dir is configured; otherwise return None. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+
+- `tee_pipe_to_log` (function/method, line 527): Start a thread that reads bytes from a process pipe and logs them live. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result.
+
+- `tee_pipe_to_log._reader` (function/method, line 546): Read pipe chunks in a background thread, capture/log them and optionally mirror them without blocking the streaming pipeline. **Why:** Routes normal output, errors, Btrfs/mbuffer streams and final summaries to separate files without changing the workflow result. Scoped within `tee_pipe_to_log` to use its existing endpoint, state or callback context.
 
 ## `timeshift_btrfs_sync/mail.py`
 
@@ -2672,32 +2754,32 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `MailConfig` (class, line 23): SMTP or local mailx settings for optional email notifications. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `MailConfig` (class, line 23): SMTP or local mailx settings for optional email notifications. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. **0.2.23:** `max_attachment_bytes` defaults to 5000000.
 
-- `MailConfig.resolved_password` (function/method, line 62): Return password from config value or password_file. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. Scoped within `MailConfig` to use its existing endpoint, state or callback context.
+- `MailConfig.resolved_password` (function/method, line 63): Return password from config value or password_file. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. Scoped within `MailConfig` to use its existing endpoint, state or callback context.
 
-- `_subject` (function/method, line 71): Create a short readable subject line. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. **0.2.20:** `WARNING` for the warning state.
+- `_subject` (function/method, line 72): Create a short readable subject line. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. **0.2.20:** `WARNING` for the warning state.
 
-- `_held_back_lines` (function/method, line 82): Lines for held-back items and failed notification channels. **Why:** The fallback body and the summary-file body both show them.
+- `_held_back_lines` (function/method, line 83): Lines for held-back items and failed notification channels. **Why:** The fallback body and the summary-file body both show them.
 
-- `_body` (function/method, line 95): Create a fallback plain-text email body from the status payload. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_body` (function/method, line 96): Create a fallback plain-text email body from the status payload. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `_success_body_from_paths` (function/method, line 127): Return the text content of the non-empty .succes file, if present. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_success_body_from_paths` (function/method, line 128): Return the text content of the non-empty .succes file, if present. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `_filter_attachments` (function/method, line 144): Return existing attachment paths and human-readable skipped reasons. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_filter_attachments` (function/method, line 145): Return existing attachment paths and human-readable skipped reasons. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `_attach_file` (function/method, line 174): Attach one file to an EmailMessage. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
+- `_attach_file` (function/method, line 175): Attach one file to an EmailMessage. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome.
 
-- `send_status` (function/method, line 242): Send one optional status email through the selected SMTP or local mailx backend. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. Implicit TLS and STARTTLS always use `ssl.create_default_context()` (certificate and host-name verification on); `mail.tls_ca_file` only adds a trusted private CA. Without an explicit context, smtplib would not verify the server, exposing the password and attached logs. **0.2.20:** puts notification problems before a summary-file body, because they happen after that file was written.
+- `send_status` (function/method, line 243): Send one optional status email through the selected SMTP or local mailx backend. **Why:** Formats and sends optional status mail with bounded attachments while preserving the underlying backup outcome. Implicit TLS and STARTTLS always use `ssl.create_default_context()` (certificate and host-name verification on); `mail.tls_ca_file` only adds a trusted private CA. Without an explicit context, smtplib would not verify the server, exposing the password and attached logs. **0.2.20:** puts notification problems before a summary-file body, because they happen after that file was written.
 
 
-- `MailConfig.recipients` (function/method, line 58): Use an explicit single recipient, otherwise preserve the existing recipient list. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
+- `MailConfig.recipients` (function/method, line 59): Use an explicit single recipient, otherwise preserve the existing recipient list. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
 
-- `validate_mailx_address` (function/method, line 185): Accept plain mailboxes/local users, excluding mailx file, pipe and option syntax. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
+- `validate_mailx_address` (function/method, line 186): Accept plain mailboxes/local users, excluding mailx file, pipe and option syntax. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
 
-- `_mailx_flavor` (function/method, line 191): Identify attachment syntax without sending a message or opening a mailbox. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
+- `_mailx_flavor` (function/method, line 192): Identify attachment syntax without sending a message or opening a mailbox. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
 
-- `_send_mailx` (function/method, line 204): Submit one notification through local mailx/mail; never retry via another transport. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
+- `_send_mailx` (function/method, line 205): Submit one notification through local mailx/mail; never retry via another transport. **Why:** Keeps mail transport selection explicit, preserves shared notification content, and handles local utility failures without changing the backup result.
 ## `timeshift_btrfs_sync/maintenance.py`
 
 **Role:** Current source/build entry. Guarded maintenance commands for state and lock files.
@@ -3180,52 +3262,52 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `_destination_snapshot_is_proven_complete` (function/method, line 504): Prove that state and the live destination contain every configured payload. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_source_app_retention_delete_names` (function/method, line 521): Return current app-created source O snapshots outside the same retention rules. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_source_app_retention_delete_names` (function/method, line 521): Return current app-created source O snapshots outside the same retention rules. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.23:** takes `state` and `backup_plan`; a date in state is a candidate exactly when the backup plan deletes it (a second plan from Timeshift's list had kept it, so it was held back on every run); dates not in state still follow Timeshift's list; tracked dates are never candidates.
 
-- `_authorized_source_timeshift_delete_names` (function/method, line 540): Authorize source deletion from direct backup proof or a backed retained window. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_authorized_source_timeshift_delete_names` (function/method, line 569): Authorize source deletion from direct backup proof or a backed retained window. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
 - `_LEVEL_UNITS` (constant): H/D/W/M to hours/days/weeks/months.
 
-- `_snapshot_time` (function/method, line 586): Parse a snapshot name to a datetime, or None.
+- `_snapshot_time` (function/method, line 615): Parse a snapshot name to a datetime, or None.
 
-- `_minus_units` (function/method, line 593): Subtract hours/days/weeks/months; months clamp the day like GLib's `add_months`. **Why:** Same limit Timeshift computes.
+- `_minus_units` (function/method, line 622): Subtract hours/days/weeks/months; months clamp the day like GLib's `add_months`. **Why:** Same limit Timeshift computes.
 
-- `_retention_now` (function/method, line 609): Age reference: the current time, or the newest snapshot when its name is later. **Why:** A source clock that runs ahead must not make every snapshot look young or old by accident; also matches a faked lab clock.
+- `_retention_now` (function/method, line 638): Age reference: the current time, or the newest snapshot when its name is later. **Why:** A source clock that runs ahead must not make every snapshot look young or old by accident; also matches a faked lab clock.
 
-- `timeshift_level_survivors` (function/method, line 617): Which snapshots keep one H/D/W/M tag under Timeshift's `SnapshotRepo.auto_remove` (oldest first, only while more than N remain and only when older than N units; commented ones skipped but counted). **Why:** The backup keeps what Timeshift would keep with the configured counts; checked against the Timeshift source 24.01.1 to 26.11.2.
+- `timeshift_level_survivors` (function/method, line 646): Which snapshots keep one H/D/W/M tag under Timeshift's `SnapshotRepo.auto_remove` (oldest first, only while more than N remain and only when older than N units; commented ones skipped but counted). **Why:** The backup keeps what Timeshift would keep with the configured counts; checked against the Timeshift source 24.01.1 to 26.11.2.
 
-- `retention_records` (function/method, line 644): Tracked dates plus proven pairs (pairs win). **Why:** Retention decides about every date the app holds.
+- `retention_records` (function/method, line 673): Tracked dates plus proven pairs (pairs win). **Why:** Retention decides about every date the app holds.
 
-- `build_prune_plan` (function/method, line 650): Build retention plan from state without deleting anything. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** covers proven pairs and tracked dates (`retention_records`); H/D/W/M use Timeshift's rule (`timeshift_level_survivors`) unless `timeshift_age_rule = false`; commented snapshots keep their H/D/W/M tags (`keep_commented`, app-created excluded); a tracked backup with unreadable tags is kept; keep_latest and the common parent come only from proven pairs; tracked dates outside the rules go to `delete_tracked`.
+- `build_prune_plan` (function/method, line 679): Build retention plan from state without deleting anything. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** covers proven pairs and tracked dates (`retention_records`); H/D/W/M use Timeshift's rule (`timeshift_level_survivors`) unless `timeshift_age_rule = false`; commented snapshots keep their H/D/W/M tags (`keep_commented`, app-created excluded); a tracked backup with unreadable tags is kept; keep_latest and the common parent come only from proven pairs; tracked dates outside the rules go to `delete_tracked`.
 
-- `_delete_destination_snapshot_for_prune` (function/method, line 775): Delete one destination date through the shared tree engine. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_destination_snapshot_for_prune` (function/method, line 804): Delete one destination date through the shared tree engine. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_delete_prune_item` (function/method, line 801): Execute one prune item and remove state only after every required side is gone. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_prune_item` (function/method, line 830): Execute one prune item and remove state only after every required side is gone. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_delete_prune_item.delete_source_timeshift_action` (function/method, line 851): Delete only freshly authorized app-created Timeshift snapshots before removing their proven backups. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item.delete_source_timeshift_action` (function/method, line 880): Delete only freshly authorized app-created Timeshift snapshots before removing their proven backups. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_delete_prune_item.delete_destination` (function/method, line 868): Delete the exact managed backup date using the shared Btrfs-only tree workflow. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item.delete_destination` (function/method, line 897): Delete the exact managed backup date using the shared Btrfs-only tree workflow. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_delete_prune_item.delete_cache_action` (function/method, line 881): Delete the matching app-owned cache date after destination removal succeeds. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item.delete_cache_action` (function/method, line 910): Delete the matching app-owned cache date after destination removal succeeds. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_delete_prune_item.remove_state` (function/method, line 902): Remove the state record only after preceding required deletion actions complete. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item.remove_state` (function/method, line 931): Remove the state record only after preceding required deletion actions complete. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `print_prune_plan` (function/method, line 921): Write an easy-to-read retention summary to terminal and .succes. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** counts tracked dates and lists tracked deletions with their backup/cache paths, tag source and why they are not a proven pair.
+- `print_prune_plan` (function/method, line 950): Write an easy-to-read retention summary to terminal and .succes. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** counts tracked dates and lists tracked deletions with their backup/cache paths, tag source and why they are not a proven pair.
 
-- `_tracked_places` (function/method, line 988): "in the backup and in the send cache" style text for a tracked date.
+- `_tracked_places` (function/method, line 1017): "in the backup and in the send cache" style text for a tracked date.
 
-- `_delete_tracked_date` (function/method, line 993): Delete a tracked date's backup copy (paired-deletion checks), then its cache copy (below cache_root, never below snapshot_root), then its state entry; a failed step keeps the entry with the remaining places. **Why:** Everything in the cache or backup stays in state.json until it is gone from both.
+- `_delete_tracked_date` (function/method, line 1022): Delete a tracked date's backup copy (paired-deletion checks), then its cache copy (below cache_root, never below snapshot_root), then its state entry; a failed step keeps the entry with the remaining places. **Why:** Everything in the cache or backup stays in state.json until it is gone from both. **0.2.23:** withdraws the run's `state-date` and `unknown-tags` warnings for the date once it is gone from both places.
 
-- `_confirmed_prune_parent` (function/method, line 1042): Prove a complete live send/receive anchor before pruning its siblings. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_confirmed_prune_parent` (function/method, line 1075): Prove a complete live send/receive anchor before pruning its siblings. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `prune` (function/method, line 1123): Apply paired retention; CLI callers enable inventory reconciliation and bounded extra cache cleanup. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.20:** after a real prune, every date outside the rules that was not deleted (paired, legacy source-only, untracked cache/backup) is held back, so the run ends as completed with warnings. **0.2.21:** deletes tracked dates outside the rules after the paired items, opens the source connection when a tracked cache copy must go, and reports tracked backups with unreadable tags.
+- `prune` (function/method, line 1158): Apply paired retention; CLI callers enable inventory reconciliation and bounded extra cache cleanup. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.20:** after a real prune, every date outside the rules that was not deleted (paired, legacy source-only, untracked cache/backup) is held back, so the run ends as completed with warnings. **0.2.21:** deletes tracked dates outside the rules after the paired items, opens the source connection when a tracked cache copy must go, and reports tracked backups with unreadable tags.
 
-- `_apply_redundant_cache_cleanup` (function/method, line 1396): Merge cache-only counters without falsely increasing paired destination/state deletions. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_apply_redundant_cache_cleanup` (function/method, line 1433): Merge cache-only counters without falsely increasing paired destination/state deletions. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_apply_redundant_destination_cleanup` (function/method, line 1412): Merge receiver-only counts without changing paired retention/state deletion totals. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_apply_redundant_destination_cleanup` (function/method, line 1449): Merge receiver-only counts without changing paired retention/state deletion totals. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
 
-- `forecast_cleanup` (function/method, line 1084): Estimate post-send date jobs from existing inventory; never probe, authorize or delete. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `forecast_cleanup` (function/method, line 1117): Estimate post-send date jobs from existing inventory; never probe, authorize or delete. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 ## `timeshift_btrfs_sync/run_status.py`
 
 **Role:** Current source/build entry. Items a run held back for a retry or that need checking, so the run never ends as a plain success.
@@ -3937,7 +4019,7 @@ Opt-in, root-only scripts that test the app against real Timeshift 24.01 on a vi
 - No prebuilt executable is distributed. `scripts/build_pyinstaller.py` builds `dist/ts-btrfs` locally; `dist/` is ignored by Git and excluded from the project ZIP.
 - The older nested project and its duplicate docs/tests/helpers were removed in an earlier release. Root documents describe current usage.
 
-Coverage: 704 current source/build symbols; 1204 test symbols (unit suite and the opt-in integration wrapper).
+Coverage: 708 current source/build symbols; 1238 test symbols (unit suite and the opt-in integration wrapper).
 
 ## Python environment installation
 

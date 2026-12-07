@@ -46,6 +46,7 @@ RESTORE_KEYS = {"mode"}
 SSH_KEYS = {"host", "user", "port", "identity_file", "identity_passphrase", "identity_passphrase_file", "password", "password_file", "compression", "cipher", "control_master", "control_persist", "control_path", "extra_args"}
 MQTT_KEYS = {"enabled", "host", "port", "topic", "username", "password", "password_file", "client_id", "qos", "retain", "timeout", "notify_on_success", "notify_on_failure"}
 MONITOR_KEYS = {"enabled", "topic_prefix", "heartbeat_interval", "expire_after", "discovery", "discovery_prefix", "events", "measure_transfers", "progress_interval", "manufacturer"}
+DEFAULT_MAIL_MAX_ATTACHMENT_BYTES = 5_000_000
 MAIL_KEYS = {"enabled", "use_mailx_util", "to_addr", "smtp_host", "smtp_port", "smtp_ssl", "starttls", "tls_ca_file", "username", "password", "password_file", "from_addr", "to_addrs", "subject_prefix", "timeout", "notify_on_success", "notify_on_failure", "include_json", "attach_logs", "max_attachment_bytes"}
 
 
@@ -631,7 +632,7 @@ def load_config(path: str | Path) -> AppConfig:
     mail_to_addr = mail_to_addr.strip()
     mail_port = _positive_int(mail_raw.get("smtp_port"), "mail.smtp_port", 587)
     mail_timeout = _positive_int(mail_raw.get("timeout"), "mail.timeout", 10)
-    mail_max_attachment_bytes = mail_raw.get("max_attachment_bytes", 0)
+    mail_max_attachment_bytes = mail_raw.get("max_attachment_bytes", DEFAULT_MAIL_MAX_ATTACHMENT_BYTES)
     if type(mail_max_attachment_bytes) is not int or mail_max_attachment_bytes < 0:
         raise ConfigError("mail.max_attachment_bytes must be a non-negative integer")
     mail_password = _optional_str(mail_raw, "password")

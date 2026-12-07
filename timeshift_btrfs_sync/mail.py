@@ -30,8 +30,9 @@ class MailConfig:
 
     attach_logs attaches the run's split log files when file logging is enabled:
     .log, .err, .btrfs, .mbuffer, and .succes. Empty files are not attached.
-    max_attachment_bytes can optionally prevent very large verbose logs from
-    being attached. Set it to 0 for no cap.
+    max_attachment_bytes (default 5000000) leaves out a file larger than the cap
+    and names it in the body, so the message stays below mail-server size
+    limits. Set it to 0 for no cap.
     """
 
     enabled: bool = False
@@ -51,7 +52,7 @@ class MailConfig:
     notify_on_failure: bool = True
     include_json: bool = True
     attach_logs: bool = True
-    max_attachment_bytes: int = 0
+    max_attachment_bytes: int = 5_000_000
     use_mailx_util: bool = False
     to_addr: str = ""
 

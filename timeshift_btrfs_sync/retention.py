@@ -521,20 +521,49 @@ def _destination_snapshot_is_proven_complete(
 def _source_app_retention_delete_names(
     config: AppConfig,
     source_timeshift_index: dict[str, SnapshotMeta],
+    *,
+    state: dict | None = None,
+    backup_plan: PrunePlan | None = None,
 ) -> set[str]:
-    """Return current app-created source O snapshots outside the same retention rules."""
+    """Return current app-created source O snapshots outside the retention rules.
+
+    A date the backup knows (a proven pair in ``state``) is decided by the
+    backup plan alone: the app's own snapshot is a candidate exactly when
+    ``backup_plan`` deletes it. Deciding it a second time from Timeshift's
+    list gave a different answer whenever the two populations differ (the
+    backup keeps last-known tags of dates Timeshift already removed, and
+    Timeshift never untags commented snapshots, the app's own included), so
+    the date was held back on every run.
+
+    Dates the backup does not know (legacy source leftovers) are still
+    decided from Timeshift's list. Tracked dates (in the cache or backup but
+    not proven) never lose their Timeshift original here.
+    """
 
     if not config.manual_snapshot.cleanup_enabled:
         return set()
+    marker = config.manual_snapshot.marker
+    known = set((state or {}).get("snapshots", {}))
+    tracked = set((state or {}).get("tracked_dates", {}))
+    candidates: set[str] = set()
+    if backup_plan is not None:
+        candidates |= {
+            name
+            for name in backup_plan.delete
+            if name in known
+            and name in source_timeshift_index
+            and _is_current_source_app_created_ondemand(source_timeshift_index[name], marker)
+        }
     source_plan = build_prune_plan(config, source_snapshot_state(source_timeshift_index.values()))
-    return {
+    candidates |= {
         name
         for name in source_plan.delete
         if name in source_timeshift_index
-        and _is_current_source_app_created_ondemand(
-            source_timeshift_index[name], config.manual_snapshot.marker
-        )
+        and (backup_plan is None or name not in known)
+        and name not in tracked
+        and _is_current_source_app_created_ondemand(source_timeshift_index[name], marker)
     }
+    return candidates
 
 
 def _authorized_source_timeshift_delete_names(
@@ -1035,6 +1064,10 @@ def _delete_tracked_date(
     tracked.pop(name, None)
     if not tracked:
         state.pop("tracked_dates", None)
+    # The date is gone from both places, so a warning raised for it earlier in
+    # this run ("now tracked for retention", "tags cannot be read") is settled.
+    run_status.resolve(f"state-date:{name}")
+    run_status.resolve(f"unknown-tags:{name}")
     print("\nState\n  tracked date removed; gone from the backup and the send cache")
     return True
 
@@ -1098,7 +1131,9 @@ def forecast_cleanup(config, state, source_by_name, cache_index, destination_ind
                 snapshots.setdefault(name, {}).update(tags=list(meta.tags), comment=meta.comment)
         plan = prune_plan if prune_plan is not None else build_prune_plan(config, projected)
         progress.plan("paired", plan.delete, estimated=True)
-        source_only = _source_app_retention_delete_names(config, source_by_name) - set(snapshots)
+        source_only = _source_app_retention_delete_names(
+            config, source_by_name, state=projected, backup_plan=plan,
+        ) - set(snapshots)
         progress.plan("source", source_only, estimated=True)
         for name in plan.delete:
             snapshots.pop(name, None)
@@ -1165,7 +1200,9 @@ def prune(
             print()
             print("Refreshing current source Timeshift metadata for app-snapshot retention...")
             source_timeshift_index = _load_source_timeshift_index(config, source_runner)
-        source_delete_candidates = _source_app_retention_delete_names(config, source_timeshift_index)
+        source_delete_candidates = _source_app_retention_delete_names(
+            config, source_timeshift_index, state=state, backup_plan=plan,
+        )
 
         if source_delete_candidates:
             destination_index = inventory.build_local_btrfs_index(

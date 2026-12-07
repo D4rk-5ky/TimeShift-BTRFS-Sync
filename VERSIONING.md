@@ -1,6 +1,43 @@
 # Versioning
 
-Current source version: **0.2.22**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+Current source version: **0.2.23**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+
+## 0.2.23 — 2026-12-07
+
+Fixes found in a real 0.2.22 run (Timeshift 25.12.4) that ended "completed with warnings" with 26 held-back items. 25 of those items were already settled in the same run, and the other 6 would have come back on every run.
+
+- **Fix (tracked-date warnings):** a date recorded as "now tracked for retention" stayed in the warning block even when the same run deleted it from both the backup and the send cache. Deleting a tracked date now withdraws its `state-date` and `unknown-tags` warnings. In the reported run this leaves 6 items instead of 26.
+- **Fix (the app's own snapshots held back forever):** whether to delete an app-created Timeshift snapshot was decided twice:
+  - once by the backup plan;
+  - once more by a plan built from Timeshift's list alone, before `timeshift --delete`.
+
+  The two disagree whenever the populations differ. Timeshift never removes tags from a commented snapshot, and the app's own snapshots carry its comment. The backup also keeps the last-known tags of dates Timeshift already removed. In the reported run, Timeshift had exactly 36 H tags and the backup 47, so the backup plan retired six app snapshots and the Timeshift plan kept them. The date was then skipped as a whole on every run. Now:
+  - a date the backup knows is a Timeshift deletion candidate exactly when the backup plan deletes it;
+  - complete-backup proof (state plus every live backup payload) is still required before `timeshift --delete`, and the current Timeshift entry must still carry tag O and the marker;
+  - dates the backup does not know (legacy source leftovers) are still decided from Timeshift's list;
+  - a tracked date never loses its Timeshift original.
+- **Fix (failed notifications):**
+  - A failed mail or MQTT notification is now listed in the same `COMPLETED WITH WARNINGS` block when the run already ends with exit code 4; before, only a clean run got it.
+  - It is written once to `.err` and once to `.log`; it had gone to `.err` twice and never to `.log`.
+  - The final `.log`/`.succes` summary is staged again with it.
+- **Fix (log size):**
+  - In `.log`, a run of more than 4 `btrfs subvolume list` lines is now one count line.
+  - A base64 field longer than 4096 characters on the app's probe lines is now its decoded size.
+  - The reported run's `.log` shrinks from 9.19 MB to 0.73 MB. All 68 `subvolume show` payloads (UUIDs) are still in it, and the app still reads the full output.
+- **Change (mail):** `mail.max_attachment_bytes` now defaults to 5000000 (was 0, no cap). A larger file is left out and named in the mail body. Postfix's default limit is 10240000 bytes, and attachments grow by about a third when encoded. Set `0` for the old behaviour.
+- **Docs:** README covers the backup plan deciding app-snapshot deletion, notification-failure reporting, `.log` compaction and the attachment default. All config templates carry the new default.
+- **Code:**
+  - `retention._source_app_retention_delete_names(..., state=, backup_plan=)`;
+  - `retention._delete_tracked_date` resolves its warnings;
+  - `cli._with_warning_block`;
+  - `cli._report_notification_failure` writes through the tee's terminal stream;
+  - `log.compact_command_output` and `log._compact_field`, used by `RunLogger.completed`;
+  - `config.DEFAULT_MAIL_MAX_ATTACHMENT_BYTES`.
+- **Tests:** new `tests/test_run_report_regressions.py` (17 tests), including the reported six-date case. Twelve of them fail on 0.2.22. Full suite: 768 passed, 7 skipped.
+- **Lab:** all 25 checks pass on Timeshift 24.01.1, including app-snapshot deletion through real `timeshift --delete`. Only the deliberate MQTT-failure check ends with warnings, and its failure is now in the single block. The six-date disagreement itself is covered by unit tests (replayed with the real run's `state.json` and `timeshift --list`), not by the lab.
+- **Behaviour changes to be aware of:**
+  - The next real prune deletes app-created snapshots that the backup plan retires from Timeshift too, where 0.2.22 kept all three copies and warned.
+  - Mail attachments over 5000000 bytes are left out unless `max_attachment_bytes` is set.
 
 ## 0.2.22 — 2026-12-07
 

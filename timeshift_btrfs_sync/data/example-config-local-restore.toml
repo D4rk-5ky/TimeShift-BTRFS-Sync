@@ -1,4 +1,4 @@
-# timeshift-btrfs-sync v0.2.22 config
+# timeshift-btrfs-sync v0.2.23 config
 # Profile: local-restore. Primary command: restore.
 # Run on: Local Timeshift host with local backup mounted.
 # Backup direction: Not the intended command; source.mode=local only defines optional source operations.
@@ -220,9 +220,11 @@ include_json = true
 # When .succes exists and has content, its text becomes the email body. Sync finalization rewrites it so the configured run name, SYNC SUMMARY, and CLEANUP SUMMARY are at the top.
 attach_logs = true
 
-# Optional safety cap for each attachment in bytes. 0 means no size cap.
-# This can be useful if btrfs_verbose creates a very large .btrfs file.
-max_attachment_bytes = 0
+# Safety cap for each attachment in bytes; 0 means no size cap. The default
+# 5000000 keeps a message well below common mail-server limits (Postfix's
+# default is 10240000 bytes, and attachments grow by about a third when encoded).
+# A file over the cap is left out and named in the mail body.
+max_attachment_bytes = 5000000
 
 # Control whether success and/or failure messages are sent.
 notify_on_success = true
