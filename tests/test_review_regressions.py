@@ -77,7 +77,7 @@ class TimeshiftListParsingTests(unittest.TestCase):
                 protected_snapshots=[], keep_latest=False, keep_latest_common_parent=False,
                 cleanup_ondemand=False, ondemand=10,
                 # This test is about tag parsing, so it uses the count-only rule.
-                timeshift_age_rule=False, keep_commented=False,
+                timeshift_age_rule=False, keep_commented=False, follow_autosnap_apt=False, follow_removed_ondemand=False,
                 counts_by_tag=lambda: {"D": 2, "W": 0, "M": 0, "B": 0, "H": 0, "O": 10},
             ),
             manual_snapshot=SimpleNamespace(marker="ts-btrfs-sync", cleanup_enabled=True, retention_count=10),

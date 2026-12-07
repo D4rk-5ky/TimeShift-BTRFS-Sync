@@ -1,10 +1,10 @@
-# timeshift-btrfs-sync v0.2.24 config
+# timeshift-btrfs-sync v0.2.26 config
 # Profile: remote-pull. Primary command: sync.
 # Run on: Backup/destination host.
 # Backup direction: SSH Timeshift -> local backup.
 # Restore direction: Local backup -> local Timeshift; use remote-push-restore to return over SSH.
 # SSH role: Original Timeshift host for backup; local restore ignores SSH.
-# All 111 supported settings are active or have commented TOML examples below.
+# All 114 supported settings are active or have commented TOML examples below.
 # Mailx options use_mailx_util and to_addr are in the [mail] section.
 # Optional credentials/overrides stay commented; do not enable alternatives together.
 # Inventory: ts-btrfs list-snapshots --config ./config.toml
@@ -732,3 +732,27 @@ timeshift_age_rule = true
 # App-created on-demand snapshots (manual_snapshot.marker) are not protected by
 # this; manual_snapshot.retention_count governs them.
 keep_commented = true
+
+# timeshift-autosnap-apt removes its own old snapshots from Timeshift (its
+# maxSnapshots setting). With true, a date whose saved Timeshift comment
+# contains autosnap_apt_marker and that Timeshift no longer lists is removed
+# from the backup and the send cache too, whatever its tags. Dates Timeshift
+# still lists follow the ordinary rules. protected_snapshots, the newest synced
+# snapshot and the latest common parent are still kept. Applied only when
+# Timeshift's list was read in the run; otherwise the run reports it.
+follow_autosnap_apt = true
+
+# Text that marks a timeshift-autosnap-apt snapshot: every comment it writes
+# starts with it ("{timeshift-autosnap-apt} {created before upgrade}" by default,
+# or your snapshotDescription in /etc/timeshift-autosnap-apt.conf). Keep the
+# braces: a comment that only mentions timeshift-autosnap-apt is not matched.
+autosnap_apt_marker = "{timeshift-autosnap-apt}"
+
+# Your own on-demand (O) snapshots that you delete in Timeshift. With true, a
+# date recorded in state.json that Timeshift no longer lists is removed from
+# the send cache and the backup, wherever its copies are, whatever its tags.
+# This includes a date only the backup still holds: its last copy is deleted.
+# List snapshots you want to keep in protected_snapshots. App-created and
+# timeshift-autosnap-apt snapshots have their own rules. protected_snapshots,
+# the newest synced snapshot and the latest common parent are still kept.
+follow_removed_ondemand = true

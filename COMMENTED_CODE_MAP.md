@@ -1,4 +1,4 @@
-# Commented code map — TimeShift-BTRFS-Sync 0.2.24
+# Commented code map — TimeShift-BTRFS-Sync 0.2.26
 
 This file explains every Python class, function, method and nested callback in the current project, plus application commands and supplied shell/integration commands. Line numbers refer to this release. COMMENTED_CODE_MAP.md is the canonical code map; VERSIONING.md is the canonical version ledger. Only these capitalized files are maintained; there are no lowercase copies.
 
@@ -86,6 +86,54 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 - `PruneSidesTests.test_backup_retires_a_date_timeshift_keeps_by_count` (function/method, line 127): Regression assertion: the backup and cache copies go while the Timeshift original within the count stays.
 
 - `PruneSidesTests.test_an_unproven_backup_blocks_the_timeshift_deletion_and_is_reported` (function/method, line 139): Regression assertion: without complete backup proof nothing leaves Timeshift and the date is reported.
+
+## `tests/test_autosnap_apt_follow.py`
+
+**Role:** Regression tests for 0.2.25: following timeshift-autosnap-apt's own removals in the backup and the send cache.
+
+**Why:** A date autosnap-apt removed from Timeshift must leave the backup and cache whatever its tags, only with the option on, only by the braced marker, only with a read and non-empty Timeshift list, and never past the safety keeps. Fourteen of its checks fail on 0.2.24.
+
+- `entry` (function/method, line 32): Build a proven state entry with given tags and comment.
+
+- `config` (function/method, line 38): Test config with Timeshift-like counts, comment protection on, no common-parent keep and `follow_removed_ondemand` off so the autosnap-apt rule is tested alone.
+
+- `state` (function/method, line 47): Five autosnap-apt dates with tags that would keep them, plus one newest plain date.
+
+- `SettingTests` (class, line 56): The two settings.
+
+- `SettingTests.test_defaults` (function/method, line 57): Regression assertion: on by default with the braced marker.
+
+- `SettingTests._load` (function/method, line 62): Load the template with one line replaced.
+
+- `SettingTests.test_option_can_be_turned_off` (function/method, line 69): Regression assertion: `follow_autosnap_apt = false` is read.
+
+- `SettingTests.test_empty_marker_is_refused` (function/method, line 72): Regression assertion: a blank marker is a config error.
+
+- `PlanTests` (class, line 81): The rule in `build_prune_plan`.
+
+- `PlanTests.test_dates_autosnap_apt_removed_go_whatever_their_tags` (function/method, line 82): Regression assertion: the three dates Timeshift no longer lists go, with the autosnap reason, though their M/H/D tags and comments would keep them.
+
+- `PlanTests.test_option_off_leaves_the_ordinary_rules` (function/method, line 89): Regression assertion: with the option off nothing goes.
+
+- `PlanTests.test_unread_or_empty_timeshift_list_proves_nothing` (function/method, line 93): Regression assertion: no Timeshift list or an empty one deletes nothing.
+
+- `PlanTests.test_only_the_marker_with_braces_matches` (function/method, line 98): Regression assertion: a comment that only mentions timeshift-autosnap-apt is not matched.
+
+- `PlanTests.test_custom_marker` (function/method, line 105): Regression assertion: a configured marker is used.
+
+- `PlanTests.test_safety_keeps_still_win` (function/method, line 112): Regression assertion: protected, latest common parent and newest synced dates stay.
+
+- `PlanTests.test_a_tracked_autosnap_date_goes_from_both_places` (function/method, line 122): Regression assertion: a tracked autosnap-apt date is a tracked deletion.
+
+- `PruneTests` (class, line 131): The rule through `prune`.
+
+- `PruneTests.setUp` (function/method, line 132): Reset held-back items.
+
+- `PruneTests._dry_prune` (function/method, line 135): Dry-run prune with a given Timeshift index.
+
+- `PruneTests.test_prune_uses_the_timeshift_list_it_was_given` (function/method, line 140): Regression assertion: prune passes Timeshift's list to the plan and holds nothing back.
+
+- `PruneTests.test_not_applied_is_reported_never_silent` (function/method, line 149): Regression assertion: an unread or empty Timeshift list deletes nothing and is reported once as held back.
 
 ## `tests/test_btrfs_only_layout.py`
 
@@ -893,6 +941,44 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 - `RemoteFileLockTests.test_timeout_terminates_remote_lock_process` (function/method, line 85): Regression assertion: timeout terminates remote lock process. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteFileLockTests` to use its existing endpoint, state or callback context.
 
 - `RemoteFileLockTests.test_requires_ssh_runner` (function/method, line 97): Regression assertion: requires ssh runner. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `RemoteFileLockTests` to use its existing endpoint, state or callback context.
+
+## `tests/test_removed_ondemand_follow.py`
+
+**Role:** Regression tests for 0.2.26: your own on-demand snapshot deleted in Timeshift leaves the send cache and the backup.
+
+**Why:** A date `state.json` records (proven pair or tracked) that a read, non-empty Timeshift list no longer shows goes wherever its copies are, a backup-only last copy included; app-created and autosnap-apt dates are not this rule; protected and newest-synced dates stay; an unprovable run is reported.
+
+- `entry` (function/method, line 33): Build a proven state entry with given tags and comment.
+
+- `config` (function/method, line 39): Test config with Timeshift-like counts, no common-parent keep and the autosnap-apt rule off.
+
+- `state` (function/method, line 46): Your own O snapshots (plain, tagged, backup-only, still listed), one app, one autosnap-apt, one newest plain date and one tracked O date.
+
+- `SettingTests` (class, line 65): The option.
+
+- `SettingTests.test_default_is_on_and_can_be_turned_off` (function/method, line 66): Regression assertion: on by default, `false` is read.
+
+- `PlanTests` (class, line 75): The rule in `build_prune_plan`.
+
+- `PlanTests.test_every_copy_of_a_snapshot_you_deleted_goes_whatever_its_tags` (function/method, line 76): Regression assertion: the three proven pairs (the backup-only one included) and the tracked date go, with the rule's reason.
+
+- `PlanTests.test_listed_app_and_autosnap_dates_are_not_this_rule` (function/method, line 82): Regression assertion: listed, app-created and autosnap-apt dates are not selected.
+
+- `PlanTests.test_option_off_or_timeshift_unread_or_empty_deletes_nothing` (function/method, line 85): Regression assertion: option off, unread or empty Timeshift list delete nothing.
+
+- `PlanTests.test_protected_snapshots_are_kept` (function/method, line 93): Regression assertion: a protected backup-only date stays.
+
+- `PlanTests.test_newest_synced_snapshot_is_kept` (function/method, line 97): Regression assertion: the newest synced date stays.
+
+- `PruneTests` (class, line 105): The rule through `prune`.
+
+- `PruneTests.setUp` (function/method, line 106): Reset held-back items.
+
+- `PruneTests._dry_prune` (function/method, line 109): Dry-run prune with a given Timeshift index.
+
+- `PruneTests.test_prune_uses_the_timeshift_list_it_was_given` (function/method, line 115): Regression assertion: prune passes Timeshift's list and holds nothing back.
+
+- `PruneTests.test_not_applied_is_reported_never_silent` (function/method, line 121): Regression assertion: an unread or empty Timeshift list deletes nothing and is reported once.
 
 ## `tests/test_repository_reconciliation.py`
 
@@ -2384,57 +2470,57 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Validates the TOML schema before commands interpret paths, credentials or cleanup settings; rejects unknown or incompatible configuration.
 
-- `_reject_unknown_keys` (function/method, line 53): Reject configuration entries that are not part of the current schema. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_reject_unknown_keys` (function/method, line 55): Reject configuration entries that are not part of the current schema. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `ManualSnapshotConfig` (class, line 61): Optional source-side Timeshift on-demand snapshot creation and cleanup. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `ManualSnapshotConfig` (class, line 63): Optional source-side Timeshift on-demand snapshot creation and cleanup. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `SourceConfig` (class, line 97): Timeshift source/restore-target paths that always share one endpoint. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `SourceConfig` (class, line 99): Timeshift source/restore-target paths that always share one endpoint. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `DestinationConfig` (class, line 148): Backup repository and normal local receive settings. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `DestinationConfig` (class, line 150): Backup repository and normal local receive settings. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `StreamConfig` (class, line 165): Optional pipeline display/buffering settings. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `StreamConfig` (class, line 167): Optional pipeline display/buffering settings. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `StreamConfig.command` (function/method, line 193): Return mbuffer command argv or None when disabled. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `StreamConfig.command` (function/method, line 195): Return mbuffer command argv or None when disabled. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RetentionConfig` (class, line 207): Backup retention counts by Timeshift tag. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings. **0.2.21:** `timeshift_age_rule` and `keep_commented` (both default true).
+- `RetentionConfig` (class, line 209): Backup retention counts by Timeshift tag. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings. **0.2.21:** `timeshift_age_rule` and `keep_commented` (both default true). **0.2.25:** `follow_autosnap_apt` (default true) and `autosnap_apt_marker` (default `{timeshift-autosnap-apt}`). **0.2.26:** `follow_removed_ondemand` (default true).
 
-- `RetentionConfig.counts_by_tag` (function/method, line 234): Return retention counts keyed by Timeshift tag letters. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RetentionConfig.counts_by_tag` (function/method, line 247): Return retention counts keyed by Timeshift tag letters. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RestoreConfig` (class, line 240): Restore-only transport direction. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RestoreConfig` (class, line 253): Restore-only transport direction. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RestoreConfig.backup_uses_ssh` (function/method, line 250): Return True when restore reads the backup repository over SSH. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RestoreConfig.backup_uses_ssh` (function/method, line 263): Return True when restore reads the backup repository over SSH. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `RestoreConfig.timeshift_uses_ssh` (function/method, line 256): Return True when snapshot_root and cache_root are on the SSH Timeshift host. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `RestoreConfig.timeshift_uses_ssh` (function/method, line 269): Return True when snapshot_root and cache_root are on the SSH Timeshift host. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `AppConfig` (class, line 263): Complete validated app configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `AppConfig` (class, line 276): Complete validated app configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `ConfigError` (class, line 283): Raised when the TOML config is invalid. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `ConfigError` (class, line 296): Raised when the TOML config is invalid. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_table` (function/method, line 286): Read a config section or an empty default and reject values that are not TOML tables. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_table` (function/method, line 299): Read a config section or an empty default and reject values that are not TOML tables. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_optional_str` (function/method, line 292): Return a nonempty string option or None for an absent/blank/non-string optional value. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_optional_str` (function/method, line 305): Return a nonempty string option or None for an absent/blank/non-string optional value. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_positive_int` (function/method, line 295): Accept a positive integer or default and reject nonpositive/invalid values. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_positive_int` (function/method, line 308): Accept a positive integer or default and reject nonpositive/invalid values. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_stripped` (function/method, line 302): Read an option/default as stripped text for normalized config handling. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_stripped` (function/method, line 315): Read an option/default as stripped text for normalized config handling. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_bool` (function/method, line 305): Validate a section boolean through the shared typed boolean helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_bool` (function/method, line 318): Validate a section boolean through the shared typed boolean helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_int` (function/method, line 308): Validate a section count through the shared nonnegative integer helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_int` (function/method, line 321): Validate a section count through the shared nonnegative integer helper. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_str` (function/method, line 311): Require a nonempty string and include the field name in validation errors. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_str` (function/method, line 324): Require a nonempty string and include the field name in validation errors. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_path` (function/method, line 316): Validate nonempty path text and expand the local user-home shortcut. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_path` (function/method, line 329): Validate nonempty path text and expand the local user-home shortcut. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_bool` (function/method, line 319): Use the default for None and otherwise require an actual boolean. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_bool` (function/method, line 332): Use the default for None and otherwise require an actual boolean. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_as_int` (function/method, line 326): Use the default for None and otherwise require a nonnegative integer. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_as_int` (function/method, line 339): Use the default for None and otherwise require a nonnegative integer. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `_string_list` (function/method, line 333): Require a list of nonempty strings, or return an empty list when absent. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
+- `_string_list` (function/method, line 346): Require a list of nonempty strings, or return an empty list when absent. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings.
 
-- `load_config` (function/method, line 341): Read and validate the current TOML configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings. `source.snapshot_root`, `source.cache_root` and `destination.target_root` must be absolute; `source.snapshot_root` may not be inside `source.cache_root`; with `source.mode = "local"` the target root may not overlap the snapshot or cache root in either direction. Integer settings reject TOML booleans. `mail.tls_ca_file`, when set, must be an existing file.
+- `load_config` (function/method, line 354): Read and validate the current TOML configuration. **Why:** Validates the complete strict schema, including opt-in monitoring with actual stream measurement and a positive callback interval, before commands can use unsafe or mistyped settings. `source.snapshot_root`, `source.cache_root` and `destination.target_root` must be absolute; `source.snapshot_root` may not be inside `source.cache_root`; with `source.mode = "local"` the target root may not overlap the snapshot or cache root in either direction. Integer settings reject TOML booleans. `mail.tls_ca_file`, when set, must be an existing file.
 
-- `load_config._source_paths_nest` (function/method, line 435): True when one source-side path is the same as or below another. **Why:** SSH source paths are compared as text (the deletion engine resolves them on the source host later); with `source.mode = "local"` they are also compared after resolving symlinks and `..`, so a symlinked cache, snapshot or target root cannot hide an overlap.
+- `load_config._source_paths_nest` (function/method, line 448): True when one source-side path is the same as or below another. **Why:** SSH source paths are compared as text (the deletion engine resolves them on the source host later); with `source.mode = "local"` they are also compared after resolving symlinks and `..`, so a symlinked cache, snapshot or target root cannot hide an overlap.
 
 ## `timeshift_btrfs_sync/destroy.py`
 
@@ -3300,36 +3386,46 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `retention_records` (function/method, line 660): Tracked dates plus proven pairs (pairs win). **Why:** Retention decides about every date the app holds.
 
-- `build_prune_plan` (function/method, line 666): Build retention plan from state without deleting anything. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** covers proven pairs and tracked dates (`retention_records`); H/D/W/M use Timeshift's rule (`timeshift_level_survivors`) unless `timeshift_age_rule = false`; commented snapshots keep their H/D/W/M tags (`keep_commented`, app-created excluded); a tracked backup with unreadable tags is kept; keep_latest and the common parent come only from proven pairs; tracked dates outside the rules go to `delete_tracked`.
+- `is_autosnap_apt` (function/method, line 666): True when the saved Timeshift comment contains the autosnap-apt marker. **Why:** timeshift-autosnap-apt has no tag of its own; its comment is the only mark. **0.2.25:** new.
 
-- `_delete_destination_snapshot_for_prune` (function/method, line 791): Delete one destination date through the shared tree engine. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `autosnap_apt_removed` (function/method, line 672): Autosnap-apt dates Timeshift no longer lists; empty when the option is off or Timeshift's list was not read or is empty. **Why:** An unread or empty list proves nothing about what autosnap-apt removed. **0.2.25:** new.
 
-- `_delete_prune_item` (function/method, line 817): Execute one prune item and remove state only after every required side is gone. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.24:** takes `source_timeshift_delete_candidates`; an app date the backup retires but whose Timeshift original is within the count loses only its backup and cache copies (`Timeshift: original kept`).
+- `removed_ondemand` (function/method, line 686): Your own on-demand dates (not app-created, not autosnap-apt) that `state.json` records, as proven pairs or tracked dates, and that a read, non-empty Timeshift list no longer shows. **Why:** A snapshot you deleted in Timeshift should not linger anywhere: its copies go wherever they are, a backup-only last copy included; `protected_snapshots` keeps one. **0.2.26:** new.
 
-- `_delete_prune_item.delete_source_timeshift_action` (function/method, line 885): Delete only freshly authorized app-created Timeshift snapshots before removing their proven backups. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `build_prune_plan` (function/method, line 716): Build retention plan from state without deleting anything. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** covers proven pairs and tracked dates (`retention_records`); H/D/W/M use Timeshift's rule (`timeshift_level_survivors`) unless `timeshift_age_rule = false`; commented snapshots keep their H/D/W/M tags (`keep_commented`, app-created excluded); a tracked backup with unreadable tags is kept; keep_latest and the common parent come only from proven pairs; tracked dates outside the rules go to `delete_tracked`. **0.2.25:** takes `timeshift_names`; a timeshift-autosnap-apt date Timeshift no longer lists is deleted whatever its tags, except protected, newest-synced and common-parent dates. **0.2.26:** your own on-demand snapshot Timeshift no longer lists is deleted wherever its copies are.
 
-- `_delete_prune_item.delete_destination` (function/method, line 902): Delete the exact managed backup date using the shared Btrfs-only tree workflow. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_destination_snapshot_for_prune` (function/method, line 874): Delete one destination date through the shared tree engine. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_delete_prune_item.delete_cache_action` (function/method, line 915): Delete the matching app-owned cache date after destination removal succeeds. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item` (function/method, line 900): Execute one prune item and remove state only after every required side is gone. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.24:** takes `source_timeshift_delete_candidates`; an app date the backup retires but whose Timeshift original is within the count loses only its backup and cache copies (`Timeshift: original kept`).
 
-- `_delete_prune_item.remove_state` (function/method, line 936): Remove the state record only after preceding required deletion actions complete. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item.delete_source_timeshift_action` (function/method, line 968): Delete only freshly authorized app-created Timeshift snapshots before removing their proven backups. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `print_prune_plan` (function/method, line 955): Write an easy-to-read retention summary to terminal and .succes. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** counts tracked dates and lists tracked deletions with their backup/cache paths, tag source and why they are not a proven pair.
+- `_delete_prune_item.delete_destination` (function/method, line 985): Delete the exact managed backup date using the shared Btrfs-only tree workflow. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_tracked_places` (function/method, line 1022): "in the backup and in the send cache" style text for a tracked date.
+- `_delete_prune_item.delete_cache_action` (function/method, line 998): Delete the matching app-owned cache date after destination removal succeeds. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_delete_tracked_date` (function/method, line 1027): Delete a tracked date's backup copy (paired-deletion checks), then its cache copy (below cache_root, never below snapshot_root), then its state entry; a failed step keeps the entry with the remaining places. **Why:** Everything in the cache or backup stays in state.json until it is gone from both. **0.2.23:** withdraws the run's `state-date` and `unknown-tags` warnings for the date once it is gone from both places.
+- `_delete_prune_item.remove_state` (function/method, line 1019): Remove the state record only after preceding required deletion actions complete. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_confirmed_prune_parent` (function/method, line 1080): Prove a complete live send/receive anchor before pruning its siblings. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `print_prune_plan` (function/method, line 1038): Write an easy-to-read retention summary to terminal and .succes. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** counts tracked dates and lists tracked deletions with their backup/cache paths, tag source and why they are not a proven pair.
 
-- `prune` (function/method, line 1161): Apply paired retention; CLI callers enable inventory reconciliation and bounded extra cache cleanup. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.20:** after a real prune, every date outside the rules that was not deleted (paired, legacy source-only, untracked cache/backup) is held back, so the run ends as completed with warnings. **0.2.21:** deletes tracked dates outside the rules after the paired items, opens the source connection when a tracked cache copy must go, and reports tracked backups with unreadable tags.
+- `_tracked_places` (function/method, line 1105): "in the backup and in the send cache" style text for a tracked date.
 
-- `_apply_redundant_cache_cleanup` (function/method, line 1447): Merge cache-only counters without falsely increasing paired destination/state deletions. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_tracked_date` (function/method, line 1110): Delete a tracked date's backup copy (paired-deletion checks), then its cache copy (below cache_root, never below snapshot_root), then its state entry; a failed step keeps the entry with the remaining places. **Why:** Everything in the cache or backup stays in state.json until it is gone from both. **0.2.23:** withdraws the run's `state-date` and `unknown-tags` warnings for the date once it is gone from both places.
 
-- `_apply_redundant_destination_cleanup` (function/method, line 1463): Merge receiver-only counts without changing paired retention/state deletion totals. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_report_autosnap_apt_follow` (function/method, line 1163): Hold back a warning when `follow_autosnap_apt` cannot be applied in a prune (Timeshift's list unread or empty) while autosnap-apt dates exist. **Why:** The rule is never skipped silently. **0.2.25:** new.
+
+- `_report_removed_ondemand_follow` (function/method, line 1184): Hold back a warning when `follow_removed_ondemand` cannot be applied (Timeshift's list unread or empty) while your own on-demand dates exist. **Why:** The rule is never skipped silently. **0.2.26:** new.
+
+- `_confirmed_prune_parent` (function/method, line 1207): Prove a complete live send/receive anchor before pruning its siblings. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+
+- `prune` (function/method, line 1288): Apply paired retention; CLI callers enable inventory reconciliation and bounded extra cache cleanup. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.20:** after a real prune, every date outside the rules that was not deleted (paired, legacy source-only, untracked cache/backup) is held back, so the run ends as completed with warnings. **0.2.21:** deletes tracked dates outside the rules after the paired items, opens the source connection when a tracked cache copy must go, and reports tracked backups with unreadable tags.
+
+- `_apply_redundant_cache_cleanup` (function/method, line 1577): Merge cache-only counters without falsely increasing paired destination/state deletions. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+
+- `_apply_redundant_destination_cleanup` (function/method, line 1593): Merge receiver-only counts without changing paired retention/state deletion totals. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
 
-- `forecast_cleanup` (function/method, line 1122): Estimate post-send date jobs from existing inventory; never probe, authorize or delete. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `forecast_cleanup` (function/method, line 1249): Estimate post-send date jobs from existing inventory; never probe, authorize or delete. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 ## `timeshift_btrfs_sync/run_status.py`
 
 **Role:** Current source/build entry. Items a run held back for a retry or that need checking, so the run never ends as a plain success.
@@ -4041,7 +4137,7 @@ Opt-in, root-only scripts that test the app against real Timeshift 24.01 on a vi
 - No prebuilt executable is distributed. `scripts/build_pyinstaller.py` builds `dist/ts-btrfs` locally; `dist/` is ignored by Git and excluded from the project ZIP.
 - The older nested project and its duplicate docs/tests/helpers were removed in an earlier release. Root documents describe current usage.
 
-Coverage: 708 current source/build symbols; 1246 test symbols (unit suite and the opt-in integration wrapper).
+Coverage: 713 current source/build symbols; 1283 test symbols (unit suite and the opt-in integration wrapper).
 
 ## Python environment installation
 

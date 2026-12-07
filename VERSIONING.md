@@ -1,6 +1,48 @@
 # Versioning
 
-Current source version: **0.2.24**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+Current source version: **0.2.26**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+
+## 0.2.26 — 2026-12-07
+
+- **New: `retention.follow_removed_ondemand` (default `true`).** When you delete one of your own on-demand (O) snapshots in Timeshift, its copies are removed from the send cache and the backup wherever they still are, whatever its tags (reason: `on-demand snapshot removed from Timeshift`). A date qualifies when all of these hold:
+  - `state.json` records it (a proven pair or a tracked date);
+  - it has tag O and is neither app-created (`manual_snapshot.marker`) nor timeshift-autosnap-apt (`autosnap_apt_marker`);
+  - Timeshift no longer lists it, in a list read in that run that is not empty.
+- **This includes dates only the backup still holds, so their last copy is deleted.** List snapshots to keep in `protected_snapshots`. The newest synced snapshot and the latest common parent are kept as well. If Timeshift's list was not read or is empty, nothing is removed by the rule, and the run holds back a warning saying so.
+- **The reported backup, replayed:** the 7 own on-demand snapshots already gone from Timeshift exist only in the backup, and all 7 are removed by the next prune:
+  - "Initial install" (2025-12-11_14-15-55);
+  - 2025-12-11_15-04-53;
+  - 2025-12-11_15-26-18;
+  - 2026-06-28_11-06-31;
+  - 2026-07-27_17-49-20;
+  - "hermes works" (2026-07-27_20-50-16);
+  - "Fully Working OS…" (2026-09-03_17-24-41).
+
+  The 2 still in Timeshift stay. The next prune deletes 95 dates in total: 6 app-created, 82 autosnap-apt and these 7.
+- **Docs:** README has a new section "Your own on-demand snapshots deleted in Timeshift" and a reference row. Every config template carries the option, and their headers now count 114 settings.
+- **Code:** `retention.removed_ondemand` and `retention._report_removed_ondemand_follow`; `build_prune_plan` applies the rule together with the autosnap-apt rule, from the same Timeshift list.
+- **Tests:** new `tests/test_removed_ondemand_follow.py` (8 tests). One older test fake and the autosnap-apt test helper set the option off. Full suite: 791 passed, 7 skipped.
+
+## 0.2.25 — 2026-12-07
+
+- **New: `retention.follow_autosnap_apt` (default `true`).** timeshift-autosnap-apt deletes its own oldest snapshots from Timeshift (`maxSnapshots`). A date whose saved Timeshift comment contains `retention.autosnap_apt_marker` and that Timeshift no longer lists is now removed from the backup and the send cache too, whatever its tags or comment (reason: `timeshift-autosnap-apt removed it from Timeshift`).
+  - Dates Timeshift still lists follow the ordinary rules.
+  - `protected_snapshots`, the newest synced snapshot and the latest common parent are still kept.
+  - Tracked autosnap-apt dates are removed from both places as well.
+  - The app itself still never deletes autosnap-apt snapshots from Timeshift.
+- **New: `retention.autosnap_apt_marker` (default `{timeshift-autosnap-apt}`, must be non-empty).** Every comment autosnap-apt writes starts with it: its default `{created before upgrade}` and other `snapshotDescription` variants such as `{created before call to APT}`. Only the braced form matches, so a comment of your own that mentions timeshift-autosnap-apt is not treated as one of its snapshots.
+- **Never silent:** the rule uses the Timeshift list read in the same run. If that list was not read or lists no snapshots, nothing is removed by it, and the run holds back a warning naming how many autosnap-apt dates it could not follow.
+- **The reported backup, replayed:**
+  - 92 autosnap-apt dates, of which Timeshift still lists 10.
+  - The other 82 are removed from the backup and cache; with the option off, all 92 stay.
+  - Your own snapshot of 2025-12-11 that mentions timeshift-autosnap-apt in its comment is not matched.
+- **Docs:** README has a new section "timeshift-autosnap-apt snapshots" and reference rows for both options. Every config template carries both, and their headers now count 113 settings.
+- **Code:**
+  - `retention.is_autosnap_apt`, `retention.autosnap_apt_removed` and `retention._report_autosnap_apt_follow`;
+  - `build_prune_plan(..., timeshift_names=)`, which `prune` and the cleanup forecast pass from the Timeshift list they read;
+  - `config.DEFAULT_AUTOSNAP_APT_MARKER`.
+- **Tests:** new `tests/test_autosnap_apt_follow.py` (12 tests); fourteen of its checks fail on 0.2.24. One older test fake gained the new option, set off. Full suite: 783 passed, 7 skipped.
+- **Behaviour change to be aware of:** with the default `true`, the first prune after upgrading removes from the backup and cache every autosnap-apt date that Timeshift no longer lists. Set `follow_autosnap_apt = false` before upgrading to keep them, or list single dates in `protected_snapshots`.
 
 ## 0.2.24 — 2026-12-07
 

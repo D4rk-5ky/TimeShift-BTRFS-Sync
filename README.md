@@ -29,7 +29,7 @@ You are responsible for reviewing the code, testing it in a safe environment, ma
 
 ## Choose the current source application
 
-This source release is **0.2.24**. With Python **3.11 or newer**, run the normal Python script from the extracted project root:
+This source release is **0.2.26**. With Python **3.11 or newer**, run the normal Python script from the extracted project root:
 
 ```bash
 python3 timeshift_btrfs_sync.py --version
@@ -893,6 +893,28 @@ Kept on the backup side regardless of tags:
 
 With `timeshift_age_rule = false` the count rule alone applies (the newest *N* per tag).
 
+### timeshift-autosnap-apt snapshots
+
+timeshift-autosnap-apt makes a Timeshift snapshot before each APT run and deletes its own oldest ones (its `maxSnapshots` setting). With `follow_autosnap_apt = true` (the default), the app follows those removals: a date whose saved Timeshift comment contains `autosnap_apt_marker` (default `{timeshift-autosnap-apt}`) and that Timeshift no longer lists is removed from the backup and the send cache too, whatever its tags and comment. The reason is printed as `timeshift-autosnap-apt removed it from Timeshift`.
+
+- Dates Timeshift still lists follow the ordinary rules.
+- `protected_snapshots`, the newest synced snapshot and the latest common parent are still kept.
+- The rule uses the Timeshift list read in the same run. If it was not read, or lists no snapshots at all, the rule is not applied and the run ends as completed with warnings, saying so.
+- Only the marker with its braces matches, so a comment of your own that merely mentions timeshift-autosnap-apt is not treated as one of its snapshots. If you changed `snapshotDescription` in `/etc/timeshift-autosnap-apt.conf`, set `autosnap_apt_marker` to its fixed start.
+- The app never deletes autosnap-apt snapshots from Timeshift itself; autosnap-apt does that.
+
+With `follow_autosnap_apt = false`, those dates stay in the backup for as long as the ordinary rules keep them.
+
+### Your own on-demand snapshots deleted in Timeshift
+
+With `follow_removed_ondemand = true` (the default), deleting one of your own on-demand (`O`) snapshots in Timeshift also removes its copies from the send cache and the backup, wherever they still are. A date is removed when all of these hold:
+
+- it is recorded in `state.json` (a proven pair or a tracked date);
+- it has tag `O` and is neither an app-created snapshot (`manual_snapshot.marker`) nor a timeshift-autosnap-apt one (they have their own rules);
+- Timeshift no longer lists it, in a list read in the same run that is not empty.
+
+Its tags do not matter. The reason is printed as `on-demand snapshot removed from Timeshift`. **This includes a date that only the backup still holds, so its last copy is deleted.** To keep such a snapshot, list it in `protected_snapshots`; the newest synced snapshot and the latest common parent are kept as well. Run `ts-btrfs prune --dry-run` first to see which dates would go. If Timeshift's list is missing or empty in a run, the rule is not applied and the run ends as completed with warnings, saying so.
+
 ### Tracked dates: everything in the cache or backup is in `state.json`
 
 A date in the send cache or the backup repository stays in `state.json` until it is gone from both. Dates proven as complete pairs are in `snapshots`. Every other date is recorded under `tracked_dates`, with its tags:
@@ -1602,6 +1624,9 @@ Timeshift's native timestamp path remains an ordinary directory. Restore mode ch
 | `protected_snapshots` | Snapshot names that are never pruned. | Use for important snapshots you want retention to ignore. |
 | `timeshift_age_rule` | Default `true`: Timeshift's own rule for H/D/W/M (a tag is dropped only while more than *N* carry it and the snapshot is older than *N* units). `false`: newest *N* only. | Makes the backup keep what Timeshift's own retention would keep, with your counts. |
 | `keep_commented` | Default `true`: like Timeshift, a snapshot with a comment never loses its H/D/W/M tags. App-created on-demand snapshots are excluded. | Commented snapshots are usually deliberate; note that a commented backup then stays until you delete it or its tags change. |
+| `follow_autosnap_apt` | Default `true`: a timeshift-autosnap-apt date (comment contains `autosnap_apt_marker`) that Timeshift no longer lists is removed from the backup and the send cache, whatever its tags. Protected, newest-synced and common-parent dates stay. | autosnap-apt retires its own snapshots in Timeshift; this keeps the backup from holding them forever. |
+| `autosnap_apt_marker` | Default `{timeshift-autosnap-apt}`; must be non-empty. Text that marks an autosnap-apt snapshot in its comment. | Matches the start of every autosnap-apt comment; keep the braces. |
+| `follow_removed_ondemand` | Default `true`: your own on-demand snapshot recorded in `state.json` that Timeshift no longer lists is removed from the send cache and the backup wherever its copies are, whatever its tags, including a backup-only last copy. | Deleting your snapshot in Timeshift retires all its copies; protect any you want to keep with `protected_snapshots`. |
 
 ## Additional supplied commands and integrations
 

@@ -663,8 +663,63 @@ def retention_records(state: dict) -> dict[str, dict]:
     return {**state.get("tracked_dates", {}), **state.get("snapshots", {})}
 
 
+def is_autosnap_apt(record: dict, marker: str) -> bool:
+    """True when the saved Timeshift comment shows timeshift-autosnap-apt made the snapshot."""
+
+    return bool(marker) and marker in str(record.get("comment") or "")
+
+
+def autosnap_apt_removed(config: AppConfig, records: dict[str, dict], timeshift_names: set[str] | None) -> set[str]:
+    """Dates timeshift-autosnap-apt made that Timeshift no longer lists.
+
+    Empty unless ``retention.follow_autosnap_apt`` is on and Timeshift's list
+    was read in this run (``timeshift_names`` is not None) and lists at least
+    one snapshot: an empty or unread list proves nothing about what was removed.
+    """
+
+    if not config.retention.follow_autosnap_apt or not timeshift_names:
+        return set()
+    marker = config.retention.autosnap_apt_marker
+    return {name for name, record in records.items() if name not in timeshift_names and is_autosnap_apt(record, marker)}
+
+
+def removed_ondemand(
+    config: AppConfig,
+    state: dict,
+    timeshift_names: set[str] | None,
+) -> set[str]:
+    """Your own on-demand snapshots you deleted in Timeshift that ``state.json`` still records.
+
+    A date qualifies only when ``retention.follow_removed_ondemand`` is on and
+    it is recorded in ``state.json`` (a proven pair or a tracked date), tagged
+    O, not made by this app (``manual_snapshot.marker``) or by
+    timeshift-autosnap-apt (``retention.autosnap_apt_marker``), and absent from
+    a Timeshift list that was read and is non-empty. Its copies are then
+    deleted wherever they are: send cache, backup or both. That includes a
+    date only the backup still holds, so its last copy is removed too.
+    """
+
+    if not config.retention.follow_removed_ondemand or not timeshift_names:
+        return set()
+    app_marker = config.manual_snapshot.marker.lower().strip()
+    apt_marker = config.retention.autosnap_apt_marker
+    selected = set()
+    for name, record in retention_records(state).items():
+        if name in timeshift_names or "O" not in record.get("tags", []):
+            continue
+        if _is_app_created_ondemand(record, app_marker) or is_autosnap_apt(record, apt_marker):
+            continue
+        selected.add(name)
+    return selected
+
+
 def build_prune_plan(
-    config: AppConfig, state: dict, *, common_parent_name: str | None = None, now: datetime | None = None,
+    config: AppConfig,
+    state: dict,
+    *,
+    common_parent_name: str | None = None,
+    now: datetime | None = None,
+    timeshift_names: set[str] | None = None,
 ) -> PrunePlan:
     """Build retention plan from state without deleting anything.
 
@@ -681,6 +736,16 @@ def build_prune_plan(
 
     This prevents normal manual Timeshift snapshots from being deleted merely
     because the app also has its own on-demand snapshot retention rule.
+
+    With ``retention.follow_autosnap_apt`` and ``timeshift_names`` (the dates
+    Timeshift lists now), a timeshift-autosnap-apt date that Timeshift no
+    longer lists is deleted whatever its tags: autosnap-apt retired it. Only
+    ``protected_snapshots``, the newest synced snapshot and the latest common
+    parent still keep it.
+
+    With ``retention.follow_removed_ondemand``, your own on-demand snapshot
+    that Timeshift no longer lists is deleted the same way, from the send cache
+    and the backup wherever its copies are (see ``removed_ondemand``).
     """
 
     snapshots = state.get("snapshots", {})
@@ -770,8 +835,26 @@ def build_prune_plan(
         # Actual pruning supplies the newest live UUID-confirmed complete pair.
         plan.add_keep(common_parent_name or proven[-1], "latest common parent safety")
 
+    # timeshift-autosnap-apt removed these from Timeshift (its own maxSnapshots);
+    # follow it in the backup and the send cache unless a safety keep applies.
+    safety = set(config.retention.protected_snapshots)
+    if config.retention.keep_latest and proven:
+        safety.add(proven[-1])
+    if config.retention.keep_latest_common_parent and proven:
+        safety.add(common_parent_name or proven[-1])
+    followed = {name: "timeshift-autosnap-apt removed it from Timeshift (retention.follow_autosnap_apt)"
+                for name in autosnap_apt_removed(config, records, timeshift_names)}
+    for name in removed_ondemand(config, state, timeshift_names):
+        followed[name] = "on-demand snapshot removed from Timeshift (retention.follow_removed_ondemand)"
+    for name in sorted(followed):
+        if name in safety:
+            continue
+        plan.keep.discard(name)
+        plan.reasons[name] = []
+        plan.add_delete(name, followed[name])
+
     for name in names:
-        if name not in plan.keep:
+        if name not in plan.keep and name not in plan.delete:
             plan.add_delete(
                 name,
                 _delete_reason_for_snapshot(
@@ -1077,6 +1160,50 @@ def _delete_tracked_date(
     return True
 
 
+def _report_autosnap_apt_follow(config: AppConfig, state: dict, timeshift_names: set[str] | None) -> None:
+    """Say when ``follow_autosnap_apt`` cannot be applied in this prune; never skip it silently."""
+
+    if not config.retention.follow_autosnap_apt:
+        return
+    marker = config.retention.autosnap_apt_marker
+    held = sorted(name for name, record in retention_records(state).items() if is_autosnap_apt(record, marker))
+    if not held:
+        return
+    if timeshift_names is None:
+        reason = "Timeshift's snapshot list was not read in this prune"
+    elif not timeshift_names:
+        reason = "Timeshift lists no snapshots, which proves nothing about what autosnap-apt removed"
+    else:
+        return
+    run_status.held_back(
+        f"retention: follow_autosnap_apt not applied to {len(held)} autosnap-apt date(s): {reason}; "
+        "they follow the ordinary retention rules in this run"
+    )
+
+
+def _report_removed_ondemand_follow(config: AppConfig, state: dict, timeshift_names: set[str] | None) -> None:
+    """Say when ``follow_removed_ondemand`` cannot be applied in this prune; never skip it silently."""
+
+    if not config.retention.follow_removed_ondemand or timeshift_names:
+        return
+    app_marker = config.manual_snapshot.marker.lower().strip()
+    apt_marker = config.retention.autosnap_apt_marker
+    own = [
+        name for name, record in retention_records(state).items()
+        if "O" in record.get("tags", [])
+        and not _is_app_created_ondemand(record, app_marker)
+        and not is_autosnap_apt(record, apt_marker)
+    ]
+    if not own:
+        return
+    reason = ("Timeshift's snapshot list was not read in this prune" if timeshift_names is None
+              else "Timeshift lists no snapshots, which proves nothing about what was removed")
+    run_status.held_back(
+        f"retention: follow_removed_ondemand not applied to {len(own)} on-demand date(s): {reason}; "
+        "they follow the ordinary retention rules in this run"
+    )
+
+
 def _confirmed_prune_parent(config: AppConfig, state: dict) -> str:
     """Prove a complete live send/receive anchor before pruning its siblings.
 
@@ -1134,7 +1261,7 @@ def forecast_cleanup(config, state, source_by_name, cache_index, destination_ind
             meta = source_by_name.get(name)
             if meta is not None:
                 snapshots.setdefault(name, {}).update(tags=list(meta.tags), comment=meta.comment)
-        plan = prune_plan if prune_plan is not None else build_prune_plan(config, projected)
+        plan = prune_plan if prune_plan is not None else build_prune_plan(config, projected, timeshift_names=set(source_by_name))
         progress.plan("paired", plan.delete, estimated=True)
         source_only = _source_app_retention_delete_names(config, source_by_name, state=projected) - plan.delete
         progress.plan("source", source_only, estimated=True)
@@ -1179,10 +1306,13 @@ def prune(
         context = prepare_reconciliation(config, state, dry_run=dry_run)
         source_timeshift_index = context.source_by_name
 
-    plan = build_prune_plan(config, state)
+    timeshift_names = set(source_timeshift_index) if source_timeshift_index is not None else None
+    _report_autosnap_apt_follow(config, state, timeshift_names)
+    _report_removed_ondemand_follow(config, state, timeshift_names)
+    plan = build_prune_plan(config, state, timeshift_names=timeshift_names)
     if plan.delete and config.retention.keep_latest_common_parent:
         common_parent_name = _confirmed_prune_parent(config, state)
-        plan = build_prune_plan(config, state, common_parent_name=common_parent_name)
+        plan = build_prune_plan(config, state, common_parent_name=common_parent_name, timeshift_names=timeshift_names)
     state_names_before_prune = set(state.get("snapshots", {}))
 
     source_runner: SourceRunner | None = None
