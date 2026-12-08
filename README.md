@@ -29,7 +29,7 @@ You are responsible for reviewing the code, testing it in a safe environment, ma
 
 ## Choose the current source application
 
-This source release is **0.2.26**. With Python **3.11 or newer**, run the normal Python script from the extracted project root:
+This source release is **0.2.27**. With Python **3.11 or newer**, run the normal Python script from the extracted project root:
 
 ```bash
 python3 timeshift_btrfs_sync.py --version
@@ -943,6 +943,22 @@ Pruning applies the backup retention rules to the backup and the send cache and,
 Until 0.2.23 the Timeshift side was not separate. 0.2.22 decided it a second time from Timeshift's list and 0.2.23 from the backup plan; both mixed in H/D/W/M tags, which Timeshift never removes from a commented snapshot (the app's own included). 0.2.22 could hold such a date back on every run.
 
 Timeshift deletion is still narrower than backup pruning. Before deleting an app-created source snapshot, the app re-reads the current Timeshift list and requires the snapshot to still have tag `O` and `manual_snapshot.marker`. For a normally tracked snapshot, state plus the live destination must prove every configured subvolume is fully backed up. The app then deletes the source snapshot with `timeshift --delete --snapshot <name> --scripted --yes`; it never raw-deletes the Timeshift snapshot with Btrfs or `rm`. When the backup copy is deleted too, the source Timeshift deletion happens **before** it, after backup proof has succeeded; if Timeshift deletion fails, the destination backup is left untouched so a later prune can safely re-prove and retry. When the backup keeps the date, only the Timeshift original is deleted (`SOURCE TIMESHIFT APP-SNAPSHOT RETENTION DELETE`). Without complete backup proof nothing is deleted from Timeshift and the run ends as completed with warnings.
+
+#### Timeshift's qgroup bug
+
+On Btrfs, `timeshift --delete` deletes one subvolume of the snapshot, then tries to destroy that subvolume's quota group (qgroup). In Timeshift releases with the old behaviour, a failure there (`E: Failed to destroy qgroup: '0/N'`) stops the whole removal: the other subvolumes, `info.json` and the snapshot folder stay, Timeshift still lists the snapshot, and it may still exit 0. Each later attempt deletes one more subvolume; the attempt with no subvolume left removes the folder. This happens whether quotas are on or off.
+
+The app works around exactly that output and nothing else:
+
+1. After every `timeshift --delete`, the app lists Timeshift again in the same command, whatever the delete returned.
+2. If the snapshot is still listed and the output is exactly: `Deleted subvolume: <name> (Id:N)`, then `E: Failed to destroy qgroup: '0/N'` for that same N, then `E: Failed to remove snapshot: <snapshot>`, with no other `E:` line, the app repeats `timeshift --delete` for that snapshot. That is at most one attempt per configured subvolume plus one (3 for `@` and `@home`), each verified against Timeshift's list. The app never deletes Timeshift's folders itself.
+3. The result is classified by `btrfs qgroup show` on the source:
+   - **Quotas off:** a clean delete; the log notes `Timeshift qgroup bug worked around`, with no warning.
+   - **Quotas on, or their state unreadable:** the snapshot counts as deleted, plus one warning naming the qgroup and suggesting `sudo btrfs qgroup clear-stale /` (Linux 6.10 and newer remove a deleted subvolume's qgroup automatically).
+   - **Still listed after the last attempt, or any other Timeshift error:** a real failure. The backup and send-cache copies are kept, the run ends as completed with warnings, and Timeshift's `E:` lines are quoted in the warning.
+4. After a confirmed delete, the backup and send-cache copies are deleted in the same run.
+
+To see which case a machine is: `sudo btrfs qgroup show /` (an error saying quotas are not enabled means off) and `grep -i qgroup /etc/timeshift/timeshift.json` (Timeshift's own setting). If Timeshift's setting is on while the disk's quotas are off, switching it off in Timeshift's settings may stop the error at the source.
 
 If old app-created source snapshots exist without matching state entries—for example after backup-side cleanup happened separately—the app treats them as source-only cleanup candidates by the same count. A tracked date (in the cache or backup but not a proven pair) never loses its Timeshift original this way. Such an old source snapshot is eligible only when the complete newest `retention_count` app-created source window is independently proven present in current state and on the live destination. If that retained backup window cannot be proven, source-only deletion is blocked. Normal/user-created Timeshift tag `O` snapshots are never included in this source-app cleanup; `[retention].cleanup_ondemand` continues to control only their backup-side retention.
 

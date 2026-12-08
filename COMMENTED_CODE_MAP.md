@@ -1,4 +1,4 @@
-# Commented code map — TimeShift-BTRFS-Sync 0.2.26
+# Commented code map — TimeShift-BTRFS-Sync 0.2.27
 
 This file explains every Python class, function, method and nested callback in the current project, plus application commands and supplied shell/integration commands. Line numbers refer to this release. COMMENTED_CODE_MAP.md is the canonical code map; VERSIONING.md is the canonical version ledger. Only these capitalized files are maintained; there are no lowercase copies.
 
@@ -2108,6 +2108,66 @@ Runtime layers reuse CommandEndpoint, BtrfsOps, CacheManager, inventory, Workflo
 
 - `SyncCleanupSummaryTests.test_failed_sync_summary_format_is_not_used_for_completed_sync` (function/method, line 141): Regression assertion: failed sync summary format is not used for completed sync. **Why:** Preserves regression coverage for the stated behavior; fixtures simulate commands or use temporary data so production snapshots are not needed. Scoped within `SyncCleanupSummaryTests` to use its existing endpoint, state or callback context.
 
+## `tests/test_timeshift_qgroup_workaround.py`
+
+**Role:** Regression tests for 0.2.27: the workaround for Timeshift's qgroup bug when it deletes the app's own snapshots.
+
+**Why:** Only Timeshift's exact qgroup-abort output is retried, at most one attempt per subvolume plus one, each verified; quotas off is a clean delete, quotas on or unknown a delete with one warning, still listed or any other error a real failure; the backup and cache copies go in the same run. The Timeshift output is taken from a real run.
+
+- `attempt` (function/method, line 32): Timeshift's delete output for one attempt: a deleted subvolume with the qgroup failure, or the final folder removal.
+
+- `listing` (function/method, line 47): The verification marker with Timeshift's exit status, followed by a `timeshift --list` with the given snapshots.
+
+- `FakeSource` (class, line 53): Plays one scripted reply per delete attempt and answers `btrfs qgroup show`.
+
+- `FakeSource.__init__` (function/method, line 56): Keep the replies, the quota reply and the commands run.
+
+- `FakeSource.run` (function/method, line 61): Answer a quota query or the next delete attempt.
+
+- `FakeSource.deletes` (function/method, line 69): Count the delete attempts run.
+
+- `delete` (function/method, line 73): Run `delete_source_manual_snapshot` for two subvolumes with output captured.
+
+- `PatternTests` (class, line 80): `timeshift_qgroup_abort`.
+
+- `PatternTests.test_exact_qgroup_abort_is_recognised` (function/method, line 81): Regression assertion: the real output yields its qgroup.
+
+- `PatternTests.test_anything_else_is_not` (function/method, line 84): Regression assertion: another qgroup id, another snapshot, an extra error line, no deleted subvolume, a missing remove line, a different failure and a busy Timeshift are not the pattern.
+
+- `DeleteTests` (class, line 100): `delete_source_manual_snapshot` and its command.
+
+- `DeleteTests.test_command_lists_timeshift_whatever_delete_returned` (function/method, line 101): Regression assertion: the list follows the delete whatever its exit status.
+
+- `DeleteTests.test_three_attempts_finish_the_delete_with_quotas_off` (function/method, line 106): Regression assertion: three attempts, two failed qgroups, quotas off.
+
+- `DeleteTests.test_quotas_on_is_reported_as_on` (function/method, line 114): Regression assertion: a working `btrfs qgroup show` reads as quotas on.
+
+- `DeleteTests.test_a_clean_delete_needs_no_quota_check` (function/method, line 119): Regression assertion: one attempt and no quota query.
+
+- `DeleteTests.test_still_listed_after_the_last_attempt_is_a_failure` (function/method, line 125): Regression assertion: three attempts, then a failure.
+
+- `DeleteTests.test_any_other_error_fails_at_once_with_timeshifts_errors` (function/method, line 131): Regression assertion: a different error fails after one attempt and quotes Timeshift.
+
+- `DeleteTests.test_a_non_zero_timeshift_exit_with_the_same_output_is_handled_the_same` (function/method, line 139): Regression assertion: a non-zero exit with the same output is worked around.
+
+- `ClassificationTests` (class, line 144): `_delete_source_timeshift_snapshot_for_prune` classification.
+
+- `ClassificationTests.setUp` (function/method, line 145): One synced app snapshot.
+
+- `ClassificationTests._run` (function/method, line 150): Run the prune delete with a given Timeshift outcome.
+
+- `ClassificationTests.test_quotas_off_is_a_clean_delete_with_a_note` (function/method, line 157): Regression assertion: deleted, noted, no warning.
+
+- `ClassificationTests.test_quotas_on_deletes_with_one_warning` (function/method, line 163): Regression assertion: deleted with one warning naming the qgroups and `clear-stale`.
+
+- `ClassificationTests.test_unknown_quota_state_is_treated_like_on` (function/method, line 170): Regression assertion: an unreadable quota state warns.
+
+- `ClassificationTests.test_a_real_failure_keeps_everything` (function/method, line 175): Regression assertion: a failure keeps the snapshot and reports not deleted.
+
+- `SameRunTests` (class, line 184): The backup copy in the same run.
+
+- `SameRunTests.test_backup_and_cache_go_in_the_same_run` (function/method, line 185): Regression assertion: after a worked-around Timeshift delete, the backup copy and the state entry go in the same prune, with nothing held back.
+
 ## `tests/test_topology_safety.py`
 
 **Role:** Regression tests. Keeps test fixtures and assertions close to the behavior they verify so regressions can be reproduced without production data.
@@ -3366,66 +3426,68 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 - `_load_source_timeshift_index` (function/method, line 437): Read one current Timeshift list for destructive source-retention checks. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_delete_source_timeshift_snapshot_for_prune` (function/method, line 452): Delete one old app-created source O snapshot through Timeshift only. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_source_timeshift_snapshot_for_prune` (function/method, line 452): Delete one old app-created source O snapshot through Timeshift only. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.27:** passes `btrfs_command` and the subvolume count, and classifies a qgroup workaround through `_report_timeshift_qgroup_workaround`.
 
-- `_destination_snapshot_is_proven_complete` (function/method, line 504): Prove that state and the live destination contain every configured payload. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_report_timeshift_qgroup_workaround` (function/method, line 507): Note a worked-around delete when quotas are off; hold back one warning naming the qgroup and `sudo btrfs qgroup clear-stale /` when quotas are on or unreadable. **Why:** The snapshot is deleted either way; only quota accounting may need attention. **0.2.27:** new.
 
-- `_source_app_retention_delete_names` (function/method, line 521): Return current app-created source O snapshots outside the same retention rules. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.23:** takes `state` and `backup_plan`; a date in state is a candidate exactly when the backup plan deletes it (a second plan from Timeshift's list had kept it, so it was held back on every run); dates not in state still follow Timeshift's list; tracked dates are never candidates. **0.2.24:** count only: the app's own Timeshift snapshots beyond the newest `retention_count` are candidates whatever their tags; the backup plan is no longer consulted; tracked and `protected_snapshots` dates are excluded.
+- `_destination_snapshot_is_proven_complete` (function/method, line 535): Prove that state and the live destination contain every configured payload. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_authorized_source_timeshift_delete_names` (function/method, line 556): Authorize source deletion from direct backup proof or a backed retained window. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_source_app_retention_delete_names` (function/method, line 552): Return current app-created source O snapshots outside the same retention rules. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.23:** takes `state` and `backup_plan`; a date in state is a candidate exactly when the backup plan deletes it (a second plan from Timeshift's list had kept it, so it was held back on every run); dates not in state still follow Timeshift's list; tracked dates are never candidates. **0.2.24:** count only: the app's own Timeshift snapshots beyond the newest `retention_count` are candidates whatever their tags; the backup plan is no longer consulted; tracked and `protected_snapshots` dates are excluded.
+
+- `_authorized_source_timeshift_delete_names` (function/method, line 587): Authorize source deletion from direct backup proof or a backed retained window. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
 - `_LEVEL_UNITS` (constant): H/D/W/M to hours/days/weeks/months.
 
-- `_snapshot_time` (function/method, line 602): Parse a snapshot name to a datetime, or None.
+- `_snapshot_time` (function/method, line 633): Parse a snapshot name to a datetime, or None.
 
-- `_minus_units` (function/method, line 609): Subtract hours/days/weeks/months; months clamp the day like GLib's `add_months`. **Why:** Same limit Timeshift computes.
+- `_minus_units` (function/method, line 640): Subtract hours/days/weeks/months; months clamp the day like GLib's `add_months`. **Why:** Same limit Timeshift computes.
 
-- `_retention_now` (function/method, line 625): Age reference: the current time, or the newest snapshot when its name is later. **Why:** A source clock that runs ahead must not make every snapshot look young or old by accident; also matches a faked lab clock.
+- `_retention_now` (function/method, line 656): Age reference: the current time, or the newest snapshot when its name is later. **Why:** A source clock that runs ahead must not make every snapshot look young or old by accident; also matches a faked lab clock.
 
-- `timeshift_level_survivors` (function/method, line 633): Which snapshots keep one H/D/W/M tag under Timeshift's `SnapshotRepo.auto_remove` (oldest first, only while more than N remain and only when older than N units; commented ones skipped but counted). **Why:** The backup keeps what Timeshift would keep with the configured counts; checked against the Timeshift source 24.01.1 to 26.11.2.
+- `timeshift_level_survivors` (function/method, line 664): Which snapshots keep one H/D/W/M tag under Timeshift's `SnapshotRepo.auto_remove` (oldest first, only while more than N remain and only when older than N units; commented ones skipped but counted). **Why:** The backup keeps what Timeshift would keep with the configured counts; checked against the Timeshift source 24.01.1 to 26.11.2.
 
-- `retention_records` (function/method, line 660): Tracked dates plus proven pairs (pairs win). **Why:** Retention decides about every date the app holds.
+- `retention_records` (function/method, line 691): Tracked dates plus proven pairs (pairs win). **Why:** Retention decides about every date the app holds.
 
-- `is_autosnap_apt` (function/method, line 666): True when the saved Timeshift comment contains the autosnap-apt marker. **Why:** timeshift-autosnap-apt has no tag of its own; its comment is the only mark. **0.2.25:** new.
+- `is_autosnap_apt` (function/method, line 697): True when the saved Timeshift comment contains the autosnap-apt marker. **Why:** timeshift-autosnap-apt has no tag of its own; its comment is the only mark. **0.2.25:** new.
 
-- `autosnap_apt_removed` (function/method, line 672): Autosnap-apt dates Timeshift no longer lists; empty when the option is off or Timeshift's list was not read or is empty. **Why:** An unread or empty list proves nothing about what autosnap-apt removed. **0.2.25:** new.
+- `autosnap_apt_removed` (function/method, line 703): Autosnap-apt dates Timeshift no longer lists; empty when the option is off or Timeshift's list was not read or is empty. **Why:** An unread or empty list proves nothing about what autosnap-apt removed. **0.2.25:** new.
 
-- `removed_ondemand` (function/method, line 686): Your own on-demand dates (not app-created, not autosnap-apt) that `state.json` records, as proven pairs or tracked dates, and that a read, non-empty Timeshift list no longer shows. **Why:** A snapshot you deleted in Timeshift should not linger anywhere: its copies go wherever they are, a backup-only last copy included; `protected_snapshots` keeps one. **0.2.26:** new.
+- `removed_ondemand` (function/method, line 717): Your own on-demand dates (not app-created, not autosnap-apt) that `state.json` records, as proven pairs or tracked dates, and that a read, non-empty Timeshift list no longer shows. **Why:** A snapshot you deleted in Timeshift should not linger anywhere: its copies go wherever they are, a backup-only last copy included; `protected_snapshots` keeps one. **0.2.26:** new.
 
-- `build_prune_plan` (function/method, line 716): Build retention plan from state without deleting anything. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** covers proven pairs and tracked dates (`retention_records`); H/D/W/M use Timeshift's rule (`timeshift_level_survivors`) unless `timeshift_age_rule = false`; commented snapshots keep their H/D/W/M tags (`keep_commented`, app-created excluded); a tracked backup with unreadable tags is kept; keep_latest and the common parent come only from proven pairs; tracked dates outside the rules go to `delete_tracked`. **0.2.25:** takes `timeshift_names`; a timeshift-autosnap-apt date Timeshift no longer lists is deleted whatever its tags, except protected, newest-synced and common-parent dates. **0.2.26:** your own on-demand snapshot Timeshift no longer lists is deleted wherever its copies are.
+- `build_prune_plan` (function/method, line 747): Build retention plan from state without deleting anything. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** covers proven pairs and tracked dates (`retention_records`); H/D/W/M use Timeshift's rule (`timeshift_level_survivors`) unless `timeshift_age_rule = false`; commented snapshots keep their H/D/W/M tags (`keep_commented`, app-created excluded); a tracked backup with unreadable tags is kept; keep_latest and the common parent come only from proven pairs; tracked dates outside the rules go to `delete_tracked`. **0.2.25:** takes `timeshift_names`; a timeshift-autosnap-apt date Timeshift no longer lists is deleted whatever its tags, except protected, newest-synced and common-parent dates. **0.2.26:** your own on-demand snapshot Timeshift no longer lists is deleted wherever its copies are.
 
-- `_delete_destination_snapshot_for_prune` (function/method, line 874): Delete one destination date through the shared tree engine. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_delete_destination_snapshot_for_prune` (function/method, line 905): Delete one destination date through the shared tree engine. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_delete_prune_item` (function/method, line 900): Execute one prune item and remove state only after every required side is gone. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.24:** takes `source_timeshift_delete_candidates`; an app date the backup retires but whose Timeshift original is within the count loses only its backup and cache copies (`Timeshift: original kept`).
+- `_delete_prune_item` (function/method, line 931): Execute one prune item and remove state only after every required side is gone. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.24:** takes `source_timeshift_delete_candidates`; an app date the backup retires but whose Timeshift original is within the count loses only its backup and cache copies (`Timeshift: original kept`).
 
-- `_delete_prune_item.delete_source_timeshift_action` (function/method, line 968): Delete only freshly authorized app-created Timeshift snapshots before removing their proven backups. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item.delete_source_timeshift_action` (function/method, line 999): Delete only freshly authorized app-created Timeshift snapshots before removing their proven backups. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_delete_prune_item.delete_destination` (function/method, line 985): Delete the exact managed backup date using the shared Btrfs-only tree workflow. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item.delete_destination` (function/method, line 1016): Delete the exact managed backup date using the shared Btrfs-only tree workflow. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_delete_prune_item.delete_cache_action` (function/method, line 998): Delete the matching app-owned cache date after destination removal succeeds. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item.delete_cache_action` (function/method, line 1029): Delete the matching app-owned cache date after destination removal succeeds. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `_delete_prune_item.remove_state` (function/method, line 1019): Remove the state record only after preceding required deletion actions complete. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
+- `_delete_prune_item.remove_state` (function/method, line 1050): Remove the state record only after preceding required deletion actions complete. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. Scoped within `_delete_prune_item` to use its existing endpoint, state or callback context.
 
-- `print_prune_plan` (function/method, line 1038): Write an easy-to-read retention summary to terminal and .succes. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** counts tracked dates and lists tracked deletions with their backup/cache paths, tag source and why they are not a proven pair.
+- `print_prune_plan` (function/method, line 1069): Write an easy-to-read retention summary to terminal and .succes. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.21:** counts tracked dates and lists tracked deletions with their backup/cache paths, tag source and why they are not a proven pair.
 
-- `_tracked_places` (function/method, line 1105): "in the backup and in the send cache" style text for a tracked date.
+- `_tracked_places` (function/method, line 1136): "in the backup and in the send cache" style text for a tracked date.
 
-- `_delete_tracked_date` (function/method, line 1110): Delete a tracked date's backup copy (paired-deletion checks), then its cache copy (below cache_root, never below snapshot_root), then its state entry; a failed step keeps the entry with the remaining places. **Why:** Everything in the cache or backup stays in state.json until it is gone from both. **0.2.23:** withdraws the run's `state-date` and `unknown-tags` warnings for the date once it is gone from both places.
+- `_delete_tracked_date` (function/method, line 1141): Delete a tracked date's backup copy (paired-deletion checks), then its cache copy (below cache_root, never below snapshot_root), then its state entry; a failed step keeps the entry with the remaining places. **Why:** Everything in the cache or backup stays in state.json until it is gone from both. **0.2.23:** withdraws the run's `state-date` and `unknown-tags` warnings for the date once it is gone from both places.
 
-- `_report_autosnap_apt_follow` (function/method, line 1163): Hold back a warning when `follow_autosnap_apt` cannot be applied in a prune (Timeshift's list unread or empty) while autosnap-apt dates exist. **Why:** The rule is never skipped silently. **0.2.25:** new.
+- `_report_autosnap_apt_follow` (function/method, line 1194): Hold back a warning when `follow_autosnap_apt` cannot be applied in a prune (Timeshift's list unread or empty) while autosnap-apt dates exist. **Why:** The rule is never skipped silently. **0.2.25:** new.
 
-- `_report_removed_ondemand_follow` (function/method, line 1184): Hold back a warning when `follow_removed_ondemand` cannot be applied (Timeshift's list unread or empty) while your own on-demand dates exist. **Why:** The rule is never skipped silently. **0.2.26:** new.
+- `_report_removed_ondemand_follow` (function/method, line 1215): Hold back a warning when `follow_removed_ondemand` cannot be applied (Timeshift's list unread or empty) while your own on-demand dates exist. **Why:** The rule is never skipped silently. **0.2.26:** new.
 
-- `_confirmed_prune_parent` (function/method, line 1207): Prove a complete live send/receive anchor before pruning its siblings. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_confirmed_prune_parent` (function/method, line 1238): Prove a complete live send/receive anchor before pruning its siblings. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `prune` (function/method, line 1288): Apply paired retention; CLI callers enable inventory reconciliation and bounded extra cache cleanup. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.20:** after a real prune, every date outside the rules that was not deleted (paired, legacy source-only, untracked cache/backup) is held back, so the run ends as completed with warnings. **0.2.21:** deletes tracked dates outside the rules after the paired items, opens the source connection when a tracked cache copy must go, and reports tracked backups with unreadable tags.
+- `prune` (function/method, line 1319): Apply paired retention; CLI callers enable inventory reconciliation and bounded extra cache cleanup. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds. **0.2.20:** after a real prune, every date outside the rules that was not deleted (paired, legacy source-only, untracked cache/backup) is held back, so the run ends as completed with warnings. **0.2.21:** deletes tracked dates outside the rules after the paired items, opens the source connection when a tracked cache copy must go, and reports tracked backups with unreadable tags.
 
-- `_apply_redundant_cache_cleanup` (function/method, line 1577): Merge cache-only counters without falsely increasing paired destination/state deletions. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_apply_redundant_cache_cleanup` (function/method, line 1608): Merge cache-only counters without falsely increasing paired destination/state deletions. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
-- `_apply_redundant_destination_cleanup` (function/method, line 1593): Merge receiver-only counts without changing paired retention/state deletion totals. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
+- `_apply_redundant_destination_cleanup` (function/method, line 1624): Merge receiver-only counts without changing paired retention/state deletion totals. **Why:** Separates user on-demand snapshots from app-created ones, proves backup coverage before source deletion and removes state only after required cleanup succeeds.
 
 
-- `forecast_cleanup` (function/method, line 1249): Estimate post-send date jobs from existing inventory; never probe, authorize or delete. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
+- `forecast_cleanup` (function/method, line 1280): Estimate post-send date jobs from existing inventory; never probe, authorize or delete. **Why:** Keeps optional reporting separate from deletion authorization, retains confirmed history across changed inventories, and exposes honest whole-date work counts.
 ## `timeshift_btrfs_sync/run_status.py`
 
 **Role:** Current source/build entry. Items a run held back for a retry or that need checking, so the run never ends as a plain success.
@@ -3756,43 +3818,51 @@ No function or class definitions. The module exposes metadata or invokes the exi
 
 **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
 
-- `TimeshiftBusyError` (class, line 28): Signal Timeshift's startup lock denial, before any command work occurs. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `TimeshiftBusyError` (class, line 29): Signal Timeshift's startup lock denial, before any command work occurs. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
 
-- `TimeshiftBusyError.__init__` (function/method, line 31): Retain the reported PID solely for the normal wait message. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands. Scoped within `TimeshiftBusyError` to use its existing endpoint, state or callback context.
+- `TimeshiftBusyError.__init__` (function/method, line 32): Retain the reported PID solely for the normal wait message. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands. Scoped within `TimeshiftBusyError` to use its existing endpoint, state or callback context.
 
-- `raise_if_timeshift_busy` (function/method, line 38): Recognize only exit-1 startup lock denial; transport/other errors stay fatal. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `raise_if_timeshift_busy` (function/method, line 39): Recognize only exit-1 startup lock denial; transport/other errors stay fatal. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
 
-- `wait_for_timeshift` (function/method, line 52): Retry a complete operation every minute only after startup lock denial. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `wait_for_timeshift` (function/method, line 53): Retry a complete operation every minute only after startup lock denial. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
 
-- `run_source_timeshift_command` (function/method, line 78): Wait for a single list/create command denied at Timeshift startup. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `run_source_timeshift_command` (function/method, line 79): Wait for a single list/create command denied at Timeshift startup. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
 
-- `run_source_timeshift_command.attempt` (function/method, line 85): Capture one startup result and reject every non-busy command failure. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands. Scoped within `run_source_timeshift_command` to use its existing endpoint, state or callback context.
+- `run_source_timeshift_command.attempt` (function/method, line 86): Capture one startup result and reject every non-busy command failure. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands. Scoped within `run_source_timeshift_command` to use its existing endpoint, state or callback context.
 
-- `timeshift_cmd` (function/method, line 97): Build a source-side shell command that invokes sudo+timeshift. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `timeshift_cmd` (function/method, line 98): Build a source-side shell command that invokes sudo+timeshift. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
 
-- `normalize_tags` (function/method, line 103): Return unique Timeshift tag letters found in text. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `normalize_tags` (function/method, line 104): Return unique Timeshift tag letters found in text. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
 
 - `TIMESHIFT_HEADER_RE` (module constant): Matches the `Num … Name … Tags … Description` header of `timeshift --list`. **Why:** The header's column offsets are the only unambiguous boundary between the Tags and Description columns.
 
-- `_is_tag_token` (function/method, line 116): Return True for one token made only of distinct Timeshift tag letters. **Why:** Shared strict test for header-less tag tokens; duplicate letters such as `OO` are not tags.
+- `_is_tag_token` (function/method, line 117): Return True for one token made only of distinct Timeshift tag letters. **Why:** Shared strict test for header-less tag tokens; duplicate letters such as `OO` are not tags.
 
-- `_split_tags_by_tokens` (function/method, line 123): Split header-less `TAGS DESCRIPTION` text using only two accepted tag shapes: a run of single letters (`O B D`) or one compact first token (`DWM`). **Why:** Prevents a description word made of tag letters, such as `DB` in `O DB migration`, from becoming tags D and B.
+- `_split_tags_by_tokens` (function/method, line 124): Split header-less `TAGS DESCRIPTION` text using only two accepted tag shapes: a run of single letters (`O B D`) or one compact first token (`DWM`). **Why:** Prevents a description word made of tag letters, such as `DB` in `O DB migration`, from becoming tags D and B.
 
-- `parse_timeshift_list` (function/method, line 145): Parse Timeshift snapshot names and tag/comment text. When the `Num Name Tags Description` header is present, its column offsets split Tags from Description; otherwise `_split_tags_by_tokens` applies conservative token rules. A description starting with tag letters (for example `DB migration`) can no longer add D/B tags and take a retention slot from a real daily/boot snapshot. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `parse_timeshift_list` (function/method, line 146): Parse Timeshift snapshot names and tag/comment text. When the `Num Name Tags Description` header is present, its column offsets split Tags from Description; otherwise `_split_tags_by_tokens` applies conservative token rules. A description starting with tag letters (for example `DB migration`) can no longer add D/B tags and take a retention slot from a real daily/boot snapshot. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
 
-- `list_source_snapshots` (function/method, line 187): Discover source snapshots through SSH or local source commands. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `list_source_snapshots` (function/method, line 188): Discover source snapshots through SSH or local source commands. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
 
-- `create_remote_manual_snapshot_cmd` (function/method, line 228): Build the Timeshift manual/on-demand snapshot create command. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `create_remote_manual_snapshot_cmd` (function/method, line 229): Build the Timeshift manual/on-demand snapshot create command. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
 
-- `create_source_manual_snapshot` (function/method, line 254): Create a source Timeshift on-demand snapshot through SSH or locally. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands. **0.2.20:** Timeshift's "snapshots are currently paused" refusal (26.11 and later) becomes `TimeshiftSnapshotsPausedError` with a clear explanation.
+- `create_source_manual_snapshot` (function/method, line 255): Create a source Timeshift on-demand snapshot through SSH or locally. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands. **0.2.20:** Timeshift's "snapshots are currently paused" refusal (26.11 and later) becomes `TimeshiftSnapshotsPausedError` with a clear explanation.
 
-- `TimeshiftSnapshotsPausedError` (class, line 247): Timeshift refused a scripted snapshot because snapshots are paused. **Why:** A specific, actionable error instead of a generic command failure.
+- `TimeshiftSnapshotsPausedError` (class, line 248): Timeshift refused a scripted snapshot because snapshots are paused. **Why:** A specific, actionable error instead of a generic command failure.
 
 - `TIMESHIFT_PAUSED_RE` (constant): Matches Timeshift's paused message.
 
-- `delete_remote_manual_snapshot_cmd` (function/method, line 274): Build one Timeshift delete command with an in-command verification list. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `delete_remote_manual_snapshot_cmd` (function/method, line 275): Build one Timeshift delete command with an in-command verification list. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands. **0.2.27:** the list runs whatever `timeshift --delete` returned (`; rc=$?;`), and its exit status is printed after the marker; some Timeshift releases exit 0 after a failed removal and others may not.
 
-- `delete_source_manual_snapshot` (function/method, line 298): Delete one app-created source snapshot through Timeshift and verify it is gone. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands.
+- `timeshift_qgroup_abort` (function/method, line 314): Return the qgroup `0/N` when Timeshift's output is exactly `Deleted subvolume: <name> (Id:N)`, then `E: Failed to destroy qgroup: '0/N'` for that same N, then `E: Failed to remove snapshot: <snapshot>`, with no other `E:` line; else None. **Why:** Only Timeshift's known qgroup bug may be retried; every other error stays a failure. **0.2.27:** new.
+
+- `TimeshiftDeleteResult` (class, line 351): Attempts, qgroups Timeshift failed to destroy, and the source quota state of a confirmed delete. **Why:** The caller classifies a worked-around delete by quota state. **0.2.27:** new.
+
+- `_delete_once` (function/method, line 361): Run one delete-and-list; return Timeshift's delete output and whether it still lists the snapshot. **Why:** Every attempt is verified against Timeshift's own list. **0.2.27:** new.
+
+- `source_quota_state` (function/method, line 378): Return `off`, `on` or `unknown` from `btrfs qgroup show` on the source snapshot root. **Why:** Quotas off makes the qgroup failure meaningless; quotas on leaves a possible stale qgroup worth a warning; an unreadable state is never guessed. **0.2.27:** new.
+
+- `delete_source_manual_snapshot` (function/method, line 392): Delete one app-created source snapshot through Timeshift and verify it is gone. **Why:** Wraps Timeshift listing/creation and verified deletion; retries only startup lock denial every minute so busy scheduling preserves fresh discovery without replaying destructive compound commands. **0.2.27:** returns `TimeshiftDeleteResult`; on exactly Timeshift's qgroup abort it repeats `timeshift --delete` (at most one attempt per subvolume plus one), verifies each, and reads the source quota state; any other outcome raises with Timeshift's `E:` lines.
 
 ## `timeshift_btrfs_sync/topology.py`
 
@@ -4137,7 +4207,7 @@ Opt-in, root-only scripts that test the app against real Timeshift 24.01 on a vi
 - No prebuilt executable is distributed. `scripts/build_pyinstaller.py` builds `dist/ts-btrfs` locally; `dist/` is ignored by Git and excluded from the project ZIP.
 - The older nested project and its duplicate docs/tests/helpers were removed in an earlier release. Root documents describe current usage.
 
-Coverage: 713 current source/build symbols; 1283 test symbols (unit suite and the opt-in integration wrapper).
+Coverage: 718 current source/build symbols; 1310 test symbols (unit suite and the opt-in integration wrapper).
 
 ## Python environment installation
 

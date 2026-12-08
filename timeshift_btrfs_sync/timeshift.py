@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from pathlib import Path
 import re
 import time
@@ -283,6 +284,10 @@ def delete_remote_manual_snapshot_cmd(
     timestamp instead, then lists Timeshift again in the same source-shell/SSH
     invocation.  This keeps the destructive operation inside Timeshift while
     avoiding a second SSH round trip solely for verification.
+
+    The list runs whatever ``timeshift --delete`` returned (its exit status is
+    printed after the marker): some Timeshift releases exit 0 after a failed
+    removal and others may not, and the verdict always comes from the list.
     """
 
     delete_cmd = timeshift_cmd(
@@ -290,9 +295,98 @@ def delete_remote_manual_snapshot_cmd(
         timeshift_command,
         ["--delete", "--snapshot", snapshot_name, "--scripted", "--yes"],
     )
-    marker_cmd = quote_join(["printf", "%s\\n", DELETE_VERIFY_MARKER])
     list_cmd = timeshift_cmd(sudo, timeshift_command, ["--list"])
-    return f"{delete_cmd} && {marker_cmd} && {list_cmd}"
+    return f"{delete_cmd}; rc=$?; printf '%s\\t%s\\n' {DELETE_VERIFY_MARKER} \"$rc\" && {list_cmd}"
+
+
+# timeshift --delete on Btrfs deletes one subvolume, then tries to destroy its
+# qgroup; when that fails, Timeshift (before the fix in its current master)
+# stops the whole removal, leaving the other subvolumes, info.json and the
+# folder, yet may exit 0. Each further attempt deletes one more subvolume, and
+# the attempt with no subvolume left removes the folder. Only this exact
+# output is treated as that bug; any other Timeshift error stays a failure.
+QGROUP_DELETED_RE = re.compile(r"^Deleted subvolume: (?P<subvol>\S+) \(Id:(?P<id>\d+)\)\s*$")
+QGROUP_DESTROY_FAILED_RE = re.compile(r"^E: Failed to destroy qgroup: '(?P<qgroup>0/(?P<id>\d+))'\s*$")
+QGROUP_REMOVE_FAILED_RE = re.compile(r"^E: Failed to remove snapshot: (?P<name>\S+)\s*$")
+QUOTAS_OFF_RE = re.compile(r"quotas? (are )?not enabled", re.IGNORECASE)
+
+
+def timeshift_qgroup_abort(output: str, snapshot_name: str) -> str | None:
+    """Return the qgroup (``0/N``) when ``output`` is exactly Timeshift's qgroup abort.
+
+    The pattern, in this order: ``Deleted subvolume: <name> (Id:N)``,
+    ``E: Failed to destroy qgroup: '0/N'`` for that same N, and
+    ``E: Failed to remove snapshot: <snapshot_name>``. No other ``E:`` line
+    may appear. Anything else returns None.
+    """
+
+    lines = [line.strip() for line in output.splitlines()]
+    deleted_ids: list[str] = []
+    qgroup: str | None = None
+    removed_failed = False
+    for line in lines:
+        deleted = QGROUP_DELETED_RE.match(line)
+        if deleted:
+            if qgroup is not None:
+                return None
+            deleted_ids.append(deleted.group("id"))
+            continue
+        if not line.startswith("E:"):
+            continue
+        destroy = QGROUP_DESTROY_FAILED_RE.match(line)
+        if destroy and qgroup is None and not removed_failed:
+            if not deleted_ids or destroy.group("id") != deleted_ids[-1]:
+                return None
+            qgroup = destroy.group("qgroup")
+            continue
+        remove = QGROUP_REMOVE_FAILED_RE.match(line)
+        if remove and qgroup is not None and not removed_failed and remove.group("name") == snapshot_name:
+            removed_failed = True
+            continue
+        return None
+    return qgroup if removed_failed else None
+
+
+@dataclass
+class TimeshiftDeleteResult:
+    """How a confirmed ``timeshift --delete`` went."""
+
+    attempts: int = 1
+    # qgroups Timeshift failed to destroy on the way (its qgroup bug); empty for a clean delete.
+    failed_qgroups: list[str] = field(default_factory=list)
+    # "off", "on" or "unknown": the source filesystem's quota state, read only when needed.
+    quotas: str = ""
+
+
+def _delete_once(source: SourceRunner, sudo: str, timeshift_command: str, snapshot_name: str,
+                 snapshot_root: str) -> tuple[str, bool]:
+    """Run one delete-and-list; return Timeshift's delete output and whether it still lists the snapshot."""
+
+    result = source.run(
+        delete_remote_manual_snapshot_cmd(sudo, timeshift_command, snapshot_name),
+        mirror_stdout_on_failure=True,
+    )
+    before, marker, after = result.stdout.partition(DELETE_VERIFY_MARKER)
+    if not marker:
+        raise RuntimeError(
+            f"Timeshift delete verification marker was missing for source snapshot {snapshot_name}"
+        )
+    remaining = {snapshot.name for snapshot in parse_timeshift_list(after, snapshot_root)}
+    return before, snapshot_name in remaining
+
+
+def source_quota_state(source: SourceRunner, *, sudo: str, btrfs_command: str, snapshot_root: str) -> str:
+    """Return "off", "on" or "unknown" for quotas on the filesystem holding ``snapshot_root``."""
+
+    command = quote_join(sudo_prefix(sudo) + [btrfs_command, "qgroup", "show", snapshot_root])
+    try:
+        result = source.run(command, check=False, log_stderr=False, mirror_stderr=False)
+    except Exception:  # noqa: BLE001 - the state is reported as unknown, never guessed
+        return "unknown"
+    text = f"{getattr(result, 'stdout', '')}\n{getattr(result, 'stderr', '')}"
+    if QUOTAS_OFF_RE.search(text):
+        return "off"
+    return "on" if getattr(result, "returncode", 1) == 0 else "unknown"
 
 
 def delete_source_manual_snapshot(
@@ -302,25 +396,41 @@ def delete_source_manual_snapshot(
     sudo: str,
     timeshift_command: str,
     snapshot_name: str,
-) -> None:
-    """Delete one app-created source snapshot through Timeshift and verify it is gone."""
+    btrfs_command: str = "btrfs",
+    subvolume_count: int = 2,
+) -> TimeshiftDeleteResult:
+    """Delete one app-created source snapshot through Timeshift and verify it is gone.
 
-    result = source.run(
-        delete_remote_manual_snapshot_cmd(sudo, timeshift_command, snapshot_name),
-        mirror_stdout_on_failure=True,
-    )
-    _before, marker, post_delete_list = result.stdout.partition(DELETE_VERIFY_MARKER)
-    if not marker:
-        raise RuntimeError(
-            f"Timeshift delete verification marker was missing for source snapshot {snapshot_name}"
-        )
-    remaining = {
-        snapshot.name
-        for snapshot in parse_timeshift_list(post_delete_list, snapshot_root)
-    }
-    if snapshot_name in remaining:
-        raise RuntimeError(
-            f"Timeshift reported success but source snapshot is still listed: {snapshot_name}"
-        )
+    When Timeshift stops on its qgroup bug (``timeshift_qgroup_abort``), the
+    same ``timeshift --delete`` is repeated, at most ``subvolume_count + 1``
+    attempts in all, each verified against ``timeshift --list``. The app never
+    deletes Timeshift's folders itself. Any other outcome raises.
+    """
+
+    outcome = TimeshiftDeleteResult(attempts=0)
+    max_attempts = max(1, subvolume_count) + 1
+    while True:
+        outcome.attempts += 1
+        output, still_listed = _delete_once(source, sudo, timeshift_command, snapshot_name, snapshot_root)
+        if not still_listed:
+            break
+        qgroup = timeshift_qgroup_abort(output, snapshot_name)
+        if qgroup is None:
+            errors = [line.strip() for line in output.splitlines() if line.strip().startswith("E:")]
+            detail = f" ({'; '.join(errors)})" if errors else ""
+            raise RuntimeError(
+                f"Timeshift reported success but source snapshot is still listed: {snapshot_name}{detail}"
+            )
+        outcome.failed_qgroups.append(qgroup)
+        if outcome.attempts >= max_attempts:
+            raise RuntimeError(
+                f"Timeshift qgroup bug: {snapshot_name} is still listed after {outcome.attempts} "
+                f"timeshift --delete attempts (failed to destroy qgroup {', '.join(outcome.failed_qgroups)})"
+            )
+        print(f"  source Timeshift: stopped on its qgroup bug ({qgroup}); repeating timeshift --delete "
+              f"(attempt {outcome.attempts + 1} of at most {max_attempts})")
+    if outcome.failed_qgroups:
+        outcome.quotas = source_quota_state(source, sudo=sudo, btrfs_command=btrfs_command, snapshot_root=snapshot_root)
+    return outcome
 
 

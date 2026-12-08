@@ -485,12 +485,14 @@ def _delete_source_timeshift_snapshot_for_prune(
         return False
 
     try:
-        timeshift.delete_source_manual_snapshot(
+        outcome = timeshift.delete_source_manual_snapshot(
             source,
             snapshot_root=config.source.snapshot_root,
             sudo=config.source.sudo,
             timeshift_command=config.source.timeshift_command,
             snapshot_name=snapshot_name,
+            btrfs_command=config.source.btrfs_command,
+            subvolume_count=len(config.source.subvolumes),
         )
     except RuntimeError as exc:
         print(f"  warning: Timeshift source deletion failed; keeping state for retry: {exc}")
@@ -498,7 +500,36 @@ def _delete_source_timeshift_snapshot_for_prune(
 
     source_timeshift_index.pop(snapshot_name, None)
     print(f"  source Timeshift: confirmed gone via timeshift --delete --snapshot {snapshot_name}")
+    _report_timeshift_qgroup_workaround(snapshot_name, outcome)
     return True
+
+
+def _report_timeshift_qgroup_workaround(snapshot_name: str, outcome) -> None:
+    """Classify a delete that needed the Timeshift qgroup workaround.
+
+    Quotas off: the qgroup step had nothing to do, so the delete is clean and
+    only noted. Quotas on (or unreadable): the snapshot is deleted, but the
+    qgroup may stay as a stale accounting entry, so one warning is held back.
+    """
+
+    failed = list(getattr(outcome, "failed_qgroups", []) or [])
+    if not failed:
+        return
+    qgroups = ", ".join(failed)
+    attempts = getattr(outcome, "attempts", len(failed) + 1)
+    quotas = getattr(outcome, "quotas", "unknown") or "unknown"
+    if quotas == "off":
+        print(f"  source Timeshift: Timeshift qgroup bug worked around ({attempts} attempts; "
+              f"quotas are off, so qgroup {qgroups} needed no cleanup)")
+        return
+    state = "enabled" if quotas == "on" else "in an unknown state (btrfs qgroup show could not be read)"
+    print(f"  source Timeshift: Timeshift qgroup bug worked around ({attempts} attempts); quotas are {state}")
+    run_status.held_back(
+        f"Timeshift could not destroy qgroup {qgroups} while deleting {snapshot_name}; the snapshot was deleted. "
+        f"Quotas are {state} on the source: if the qgroup stays, run `sudo btrfs qgroup clear-stale /` there "
+        "(Linux 6.10 and newer remove it automatically)",
+        key=f"timeshift-qgroup:{snapshot_name}",
+    )
 
 
 def _destination_snapshot_is_proven_complete(

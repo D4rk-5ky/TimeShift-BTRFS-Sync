@@ -1,6 +1,31 @@
 # Versioning
 
-Current source version: **0.2.26**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+Current source version: **0.2.27**. Each newly created release increments the patch component by one. At patch 99, roll over into the next minor component: `0.0.99 → 0.1.0` and `0.1.99 → 0.2.0`; never create patch 100.
+
+## 0.2.27 — 2026-12-08
+
+- **New: workaround for Timeshift's qgroup bug when deleting the app's own snapshots.** On Btrfs, `timeshift --delete` deletes one subvolume, then tries to destroy its qgroup. In Timeshift releases with the old behaviour, a failure there stops the removal: the other subvolumes, `info.json` and the folder stay, the snapshot stays listed, and Timeshift may still exit 0. A real run (Timeshift on Ubuntu, quotas off) showed this on 14 of 17 deletions: each failed attempt removed exactly one subvolume, and the 3 that succeeded had no subvolume left.
+  - **Recognition:** only the exact output `Deleted subvolume: <name> (Id:N)`, then `E: Failed to destroy qgroup: '0/N'` for the same N, then `E: Failed to remove snapshot: <snapshot>`, with no other `E:` line and the snapshot still listed.
+  - **Finishing:** the app repeats `timeshift --delete`, at most one attempt per configured subvolume plus one (3 for `@` and `@home`), and verifies each attempt with `timeshift --list`. The app never deletes Timeshift's folders itself.
+  - **Classification** by `btrfs qgroup show` on the source:
+    - quotas off: a clean delete, noted as `Timeshift qgroup bug worked around`, with no warning;
+    - quotas on, or unreadable: deleted, plus one warning naming the qgroup and suggesting `sudo btrfs qgroup clear-stale /`;
+    - still listed after the last attempt, or any other Timeshift error: a real failure. The backup and cache copies are kept, the run ends as completed with warnings, and the warning now quotes Timeshift's `E:` lines.
+  - **Same run:** after a confirmed delete, the backup and send-cache copies go in the same prune, instead of after three prunes.
+- **Change (delete command):** the verification `timeshift --list` now runs whatever `timeshift --delete` returned, and the delete's exit status is printed after the marker. The verdict always comes from Timeshift's list.
+- **Docs:** README has a new section "Timeshift's qgroup bug", including how to check a machine's quota state and Timeshift's own qgroup setting.
+- **Code:**
+  - `timeshift.timeshift_qgroup_abort`, `timeshift.TimeshiftDeleteResult`, `timeshift._delete_once` and `timeshift.source_quota_state`;
+  - `timeshift.delete_source_manual_snapshot(..., btrfs_command=, subvolume_count=)`, which returns the result;
+  - `retention._report_timeshift_qgroup_workaround`.
+- **Tests:** new `tests/test_timeshift_qgroup_workaround.py` (14 tests), using the real run's Timeshift output; 19 of its checks fail on 0.2.26. Full suite: 805 passed, 7 skipped.
+- **Lab:**
+  - All 25 checks pass.
+  - With quotas switched on, the lab's Timeshift 24.01.1 (kernel 6.18) reproduces the bug: each `timeshift --delete` removes one subvolume and stops on `Failed to destroy qgroup`.
+  - The app finished fresh snapshots in 3 attempts and half-deleted ones in 2, then removed their backup copies and state entries in the same prune, with one quota warning each.
+  - The kernel removed the qgroups of the deleted snapshots by itself.
+  - With quotas off, Timeshift 24.01.1 checks the quota state first and deletes cleanly, so the quotas-off variant seen on newer Timeshift is covered by the unit tests built from the real output.
+  - A lab-only line, `E: Error opening directory '/dev/mapper'`, was correctly treated as "not the pattern", so nothing was retried until the lab was fixed.
 
 ## 0.2.26 — 2026-12-07
 

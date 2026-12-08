@@ -1,4 +1,4 @@
-# timeshift-btrfs-sync v0.2.26 config
+# timeshift-btrfs-sync v0.2.27 config
 # Profile: sync. Primary command: sync.
 # Run on: Backup/destination host.
 # Backup direction: SSH Timeshift -> local backup.
