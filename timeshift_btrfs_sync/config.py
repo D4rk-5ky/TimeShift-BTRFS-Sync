@@ -40,12 +40,15 @@ SOURCE_KEYS = {
 }
 DESTINATION_KEYS = {"target_root", "sudo", "btrfs_command", "create_target_root", "cleanup_incomplete_receive", "delete_redundant_snapshots"}
 STREAM_KEYS = {"use_mbuffer", "mbuffer_command", "mbuffer_size", "mbuffer_rate", "mbuffer_extra_args", "btrfs_verbose", "transfer_size_check", "transfer_size_mode", "transfer_size_safety_margin"}
-RETENTION_KEYS = {"hourly", "daily", "weekly", "monthly", "boot", "ondemand", "cleanup_ondemand", "keep_latest", "keep_latest_common_parent", "protected_snapshots"}
+RETENTION_KEYS = {"hourly", "daily", "weekly", "monthly", "boot", "ondemand", "cleanup_ondemand", "keep_latest", "keep_latest_common_parent", "protected_snapshots", "timeshift_age_rule", "keep_commented", "follow_autosnap_apt", "autosnap_apt_marker", "follow_removed_ondemand"}
 MANUAL_SNAPSHOT_KEYS = {"enabled", "cleanup_enabled", "comment", "marker", "retention_count"}
 RESTORE_KEYS = {"mode"}
 SSH_KEYS = {"host", "user", "port", "identity_file", "identity_passphrase", "identity_passphrase_file", "password", "password_file", "compression", "cipher", "control_master", "control_persist", "control_path", "extra_args"}
 MQTT_KEYS = {"enabled", "host", "port", "topic", "username", "password", "password_file", "client_id", "qos", "retain", "timeout", "notify_on_success", "notify_on_failure"}
 MONITOR_KEYS = {"enabled", "topic_prefix", "heartbeat_interval", "expire_after", "discovery", "discovery_prefix", "events", "measure_transfers", "progress_interval", "manufacturer"}
+DEFAULT_MAIL_MAX_ATTACHMENT_BYTES = 5_000_000
+# Start of every comment timeshift-autosnap-apt writes (its snapshotDescription).
+DEFAULT_AUTOSNAP_APT_MARKER = "{timeshift-autosnap-apt}"
 MAIL_KEYS = {"enabled", "use_mailx_util", "to_addr", "smtp_host", "smtp_port", "smtp_ssl", "starttls", "tls_ca_file", "username", "password", "password_file", "from_addr", "to_addrs", "subject_prefix", "timeout", "notify_on_success", "notify_on_failure", "include_json", "attach_logs", "max_attachment_bytes"}
 
 
@@ -221,6 +224,25 @@ class RetentionConfig:
     keep_latest: bool = True
     keep_latest_common_parent: bool = True
     protected_snapshots: list[str] = field(default_factory=list)
+    # Timeshift's own rule for H/D/W/M: a tag is dropped only while more than
+    # N snapshots carry it AND the snapshot is older than N hours/days/weeks/
+    # months. False: keep only the newest N (count only). Boot is always count only.
+    timeshift_age_rule: bool = True
+    # Timeshift never drops an H/D/W/M tag from a snapshot that has a comment.
+    # App-created on-demand snapshots (comment with manual_snapshot.marker) are
+    # governed by manual_snapshot.retention_count instead and are not protected.
+    keep_commented: bool = True
+    # timeshift-autosnap-apt deletes its own old snapshots from Timeshift
+    # (maxSnapshots). With this on, a date whose comment contains
+    # autosnap_apt_marker and that Timeshift no longer lists is removed from
+    # the backup and the send cache too, whatever its tags.
+    follow_autosnap_apt: bool = True
+    autosnap_apt_marker: str = DEFAULT_AUTOSNAP_APT_MARKER
+    # A normal/user-created on-demand (O) snapshot that you deleted in Timeshift:
+    # with this on, a date recorded in state.json that Timeshift no longer lists
+    # is removed from the send cache and the backup, wherever its copies are,
+    # including a backup-only last copy.
+    follow_removed_ondemand: bool = True
 
     def counts_by_tag(self) -> dict[str, int]:
         """Return retention counts keyed by Timeshift tag letters."""
@@ -528,7 +550,14 @@ def load_config(path: str | Path) -> AppConfig:
         keep_latest=_bool(retention_raw, "retention", "keep_latest", True),
         keep_latest_common_parent=_bool(retention_raw, "retention", "keep_latest_common_parent", True),
         protected_snapshots=_string_list(retention_raw.get("protected_snapshots"), "retention.protected_snapshots"),
+        timeshift_age_rule=_bool(retention_raw, "retention", "timeshift_age_rule", True),
+        keep_commented=_bool(retention_raw, "retention", "keep_commented", True),
+        follow_autosnap_apt=_bool(retention_raw, "retention", "follow_autosnap_apt", True),
+        autosnap_apt_marker=_stripped(retention_raw, "autosnap_apt_marker", DEFAULT_AUTOSNAP_APT_MARKER),
+        follow_removed_ondemand=_bool(retention_raw, "retention", "follow_removed_ondemand", True),
     )
+    if not retention.autosnap_apt_marker:
+        raise ConfigError("retention.autosnap_apt_marker must be non-empty")
 
     manual_raw = _table(raw, "manual_snapshot")
     _reject_unknown_keys(manual_raw, "[manual_snapshot]", MANUAL_SNAPSHOT_KEYS)
@@ -621,7 +650,7 @@ def load_config(path: str | Path) -> AppConfig:
     mail_to_addr = mail_to_addr.strip()
     mail_port = _positive_int(mail_raw.get("smtp_port"), "mail.smtp_port", 587)
     mail_timeout = _positive_int(mail_raw.get("timeout"), "mail.timeout", 10)
-    mail_max_attachment_bytes = mail_raw.get("max_attachment_bytes", 0)
+    mail_max_attachment_bytes = mail_raw.get("max_attachment_bytes", DEFAULT_MAIL_MAX_ATTACHMENT_BYTES)
     if type(mail_max_attachment_bytes) is not int or mail_max_attachment_bytes < 0:
         raise ConfigError("mail.max_attachment_bytes must be a non-negative integer")
     mail_password = _optional_str(mail_raw, "password")

@@ -26,10 +26,11 @@ import sys
 
 from .btrfs_ops import BtrfsOps
 from .cache_ops import cache_child_path
-from .commands import CommandError, stream_pipeline, sudo_prefix
+from .commands import CommandError, Completed, stream_pipeline, sudo_prefix
 from .config import AppConfig
 from .endpoint import CommandEndpoint
 from .inventory import BtrfsIndex, SourceInventory, build_source_btrfs_index, build_source_inventory
+from .filesystem_identity import filesystem_identity_command, parse_filesystem_identity, require_timeshift_filesystem_match
 from .models import SnapshotMeta, SubvolumeMeta, send_stream_uuid
 from .source import SourceRunner
 from .state import empty_state, validate_state_document
@@ -190,8 +191,25 @@ def _scan_snapshot_directories(
     Timeshift already supplied metadata; restore always retains the default.
     """
 
+    script = snapshot_scan_script(root, privilege_prefix=privilege_prefix, read_info=read_info)
+    result = endpoint.run_shell(
+        script,
+        check=False,
+        log_stderr=False,
+        mirror_stderr=False,
+    )
+    return parse_snapshot_scan(result, root, location_label=location_label)
+
+
+def snapshot_scan_script(root: str, *, privilege_prefix: list[str], read_info: bool = True) -> str:
+    """Return the read-only directory scan used by :func:`_scan_snapshot_directories`.
+
+    Separate from running it, so ``list-snapshots`` can put the scan into one
+    combined session together with its other reads.
+    """
+
     prefix = " ".join(shlex.quote(part) for part in privilege_prefix)
-    script = f"""
+    return f"""
 root={shlex.quote(root)}
 privilege_prefix={shlex.quote(prefix)}
 read_info={"yes" if read_info else "no"}
@@ -203,28 +221,40 @@ run_privileged() {{
         "$@"
     fi
 }}
-if ! run_privileged test -d "$root"; then
+# Privilege only where it is needed. A folder this user can read and enter
+# gives the same answers to the shell's built-in tests and to a plain ls as it
+# would through sudo, so it is scanned directly. Only a folder (or info.json)
+# that refuses this user is read through the privilege prefix, one call each.
+# Normal Timeshift and backup trees are readable: no sudo call per entry.
+in_dir() {{ if [ -r "$1" ] && [ -x "$1" ]; then dir_via=direct; else dir_via=privileged; fi; }}
+check() {{ if [ "$dir_via" = direct ]; then test "$@"; else run_privileged test "$@"; fi; }}
+list_dir() {{ if [ "$dir_via" = direct ]; then ls -1A -- "$1"; else run_privileged ls -1A -- "$1"; fi; }}
+if ! {{ [ -d "$root" ] || run_privileged test -d "$root"; }}; then
     printf 'TSBTRFS_REPOSITORY_ROOT_MISSING\n'
     exit 0
 fi
-date_names=$(run_privileged ls -1A -- "$root") || exit 40
+in_dir "$root"
+root_via=$dir_via
+date_names=$(list_dir "$root") || exit 40
 while IFS= read -r name; do
     [ -n "$name" ] || continue
     date_path="$root/$name"
-    if run_privileged test -L "$date_path"; then date_kind=symlink
-    elif run_privileged test -d "$date_path"; then date_kind=directory
+    dir_via=$root_via
+    if check -L "$date_path"; then date_kind=symlink
+    elif check -d "$date_path"; then date_kind=directory
     else date_kind=other
     fi
     printf 'TSBTRFS_REPOSITORY_DATE\t%s\t%s\n' "$name" "$date_kind"
     [ "$date_kind" = directory ] || continue
 
-    entry_names=$(run_privileged ls -1A -- "$date_path") || exit 41
+    in_dir "$date_path"
+    entry_names=$(list_dir "$date_path") || exit 41
     while IFS= read -r entry; do
         [ -n "$entry" ] || continue
         entry_path="$date_path/$entry"
-        if run_privileged test -L "$entry_path"; then entry_kind=symlink
-        elif run_privileged test -f "$entry_path"; then entry_kind=file
-        elif run_privileged test -d "$entry_path"; then entry_kind=directory
+        if check -L "$entry_path"; then entry_kind=symlink
+        elif check -f "$entry_path"; then entry_kind=file
+        elif check -d "$entry_path"; then entry_kind=directory
         else entry_kind=other
         fi
         printf 'TSBTRFS_REPOSITORY_ENTRY\t%s\t%s\t%s\n' "$name" "$entry" "$entry_kind"
@@ -234,10 +264,12 @@ EOF_ENTRIES
 
     [ "$read_info" = yes ] || continue
     info_path="$date_path/info.json"
-    if run_privileged test -L "$info_path"; then
+    if check -L "$info_path"; then
         printf 'TSBTRFS_REPOSITORY_INFO_ERROR\t%s\tsymlink\n' "$name"
-    elif ! run_privileged test -f "$info_path"; then
+    elif ! check -f "$info_path"; then
         printf 'TSBTRFS_REPOSITORY_INFO_ERROR\t%s\tnot-regular\n' "$name"
+    elif [ "$dir_via" = direct ] && [ -r "$info_path" ] && encoded=$(base64 -w 0 -- "$info_path"); then
+        printf 'TSBTRFS_REPOSITORY_INFO\t%s\t%s\n' "$name" "$encoded"
     elif ! encoded=$(run_privileged base64 -w 0 -- "$info_path"); then
         printf 'TSBTRFS_REPOSITORY_INFO_ERROR\t%s\tunreadable\n' "$name"
     else
@@ -247,16 +279,15 @@ done <<EOF_DATES
 $date_names
 EOF_DATES
 """.strip()
-    result = endpoint.run_shell(
-        script,
-        check=False,
-        log_stderr=False,
-        mirror_stderr=False,
-    )
+
+
+def parse_snapshot_scan(result: Completed, root: str, *, location_label: str) -> dict[str, BackupDirectoryRecord]:
+    """Parse :func:`snapshot_scan_script` output; marker lines only, so merged stderr is ignored."""
+
     if result.returncode != 0:
         detail = result.stderr.strip() or result.stdout.strip() or f"return code {result.returncode}"
         raise RestoreError(f"Could not scan snapshot directories on {location_label}: {root}: {detail}")
-    if result.stdout.strip() == "TSBTRFS_REPOSITORY_ROOT_MISSING":
+    if "TSBTRFS_REPOSITORY_ROOT_MISSING" in result.stdout.splitlines():
         raise RestoreError(f"Snapshot root is unavailable on {location_label}: {root}")
 
     records: dict[str, BackupDirectoryRecord] = {}
@@ -306,16 +337,25 @@ run_privileged() {{
         "$@"
     fi
 }}
-if run_privileged test -L "$file_path"; then
+# Read directly when the containing folder is readable and enterable; use the
+# privilege prefix only when this user is refused (see the directory scan).
+parent_dir=$(dirname -- "$file_path")
+if [ -r "$parent_dir" ] && [ -x "$parent_dir" ]; then via=direct; else via=privileged; fi
+check() {{ if [ "$via" = direct ]; then test "$@"; else run_privileged test "$@"; fi; }}
+if check -L "$file_path"; then
     printf 'TSBTRFS_FILE_SYMLINK\n'
     exit 0
 fi
-if ! run_privileged test -e "$file_path"; then
+if ! check -e "$file_path"; then
     printf 'TSBTRFS_FILE_MISSING\n'
     exit 0
 fi
-if ! run_privileged test -f "$file_path"; then
+if ! check -f "$file_path"; then
     printf 'TSBTRFS_FILE_NOT_REGULAR\n'
+    exit 0
+fi
+if [ "$via" = direct ] && [ -r "$file_path" ] && encoded=$(base64 -w 0 -- "$file_path"); then
+    printf 'TSBTRFS_FILE_CONTENT\t%s\n' "$encoded"
     exit 0
 fi
 if ! encoded=$(run_privileged base64 -w 0 -- "$file_path"); then
@@ -723,6 +763,21 @@ def _timeshift_snapshots(
         required=True,
     )
     endpoint = CommandEndpoint.for_source(timeshift)
+    # Restored snapshots must land in the folder Timeshift itself uses: prove
+    # that Timeshift's snapshot device is the filesystem of snapshot_root.
+    identity = generation.snapshot_filesystem
+    if identity is None or identity.uuid is None:
+        identity = parse_filesystem_identity(endpoint.run_argv(
+            filesystem_identity_command(
+                sudo_prefix(config.source.sudo) + [config.source.btrfs_command, "filesystem", "show"],
+                config.source.snapshot_root,
+            ),
+            check=False, log_stderr=False, mirror_stderr=False,
+        ))
+    try:
+        require_timeshift_filesystem_match(generation.timeshift_output, identity.uuid, config.source.snapshot_root)
+    except RuntimeError as exc:
+        raise RestoreError(f"Restore refused before any change: {exc}") from exc
     directories = _scan_snapshot_directories(
         endpoint,
         config.source.snapshot_root.rstrip("/"),
@@ -1258,6 +1313,40 @@ def _remove_restore_directory(
         detail = result.stderr.strip() or result.stdout.strip() or f"return code {result.returncode}"
         errors.append(f"could not remove restore directory {directory}: {detail}")
     return errors
+
+
+def _print_restore_stop_report(
+    exc: BaseException,
+    *,
+    plan,
+    chain_received: list[str],
+    staging_created: list[str],
+    committed: list[str],
+    pre_restore_snapshot_name: str | None,
+    rolled_back: bool,
+    cleanup_errors: list[str],
+) -> None:
+    """Say how far a stopped restore got and what its rollback left behind."""
+
+    total = len(plan.restore_names)
+    error = (str(exc).strip().splitlines() or [type(exc).__name__])[0]
+    print()
+    print("RESTORE STOPPED")
+    print(f"  error:      {error}")
+    print(f"  planned:    {total} snapshot(s) to restore: " + ", ".join(plan.restore_names))
+    print(f"  received:   {len(chain_received)} of {len(plan.chain_names)} backup snapshot(s) into the hidden restore chain")
+    print(f"  staged:     {len(staging_created)} of {total} writable Timeshift copy(ies)")
+    print(f"  committed:  {len(committed)} of {total} visible to Timeshift" + (f" ({', '.join(committed)})" if committed else ""))
+    if not rolled_back:
+        print("  rollback:   not done; every requested snapshot was already committed and is left in place for inspection")
+    elif cleanup_errors:
+        print("  rollback:   INCOMPLETE; these leftovers need manual cleanup:")
+        for item in cleanup_errors:
+            print(f"    - {item}")
+    else:
+        print("  rollback:   complete; everything this attempt created was removed, Timeshift is as before the restore")
+    if pre_restore_snapshot_name:
+        print(f"  pre-restore safety snapshot kept: {pre_restore_snapshot_name}")
 
 
 def _cleanup_restore_attempt(
@@ -1821,6 +1910,7 @@ def restore_backups(
         )
 
     chain_created: list[str] = []
+    chain_received: list[str] = []
     staging_created: list[str] = []
     committed: list[str] = []
     try:
@@ -1867,6 +1957,7 @@ def restore_backups(
                     subvolume_name=subvolume_name,
                     right_label=right_label,
                 )
+            chain_received.append(name)
             previous_name = name
 
         # Only after the complete received chain exists do we expose writable
@@ -1884,7 +1975,13 @@ def restore_backups(
                 if visible_meta.readonly is not False:
                     raise RestoreError(f"Restored Timeshift payload is not writable: {visible_path}")
                 received_meta = timeshift_ops.meta(received_path, name=subvolume_name, required=True)
-                if received_meta.uuid and visible_meta.parent_uuid and visible_meta.parent_uuid != received_meta.uuid:
+                if not received_meta.uuid or not visible_meta.parent_uuid:
+                    raise RestoreError(
+                        "Restored Timeshift payload lineage could not be proven because a UUID could not be read: "
+                        f"{visible_path} (Parent UUID {visible_meta.parent_uuid or 'unreadable'}) from "
+                        f"{received_path} (UUID {received_meta.uuid or 'unreadable'})"
+                    )
+                if visible_meta.parent_uuid != received_meta.uuid:
                     raise RestoreError(
                         f"Restored Timeshift payload does not identify its hidden received CoW parent: {visible_path}"
                     )
@@ -1969,10 +2066,13 @@ def restore_backups(
         # BaseException: Ctrl+C (KeyboardInterrupt) and SIGTERM/SIGHUP (raised as a
         # KeyboardInterrupt subclass by the CLI) must roll back too. Otherwise
         # hidden receive directories remain and block retrying the same restore.
+        progress = dict(plan=plan, chain_received=chain_received, staging_created=staging_created,
+                        committed=committed, pre_restore_snapshot_name=pre_restore_snapshot_name)
         if committed and set(committed) == set(plan.restore_names):
             # All requested visible snapshots were already committed. A later
             # Timeshift-list or hidden-cleanup error must be reported for manual
             # inspection without deleting those potentially usable snapshots.
+            _print_restore_stop_report(exc, rolled_back=False, cleanup_errors=[], **progress)
             raise
         cleanup_errors = _cleanup_restore_attempt(
             timeshift_endpoint,
@@ -1983,6 +2083,7 @@ def restore_backups(
             staging_names=staging_created,
             committed_names=committed,
         )
+        _print_restore_stop_report(exc, rolled_back=True, cleanup_errors=cleanup_errors, **progress)
         if cleanup_errors:
             if not isinstance(exc, Exception):
                 # Keep the interruption (and its exit code); report what is left.

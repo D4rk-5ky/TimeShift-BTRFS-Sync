@@ -22,10 +22,71 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import IO, Iterator
+import base64
+import binascii
 import os
+import re
 import shlex
 import sys
 import threading
+
+# Command output kept out of .log: long runs of `btrfs subvolume list` lines
+# and long base64 fields of the app's own probe lines. Both repeat the whole
+# filesystem's subvolume list on every inventory read or deletion probe, which
+# made a normal run's .log several megabytes (too large to mail). The commands
+# themselves, their return codes and every other output line are still logged;
+# the app parses the full output in memory either way.
+SUBVOLUME_LIST_LINE_RE = re.compile(r"^ID \d+ gen \d+ ")
+SUBVOLUME_LIST_RUN_KEEP = 4
+LONG_FIELD_CHARS = 4096
+_BASE64_RE = re.compile(r"^[A-Za-z0-9+/]+={0,2}$")
+
+
+def _compact_field(field: str) -> str:
+    """Replace one long base64 field with its size; keep anything else as it is."""
+
+    if len(field) <= LONG_FIELD_CHARS or not _BASE64_RE.match(field):
+        return field
+    try:
+        decoded = base64.b64decode(field, validate=True)
+    except (binascii.Error, ValueError):
+        return field
+    lines = decoded.count(b"\n") + (1 if decoded and not decoded.endswith(b"\n") else 0)
+    return f"<base64 not logged: {len(decoded)} bytes, {lines} lines>"
+
+
+def compact_command_output(text: str) -> str:
+    """Return command stdout for .log with repetitive listings replaced by counts.
+
+    A run of more than ``SUBVOLUME_LIST_RUN_KEEP`` consecutive
+    ``btrfs subvolume list`` lines becomes one count line, and a long base64
+    field on a tab-separated probe line becomes its decoded size. Short
+    listings and all other lines are kept unchanged.
+    """
+
+    if not text:
+        return text
+    out: list[str] = []
+    listing: list[str] = []
+
+    def end_listing() -> None:
+        if len(listing) > SUBVOLUME_LIST_RUN_KEEP:
+            out.append(f"[{len(listing)} btrfs subvolume list lines not logged]")
+        else:
+            out.extend(listing)
+        listing.clear()
+
+    for line in text.splitlines():
+        if SUBVOLUME_LIST_LINE_RE.match(line):
+            listing.append(line)
+            continue
+        end_listing()
+        if "\t" in line and len(line) > LONG_FIELD_CHARS:
+            line = "\t".join(_compact_field(field) for field in line.split("\t"))
+        out.append(line)
+    end_listing()
+    result = "\n".join(out)
+    return result + "\n" if text.endswith("\n") else result
 
 
 @dataclass
@@ -228,7 +289,8 @@ class RunLogger:
         self.info(f"RETURN CODE: {returncode}")
         if stdout:
             self.info("STDOUT:")
-            self._write(self._log_fh, stdout if stdout.endswith("\n") else stdout + "\n")
+            shown = compact_command_output(stdout)
+            self._write(self._log_fh, shown if shown.endswith("\n") else shown + "\n")
         if stderr:
             if log_stderr:
                 self.info("STDERR: see .err")

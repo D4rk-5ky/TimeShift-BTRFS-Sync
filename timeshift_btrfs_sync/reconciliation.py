@@ -14,7 +14,8 @@ from .btrfs_ops import BtrfsOps
 from .cache_ops import cache_parent_path, cache_child_path
 from .config import AppConfig
 from .endpoint import CommandEndpoint
-from .listing import _discover_repository
+from .filesystem_identity import filesystem_identity_command, parse_filesystem_identity, require_timeshift_filesystem_match
+from .listing import _discover_repository, records_from_index
 from .models import SnapshotMeta, SubvolumeMeta, send_stream_uuid
 from .paths import is_same_or_under
 from .source import SourceRunner
@@ -45,12 +46,36 @@ class RedundantCacheResult:
     skipped_reason: str = ""
 
 
+def _reusable_inventory_index(index: inventory.BtrfsIndex | None) -> bool:
+    """True when an inventory index already holds everything a full discovery would add."""
+
+    return index is not None and index.tree_complete and not index.errors and not index.root_missing
+
+
+def _without_root_entry(index: inventory.BtrfsIndex) -> inventory.BtrfsIndex:
+    """Copy an index without the root's own metadata, as scoped discovery returns it."""
+
+    copy = inventory.BtrfsIndex(root=index.root, location=index.location)
+    root = PurePosixPath(index.root)
+    for meta in index.by_path.values():
+        if PurePosixPath(meta.path) != root:
+            copy.add(meta)
+        else:
+            # Kept aside, so callers that need the root (the send cache) do not
+            # read it again over SSH.
+            copy.root_meta = meta
+    copy.children_proven = set(index.children_proven)
+    copy.tree_complete = index.tree_complete
+    return copy
+
+
 def refresh_repository_indexes(
     config: AppConfig,
     source: SourceRunner,
     built: inventory.SourceInventory,
     *,
     dry_run: bool = False,
+    destination_index: inventory.BtrfsIndex | None = None,
 ) -> tuple[inventory.BtrfsIndex, dict]:
     """Reuse scoped discovery so date-container children cannot be missing from reconciliation indexes.
 
@@ -63,7 +88,22 @@ def refresh_repository_indexes(
 
     source_ops = BtrfsOps(CommandEndpoint.for_source(source), config.source.sudo, config.source.btrfs_command)
     source_uuid = None
-    if not built.snapshot_index.root_missing:
+    # The source inventory already read both source roots in one session with
+    # the one-listing tree read. When those indexes are complete, a second full
+    # discovery would only repeat the same Btrfs reads; reuse them. The
+    # filesystem identity for the Timeshift UUID check comes from the same
+    # session (findmnt); it is read here only when the inventory lacks it.
+    reuse_snapshot = _reusable_inventory_index(built.snapshot_index)
+    reuse_cache = bool(config.source.cache_root) and _reusable_inventory_index(built.cache_index)
+    if reuse_snapshot:
+        identity = built.snapshot_filesystem
+        if identity is None:
+            identity = parse_filesystem_identity(source_ops.endpoint.run_argv(
+                filesystem_identity_command(source_ops.argv(["filesystem", "show"]), config.source.snapshot_root),
+                check=False, log_stderr=False, mirror_stderr=False,
+            ))
+        source_uuid = identity.uuid
+    elif not built.snapshot_index.root_missing:
         original, _records, _notes, source_uuid, _device = _discover_repository(source_ops, config.source.snapshot_root)
         if original.errors:
             raise RuntimeError("Incomplete source snapshot inventory; reconciliation/deletion refused: " + "; ".join(original.errors))
@@ -77,20 +117,30 @@ def refresh_repository_indexes(
         built.cache_index = inventory.BtrfsIndex(
             root=built.cache_index.root, location=source_ops.endpoint.location, root_missing=True,
         )
+    elif reuse_cache:
+        assert built.cache_index is not None
+        built.cache_index = _without_root_entry(built.cache_index)
     elif config.source.cache_root:
         built.cache_index, _records, _notes, cache_uuid, _device = _discover_repository(source_ops, config.source.cache_root)
         if built.cache_index.errors:
             raise RuntimeError("Incomplete source cache inventory; reconciliation/deletion refused: " + "; ".join(built.cache_index.errors))
         source_uuid = source_uuid or cache_uuid
-    timeshift_uuid = re.search(r"^\s*UUID\s*:\s*([0-9a-fA-F-]{36})", built.timeshift_output, re.MULTILINE)
-    if timeshift_uuid and source_uuid and timeshift_uuid.group(1).lower() != source_uuid.lower():
-        raise RuntimeError("Timeshift filesystem UUID differs from configured source repository; reconciliation/deletion refused")
+    require_timeshift_filesystem_match(built.timeshift_output, source_uuid, config.source.snapshot_root)
     target_ops = BtrfsOps(CommandEndpoint.local(), config.destination.sudo, config.destination.btrfs_command)
     snapshots_root = str(config.destination.target_root / "snapshots")
     if dry_run:
         exists, _error = _path_exists(target_ops, snapshots_root)
         if exists is False:
             return inventory.BtrfsIndex(root=snapshots_root, location="local", root_missing=True), {}
+    if (
+        destination_index is not None
+        and _reusable_inventory_index(destination_index)
+        and PurePosixPath(destination_index.root) == PurePosixPath(snapshots_root)
+    ):
+        # The run's destination index was built moments ago with the same
+        # one-listing tree read; reading the repository again adds nothing.
+        target = _without_root_entry(destination_index)
+        return target, records_from_index(target, snapshots_root)
     target, records, _notes, _uuid, _device = _discover_repository(target_ops, snapshots_root)
     if target.errors:
         raise RuntimeError("Incomplete destination inventory; reconciliation/deletion refused: " + "; ".join(target.errors))
@@ -135,7 +185,8 @@ def _destination_date_absent(config: AppConfig, name: str) -> bool:
 def _protected_cache_dates(config: AppConfig, state: dict) -> set[str]:
     """Protect tracked dates, explicit exclusions and parents of incomplete transfers."""
 
-    protected = set(state.get("snapshots", {})) | set(config.retention.protected_snapshots)
+    # Tracked dates are in state.json too: retention decides about them.
+    protected = set(state.get("snapshots", {})) | set(state.get("tracked_dates", {})) | set(config.retention.protected_snapshots)
     for name, snapshot in state.get("snapshots", {}).items():
         if snapshot_is_synced(state, name, config.source.subvolumes):
             continue

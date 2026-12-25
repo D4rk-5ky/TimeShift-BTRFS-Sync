@@ -1,10 +1,10 @@
-# timeshift-btrfs-sync v0.2.15 config
+# timeshift-btrfs-sync v0.2.27 config
 # Profile: remote-roundtrip. Primary command: sync / restore.
 # Run on: Backup/destination host.
 # Backup direction: SSH Timeshift -> local backup.
 # Restore direction: Local backup -> the same SSH Timeshift.
 # SSH role: Original Timeshift host for both backup and restore.
-# All 109 supported settings are active or have commented TOML examples below.
+# All 114 supported settings are active or have commented TOML examples below.
 # Mailx options use_mailx_util and to_addr are in the [mail] section.
 # Optional credentials/overrides stay commented; do not enable alternatives together.
 # Inventory: ts-btrfs list-snapshots --config ./config.toml
@@ -217,9 +217,11 @@ include_json = true
 # When .succes exists and has content, its text becomes the email body. Sync finalization rewrites it so the configured run name, SYNC SUMMARY, and CLEANUP SUMMARY are at the top.
 attach_logs = true
 
-# Optional safety cap for each attachment in bytes. 0 means no size cap.
-# This can be useful if btrfs_verbose creates a very large .btrfs file.
-max_attachment_bytes = 0
+# Safety cap for each attachment in bytes; 0 means no size cap. The default
+# 5000000 keeps a message well below common mail-server limits (Postfix's
+# default is 10240000 bytes, and attachments grow by about a third when encoded).
+# A file over the cap is left out and named in the mail body.
+max_attachment_bytes = 5000000
 
 # Control whether success and/or failure messages are sent.
 notify_on_success = true
@@ -370,14 +372,15 @@ cleanup_enabled = true
 comment = "ts-btrfs-sync automatic on-demand snapshot"
 marker = "ts-btrfs-sync"
 
-# Paired source+destination retention for app-created on-demand snapshots recognized
-# by marker. Default 10. This is independent from [retention].ondemand.
-# With ordinary app snapshots that have only tag O and no explicit protection, a
-# successful real prune converges to this many app-created snapshots on both ends.
-# A snapshot carrying another retained tag or listed in protected_snapshots can be
-# intentionally kept in addition to this count. Set 0 to retire all matching app
-# snapshots except globally protected/newest safeguards. Set cleanup_enabled=false
-# to keep them all.
+# How many of the newest app-created on-demand snapshots (recognized by marker)
+# stay in the Timeshift folder. Default 10. Older ones are deleted through
+# timeshift --delete once their backup is proven complete, whatever their
+# H/D/W/M/B tags; they are the only snapshots the app deletes from Timeshift.
+# On the backup and in the send cache, app-created snapshots are kept by this
+# count and also while any [retention] rule keeps them. Dates listed in
+# protected_snapshots are never deleted from Timeshift. Set 0 to retire every
+# app snapshot from Timeshift once backed up. Set cleanup_enabled=false to keep
+# them all. Independent from [retention].ondemand.
 retention_count = 10
 
 # Sync path preflight:
@@ -718,3 +721,37 @@ keep_latest_common_parent = true
 
 # Names listed here are never pruned.
 protected_snapshots = []
+
+# Timeshift's own rule for hourly/daily/weekly/monthly: a tag is dropped only
+# while more than N snapshots carry it AND the snapshot is older than N hours,
+# days, weeks or months. false = keep only the newest N. Boot is count only.
+timeshift_age_rule = true
+
+# Like Timeshift, never drop an H/D/W/M tag from a snapshot with a comment.
+# App-created on-demand snapshots (manual_snapshot.marker) are not protected by
+# this; manual_snapshot.retention_count governs them.
+keep_commented = true
+
+# timeshift-autosnap-apt removes its own old snapshots from Timeshift (its
+# maxSnapshots setting). With true, a date whose saved Timeshift comment
+# contains autosnap_apt_marker and that Timeshift no longer lists is removed
+# from the backup and the send cache too, whatever its tags. Dates Timeshift
+# still lists follow the ordinary rules. protected_snapshots, the newest synced
+# snapshot and the latest common parent are still kept. Applied only when
+# Timeshift's list was read in the run; otherwise the run reports it.
+follow_autosnap_apt = true
+
+# Text that marks a timeshift-autosnap-apt snapshot: every comment it writes
+# starts with it ("{timeshift-autosnap-apt} {created before upgrade}" by default,
+# or your snapshotDescription in /etc/timeshift-autosnap-apt.conf). Keep the
+# braces: a comment that only mentions timeshift-autosnap-apt is not matched.
+autosnap_apt_marker = "{timeshift-autosnap-apt}"
+
+# Your own on-demand (O) snapshots that you delete in Timeshift. With true, a
+# date recorded in state.json that Timeshift no longer lists is removed from
+# the send cache and the backup, wherever its copies are, whatever its tags.
+# This includes a date only the backup still holds: its last copy is deleted.
+# List snapshots you want to keep in protected_snapshots. App-created and
+# timeshift-autosnap-apt snapshots have their own rules. protected_snapshots,
+# the newest synced snapshot and the latest common parent are still kept.
+follow_removed_ondemand = true

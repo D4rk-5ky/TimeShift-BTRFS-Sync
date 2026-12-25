@@ -52,7 +52,7 @@ class RestrictedSnapshotListingTests(TestCase):
         omitted = "2026-10-11_12-25-36"
         for observed_uuid, expected in ((UUID, frozenset({NAME})), ("other-filesystem", frozenset())):
             records = {name: BackupDirectoryRecord(name, "directory", {}, None) for name in (NAME, omitted)}
-            with mock.patch.object(listing, "_discover_repository", return_value=(BtrfsIndex("/source", "local"), records, [], observed_uuid, "device")), mock.patch.object(listing, "_scan_unprivileged", return_value={}) as scan, mock.patch.object(listing, "_read_listing_metadata") as read, mock.patch.object(listing, "_filesystem_space", return_value=SPACE):
+            with mock.patch.object(listing, "_read_section", return_value={}), mock.patch.object(listing, "_discover_repository", return_value=(BtrfsIndex("/source", "local"), records, [], observed_uuid, "device")), mock.patch.object(listing, "_scan_unprivileged", return_value={}) as scan, mock.patch.object(listing, "_read_listing_metadata") as read, mock.patch.object(listing, "_filesystem_space", return_value=SPACE):
                 listing._collect_section(_config(), CommandEndpoint.local(), title="TIMESHIFT", location="local", root="/source", btrfs_command="btrfs", timeshift_names=frozenset({NAME}), timeshift_filesystem_uuid=UUID)
             self.assertFalse(scan.call_args.kwargs["read_info"])
             self.assertEqual(read.call_args.kwargs["skip_names"], expected)
@@ -61,7 +61,7 @@ class RestrictedSnapshotListingTests(TestCase):
         """A Btrfs-only physical inventory does not trigger redundant reads of Timeshift-supplied JSON."""
 
         records = {NAME: BackupDirectoryRecord(NAME, "directory", {}, None)}
-        with mock.patch.object(listing, "_discover_repository", return_value=(BtrfsIndex("/source", "local"), records, [], UUID, "device")), mock.patch.object(listing, "_scan_unprivileged", side_effect=RuntimeError("directory unavailable")), mock.patch.object(listing, "_read_listing_metadata") as read, mock.patch.object(listing, "_filesystem_space", return_value=SPACE):
+        with mock.patch.object(listing, "_read_section", return_value={}), mock.patch.object(listing, "_discover_repository", return_value=(BtrfsIndex("/source", "local"), records, [], UUID, "device")), mock.patch.object(listing, "_scan_unprivileged", side_effect=RuntimeError("directory unavailable")), mock.patch.object(listing, "_read_listing_metadata") as read, mock.patch.object(listing, "_filesystem_space", return_value=SPACE):
             listing._collect_section(_config(), CommandEndpoint.local(), title="TIMESHIFT", location="local", root="/source", btrfs_command="btrfs", timeshift_names=frozenset({NAME}), timeshift_filesystem_uuid=UUID)
         self.assertEqual(read.call_args.kwargs["skip_names"], frozenset({NAME}))
 
@@ -168,15 +168,25 @@ class RestrictedSnapshotListingTests(TestCase):
     def test_btrfs_discovery_queries_nested_date_containers_with_only_approved_commands(self):
         endpoint = CommandEndpoint.local()
         ops = BtrfsOps(endpoint, sudo="sudo -n", command_name="/usr/bin/btrfs")
-        def batches(_endpoint, commands):
+        def batches(_endpoint, commands, **_kwargs):
             """Simulate root-only enumeration and second-level readonly payloads."""
             for command in commands:
+                if command[0] == "sh":
+                    # Filesystem identity: unprivileged findmnt; sudo only on
+                    # the configured Btrfs "filesystem show" fallback.
+                    self.assertEqual(command[-5:], ["sudo", "-n", "/usr/bin/btrfs", "filesystem", "show"])
+                    self.assertIn("findmnt", command[2])
+                    self.assertNotIn("sudo", command[2])
+                    continue
                 self.assertEqual(command[:3], ["sudo", "-n", "/usr/bin/btrfs"])
                 self.assertNotIn("sh", command)
                 self.assertNotIn("cat", command)
                 self.assertNotIn("ls", command)
-            if len(commands) == 3:
-                return {0: Completed(0, f"ID 500 gen 1 top level 5 uuid date-uuid path cache/{NAME}\n", ""), 1: Completed(0, "", ""), 2: Completed(0, f"Label: none uuid: {UUID}\n  devid 1 size 100 used 90 path /dev/sda2\n", "")}
+            if len(commands) == 5:
+                # The whole-filesystem tree listing fails here, so the scoped
+                # per-date fallback must still find the nested payloads.
+                identity = f"TSBTRFS_FS_TYPE\tbtrfs\nTSBTRFS_FS_UUID\t{UUID}\nTSBTRFS_FS_MOUNT\t/\nTSBTRFS_FS_DEVICE\t/dev/sda2[/@]\n"
+                return {0: Completed(0, f"ID 500 gen 1 top level 5 uuid date-uuid path cache/{NAME}\n", ""), 1: Completed(0, "", ""), 2: Completed(0, identity, ""), 3: Completed(1, "", "tree listing unavailable"), 4: Completed(1, "", "")}
             root = commands[0][-1]
             self.assertEqual(root, f"/cache/{NAME}")
             text = "".join(f"ID {501+i} gen 1 top level 500 uuid cache-{payload} path cache/{NAME}/{payload}\n" for i, payload in enumerate(("@", "@home")))
@@ -195,7 +205,7 @@ class RestrictedSnapshotListingTests(TestCase):
             meta.path = f"/cache/{NAME}/{payload}"
             index.add(meta)
         records = {NAME: BackupDirectoryRecord(NAME, "directory", {"@": "directory", "@home": "directory"}, None)}
-        with mock.patch.object(listing, "_discover_repository", return_value=(index, records, [], UUID, "/dev/sda2")), mock.patch.object(listing, "_scan_unprivileged", side_effect=RuntimeError("ls denied")), mock.patch.object(listing, "_read_listing_metadata"), mock.patch.object(listing, "_filesystem_space", return_value=SPACE):
+        with mock.patch.object(listing, "_read_section", return_value={}), mock.patch.object(listing, "_discover_repository", return_value=(index, records, [], UUID, "/dev/sda2")), mock.patch.object(listing, "_scan_unprivileged", side_effect=RuntimeError("ls denied")), mock.patch.object(listing, "_read_listing_metadata"), mock.patch.object(listing, "_filesystem_space", return_value=SPACE):
             section = listing._collect_section(_config(), CommandEndpoint.local(), title="CACHE", location="local", root="/cache", btrfs_command="btrfs", sudo="sudo -n")
         self.assertFalse(section.failed)
         self.assertTrue(section.rows[0].complete)
@@ -204,11 +214,11 @@ class RestrictedSnapshotListingTests(TestCase):
 
     def test_failed_date_query_retains_other_dates_and_reports_partial_inventory(self):
         old_name = "2026-10-11_12-25-36"
-        def batches(_endpoint, commands):
+        def batches(_endpoint, commands, **_kwargs):
             """Simulate one vanished date without losing a different successful date."""
-            if len(commands) == 3:
+            if len(commands) == 5:
                 text = "".join(f"ID {500+i} gen 1 top level 5 uuid date-{i} path cache/{name}\n" for i, name in enumerate((old_name, NAME)))
-                return {0: Completed(0, text, ""), 1: Completed(0, "", ""), 2: Completed(0, "", "")}
+                return {0: Completed(0, text, ""), 1: Completed(0, "", ""), 2: Completed(0, "", ""), 3: Completed(1, "", "tree listing unavailable"), 4: Completed(1, "", "")}
             output = {}
             for i, command in enumerate(commands):
                 name = PurePosixPath(command[-1]).name

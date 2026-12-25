@@ -171,6 +171,73 @@ echo "$made" | grep -q monthly && echo "$made" | grep -q weekly && echo "$made" 
 r=$(state_tags_match_timeshift "$LAB_CFG/ssh.toml") && ok "after schedule, state tags follow Timeshift:${r##*$'\n'}" || bad "schedule tags: $r"
 r=$("$LAB_TESTS_DIR/verify_backup.sh" "$SNAPS" "$SSH_REPO" | tail -1) && ok "integrity after schedule:$r" || bad "integrity after schedule:$r"
 
+# 6b. Reads do not grow with the number of snapshots ---------------------------
+#     A sync with nothing to do must read every root with a fixed number of
+#     commands: no Btrfs or sudo command may name a single snapshot date, on the
+#     Timeshift machine (lab sudo log) or on the backup host (logging btrfs
+#     wrapper). One SSH session reads the connection, the source paths, the
+#     inventory and the filesystem identity, and the Timeshift UUID check runs.
+mkdir -p "$LAB_RUN/bin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> %s\nexec /usr/bin/btrfs "$@"\n' "$LAB_OUT/destination-btrfs.log" > "$LAB_RUN/bin/btrfs-logged"
+printf '#!/bin/sh\necho session >> %s\nexec /usr/bin/ssh "$@"\n' "$LAB_OUT/ssh-sessions.log" > "$LAB_RUN/bin/ssh"
+chmod 755 "$LAB_RUN/bin/btrfs-logged" "$LAB_RUN/bin/ssh"
+derive_config counted "$BACKUP/backup-ssh" "$GUEST_TOP/ts-btrfs-cache" \
+    $'[destination]\ntarget_root' $'[destination]\nbtrfs_command = "'"$LAB_RUN/bin/btrfs-logged"$'"\ntarget_root'
+sed -i 's/^name = .*/name = "lab-ssh"/' "$LAB_CFG/counted.toml"
+guest_log="$LAB_ROOT/var/log/ts-btrfs-lab-sudo.log"
+dates_now=$(ls "$SSH_REPO" | wc -l)
+before=$(wc -l < "$guest_log" 2>/dev/null || echo 0)
+: > "$LAB_OUT/destination-btrfs.log"; : > "$LAB_OUT/ssh-sessions.log"
+PATH="$LAB_RUN/bin:$PATH" lab_app sync --config "$LAB_CFG/counted.toml" --run > "$(out counted-sync)" 2>&1; rc=$?
+tail -n +"$((before + 1))" "$guest_log" > "$LAB_OUT/guest-sudo.log"
+date_re='/[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}'
+guest_total=$(grep -c 'COMMAND=' "$LAB_OUT/guest-sudo.log")
+guest_dated=$(grep 'COMMAND=' "$LAB_OUT/guest-sudo.log" | grep -cE "$date_re")
+dest_total=$(wc -l < "$LAB_OUT/destination-btrfs.log")
+dest_dated=$(grep -cE "$date_re" "$LAB_OUT/destination-btrfs.log")
+ssh_total=$(wc -l < "$LAB_OUT/ssh-sessions.log")
+summary="$dates_now dates in backup: $ssh_total SSH sessions, $guest_total sudo on Timeshift machine, $dest_total btrfs on backup host"
+uuid_skipped=$(grep -c 'UUID check skipped' "$(out counted-sync)")
+if [ "$rc" = 0 ] && [ "$guest_dated" = 0 ] && [ "$dest_dated" = 0 ] && [ "$guest_total" -le 15 ] \
+    && [ "$dest_total" -le 15 ] && [ "$ssh_total" -le 1 ] && [ "$uuid_skipped" = 0 ]; then
+    ok "sync with nothing to do reads each root once, no per-date command ($summary)"
+else
+    bad "per-date or excess reads (rc=$rc, dated: $guest_dated guest / $dest_dated backup host; UUID check skipped: $uuid_skipped; $summary)"
+fi
+
+# 6c. list-snapshots: one SSH session for Timeshift, snapshots and cache -------
+#     Three complete tables, no sudo Btrfs usage/show fallback (findmnt names the
+#     filesystem of the cache subvolume, where df prints "-"), and no per-date read.
+before=$(wc -l < "$guest_log" 2>/dev/null || echo 0)
+: > "$LAB_OUT/destination-btrfs.log"; : > "$LAB_OUT/ssh-sessions.log"
+PATH="$LAB_RUN/bin:$PATH" lab_app list-snapshots --config "$LAB_CFG/counted.toml" > "$(out counted-list)" 2>&1; rc=$?
+tail -n +"$((before + 1))" "$guest_log" > "$LAB_OUT/guest-sudo-list.log"
+guest_total=$(grep -c 'COMMAND=' "$LAB_OUT/guest-sudo-list.log")
+guest_dated=$(grep 'COMMAND=' "$LAB_OUT/guest-sudo-list.log" | grep -cE "$date_re")
+fallback=$(grep 'COMMAND=' "$LAB_OUT/guest-sudo-list.log" | grep -cE 'filesystem (usage|show)')
+dest_fallback=$(grep -cE 'filesystem (usage|show)' "$LAB_OUT/destination-btrfs.log")
+ssh_total=$(wc -l < "$LAB_OUT/ssh-sessions.log")
+status_ok=$(grep -c '^Status   : OK' "$(out counted-list)")
+summary="$ssh_total SSH sessions, $guest_total sudo on Timeshift machine, $(wc -l < "$LAB_OUT/destination-btrfs.log") btrfs on backup host"
+if [ "$rc" = 0 ] && [ "$ssh_total" = 1 ] && [ "$guest_dated" = 0 ] && [ "$fallback" = 0 ] \
+    && [ "$dest_fallback" = 0 ] && [ "$status_ok" = 3 ] && grep -q 'type and mountpoint from findmnt' "$(out counted-list)"; then
+    ok "list-snapshots reads the Timeshift machine in one session, three tables OK ($summary)"
+else
+    bad "list-snapshots reads (rc=$rc, OK tables $status_ok, dated $guest_dated, usage/show $fallback guest / $dest_fallback backup host; $summary)"
+fi
+
+# 6d. A failed notification is never a silent success -----------------------
+#     MQTT pointed at a closed local port: a dry-run prune itself succeeds, the run
+#     ends "completed with warnings" (exit 4) and names the failed channel.
+{ cat "$LAB_CFG/counted.toml"; printf '\n[mqtt]\nenabled = true\nhost = "127.0.0.1"\nport = 9\n'; } > "$LAB_CFG/notify.toml"
+lab_app prune --config "$LAB_CFG/notify.toml" --dry-run > "$(out notify-warning)" 2>&1; rc=$?
+if [ "$rc" = 4 ] && grep -q 'COMPLETED WITH WARNINGS' "$(out notify-warning)" \
+    && grep -q 'MQTT notification failed' "$(out notify-warning)"; then
+    ok "failed MQTT notification: exit 4, completed with warnings, channel named"
+else
+    bad "failed MQTT notification not reported (rc=$rc)"
+fi
+
 # 7. Source clock skew: a later-named snapshot must not hide a new one --------
 create H "clock-ahead" "+45d" >/dev/null
 lab_app sync --config "$LAB_CFG/ssh.toml" --run > "$(out skew-0)" 2>&1 || bad "sync of clock-ahead snapshot"

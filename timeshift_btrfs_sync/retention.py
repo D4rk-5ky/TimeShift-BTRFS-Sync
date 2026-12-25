@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import calendar
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Iterable
 from .monitor import cleanup_progress, report_phase
-from . import inventory, timeshift
+from . import inventory, run_status, timeshift
 from .btrfs_ops import BtrfsOps
 from .cache_ops import cache_parent_path
 from .paths import is_under, is_same_or_under
@@ -37,6 +39,9 @@ class PrunePlan:
     keep: set[str] = field(default_factory=set)
     delete: set[str] = field(default_factory=set)
     reasons: dict[str, list[str]] = field(default_factory=dict)
+    # Tracked dates (state.json "tracked_dates": in the cache and/or backup but
+    # not a proven pair) outside the rules; deleted from both places.
+    delete_tracked: set[str] = field(default_factory=set)
 
     def add_keep(self, snapshot: str, reason: str) -> None:
         """Mark a snapshot as kept and remember the human reason."""
@@ -74,11 +79,13 @@ class PruneResult:
     redundant_cache_candidates: int = 0
     redundant_cache_completed: int = 0
     redundant_cache_blocked: int = 0
+    redundant_cache_blocked_items: list[str] = field(default_factory=list)
     redundant_cache_cleanup_enabled: bool = False
     redundant_cache_skip_reason: str = ""
     redundant_destination_candidates: int = 0
     redundant_destination_completed: int = 0
     redundant_destination_blocked: int = 0
+    redundant_destination_blocked_items: list[str] = field(default_factory=list)
     redundant_destination_cleanup_enabled: bool = False
     redundant_destination_skip_reason: str = ""
 
@@ -217,6 +224,9 @@ def _delete_reason_for_snapshot(
     snapshot_state = snapshots.get(name, {})
     tags = snapshot_state.get("tags", []) or []
     tag_text = tags_text(snapshot_state.get('tags', []))
+    if snapshot_state.get("tags_source") == "unknown":
+        return ("no tags: not listed by Timeshift and only a send-cache copy (no info.json), so no tag rule keeps it; "
+                f"held {_tracked_places(snapshot_state)}")
 
     if name in app_created_ondemand:
         return (
@@ -232,7 +242,10 @@ def _delete_reason_for_snapshot(
         if tag == "O" or count <= 0:
             continue
         if tag in tags:
-            matched_rules.append(f"tag {tag} keeps newest {count}")
+            if tag in _LEVEL_UNITS and config.retention.timeshift_age_rule:
+                matched_rules.append(f"tag {tag} keeps newest {count} and any younger than {count} {_LEVEL_UNITS[tag]}")
+            else:
+                matched_rules.append(f"tag {tag} keeps newest {count}")
 
     if matched_rules:
         return f"outside active Timeshift tag retention ({'; '.join(matched_rules)}); tags={tag_text}"
@@ -472,12 +485,14 @@ def _delete_source_timeshift_snapshot_for_prune(
         return False
 
     try:
-        timeshift.delete_source_manual_snapshot(
+        outcome = timeshift.delete_source_manual_snapshot(
             source,
             snapshot_root=config.source.snapshot_root,
             sudo=config.source.sudo,
             timeshift_command=config.source.timeshift_command,
             snapshot_name=snapshot_name,
+            btrfs_command=config.source.btrfs_command,
+            subvolume_count=len(config.source.subvolumes),
         )
     except RuntimeError as exc:
         print(f"  warning: Timeshift source deletion failed; keeping state for retry: {exc}")
@@ -485,7 +500,36 @@ def _delete_source_timeshift_snapshot_for_prune(
 
     source_timeshift_index.pop(snapshot_name, None)
     print(f"  source Timeshift: confirmed gone via timeshift --delete --snapshot {snapshot_name}")
+    _report_timeshift_qgroup_workaround(snapshot_name, outcome)
     return True
+
+
+def _report_timeshift_qgroup_workaround(snapshot_name: str, outcome) -> None:
+    """Classify a delete that needed the Timeshift qgroup workaround.
+
+    Quotas off: the qgroup step had nothing to do, so the delete is clean and
+    only noted. Quotas on (or unreadable): the snapshot is deleted, but the
+    qgroup may stay as a stale accounting entry, so one warning is held back.
+    """
+
+    failed = list(getattr(outcome, "failed_qgroups", []) or [])
+    if not failed:
+        return
+    qgroups = ", ".join(failed)
+    attempts = getattr(outcome, "attempts", len(failed) + 1)
+    quotas = getattr(outcome, "quotas", "unknown") or "unknown"
+    if quotas == "off":
+        print(f"  source Timeshift: Timeshift qgroup bug worked around ({attempts} attempts; "
+              f"quotas are off, so qgroup {qgroups} needed no cleanup)")
+        return
+    state = "enabled" if quotas == "on" else "in an unknown state (btrfs qgroup show could not be read)"
+    print(f"  source Timeshift: Timeshift qgroup bug worked around ({attempts} attempts); quotas are {state}")
+    run_status.held_back(
+        f"Timeshift could not destroy qgroup {qgroups} while deleting {snapshot_name}; the snapshot was deleted. "
+        f"Quotas are {state} on the source: if the qgroup stays, run `sudo btrfs qgroup clear-stale /` there "
+        "(Linux 6.10 and newer remove it automatically)",
+        key=f"timeshift-qgroup:{snapshot_name}",
+    )
 
 
 def _destination_snapshot_is_proven_complete(
@@ -508,20 +552,36 @@ def _destination_snapshot_is_proven_complete(
 def _source_app_retention_delete_names(
     config: AppConfig,
     source_timeshift_index: dict[str, SnapshotMeta],
+    *,
+    state: dict | None = None,
 ) -> set[str]:
-    """Return current app-created source O snapshots outside the same retention rules."""
+    """Return the app's own Timeshift snapshots beyond ``manual_snapshot.retention_count``.
+
+    The Timeshift snapshot folder is Timeshift's, except for the on-demand
+    snapshots this app created (tag O plus the marker in the comment). Those
+    are retired by count alone: the newest ``retention_count`` stay, every
+    older one is a candidate. Tags (H/D/W/M/B) do not matter here, and the
+    backup's retention rules do not either: the backup and send-cache copies
+    follow the retention rules on their own.
+
+    A tracked date (in the cache or backup but not a proven pair) and a date
+    in ``retention.protected_snapshots`` are never candidates. A candidate is
+    still deleted only after its backup is proven complete (see
+    ``_authorized_source_timeshift_delete_names``).
+    """
 
     if not config.manual_snapshot.cleanup_enabled:
         return set()
-    source_plan = build_prune_plan(config, source_snapshot_state(source_timeshift_index.values()))
-    return {
+    marker = config.manual_snapshot.marker
+    app_names = sorted(
         name
-        for name in source_plan.delete
-        if name in source_timeshift_index
-        and _is_current_source_app_created_ondemand(
-            source_timeshift_index[name], config.manual_snapshot.marker
-        )
-    }
+        for name, snapshot in source_timeshift_index.items()
+        if _is_current_source_app_created_ondemand(snapshot, marker)
+    )
+    count = config.manual_snapshot.retention_count
+    kept = set(app_names[-count:]) if count > 0 else set()
+    excluded = set((state or {}).get("tracked_dates", {})) | set(config.retention.protected_snapshots)
+    return {name for name in app_names if name not in kept and name not in excluded}
 
 
 def _authorized_source_timeshift_delete_names(
@@ -567,8 +627,137 @@ def _authorized_source_timeshift_delete_names(
     return authorized, retained_window_proven
 
 
-def build_prune_plan(config: AppConfig, state: dict, *, common_parent_name: str | None = None) -> PrunePlan:
+_LEVEL_UNITS = {"H": "hours", "D": "days", "W": "weeks", "M": "months"}
+
+
+def _snapshot_time(name: str) -> datetime | None:
+    try:
+        return datetime.strptime(name, "%Y-%m-%d_%H-%M-%S")
+    except ValueError:
+        return None
+
+
+def _minus_units(moment: datetime, count: int, unit: str) -> datetime:
+    """``moment`` minus ``count`` hours/days/weeks/months (months clamp the day, like GLib)."""
+
+    if unit == "hours":
+        return moment - timedelta(hours=count)
+    if unit == "days":
+        return moment - timedelta(days=count)
+    if unit == "weeks":
+        return moment - timedelta(weeks=count)
+    month_index = moment.year * 12 + (moment.month - 1) - count
+    year, month = divmod(month_index, 12)
+    month += 1
+    last_day = calendar.monthrange(year, month)[1]
+    return moment.replace(year=year, month=month, day=min(moment.day, last_day))
+
+
+def _retention_now(names: list[str], now: datetime | None) -> datetime:
+    """Age reference: the current time, or the newest snapshot when its name is later (source clock ahead)."""
+
+    reference = now or datetime.now()
+    times = [moment for moment in (_snapshot_time(name) for name in names) if moment is not None]
+    return max([reference, *times])
+
+
+def timeshift_level_survivors(
+    names: list[str], count: int, unit: str, *, now: datetime, commented: set[str],
+) -> set[str]:
+    """Which snapshots keep one H/D/W/M tag under Timeshift's own rule.
+
+    Mirrors Timeshift's ``SnapshotRepo.auto_remove``: while more than ``count``
+    snapshots carry the tag, the oldest ones older than ``count`` units lose
+    it, one at a time; a snapshot with a comment never loses it (it still
+    counts). Same in every Timeshift release from 24.01.1 to 26.11.2.
+    """
+
+    ordered = sorted(names)
+    kept = set(ordered)
+    remaining = len(ordered)
+    if remaining <= count:
+        return kept
+    limit = _minus_units(now, count, unit)
+    for name in ordered:
+        if name in commented:
+            continue
+        moment = _snapshot_time(name)
+        if moment is not None and moment < limit and remaining > count:
+            kept.discard(name)
+            remaining -= 1
+    return kept
+
+
+def retention_records(state: dict) -> dict[str, dict]:
+    """Every date retention decides about: tracked dates plus proven pairs (pairs win)."""
+
+    return {**state.get("tracked_dates", {}), **state.get("snapshots", {})}
+
+
+def is_autosnap_apt(record: dict, marker: str) -> bool:
+    """True when the saved Timeshift comment shows timeshift-autosnap-apt made the snapshot."""
+
+    return bool(marker) and marker in str(record.get("comment") or "")
+
+
+def autosnap_apt_removed(config: AppConfig, records: dict[str, dict], timeshift_names: set[str] | None) -> set[str]:
+    """Dates timeshift-autosnap-apt made that Timeshift no longer lists.
+
+    Empty unless ``retention.follow_autosnap_apt`` is on and Timeshift's list
+    was read in this run (``timeshift_names`` is not None) and lists at least
+    one snapshot: an empty or unread list proves nothing about what was removed.
+    """
+
+    if not config.retention.follow_autosnap_apt or not timeshift_names:
+        return set()
+    marker = config.retention.autosnap_apt_marker
+    return {name for name, record in records.items() if name not in timeshift_names and is_autosnap_apt(record, marker)}
+
+
+def removed_ondemand(
+    config: AppConfig,
+    state: dict,
+    timeshift_names: set[str] | None,
+) -> set[str]:
+    """Your own on-demand snapshots you deleted in Timeshift that ``state.json`` still records.
+
+    A date qualifies only when ``retention.follow_removed_ondemand`` is on and
+    it is recorded in ``state.json`` (a proven pair or a tracked date), tagged
+    O, not made by this app (``manual_snapshot.marker``) or by
+    timeshift-autosnap-apt (``retention.autosnap_apt_marker``), and absent from
+    a Timeshift list that was read and is non-empty. Its copies are then
+    deleted wherever they are: send cache, backup or both. That includes a
+    date only the backup still holds, so its last copy is removed too.
+    """
+
+    if not config.retention.follow_removed_ondemand or not timeshift_names:
+        return set()
+    app_marker = config.manual_snapshot.marker.lower().strip()
+    apt_marker = config.retention.autosnap_apt_marker
+    selected = set()
+    for name, record in retention_records(state).items():
+        if name in timeshift_names or "O" not in record.get("tags", []):
+            continue
+        if _is_app_created_ondemand(record, app_marker) or is_autosnap_apt(record, apt_marker):
+            continue
+        selected.add(name)
+    return selected
+
+
+def build_prune_plan(
+    config: AppConfig,
+    state: dict,
+    *,
+    common_parent_name: str | None = None,
+    now: datetime | None = None,
+    timeshift_names: set[str] | None = None,
+) -> PrunePlan:
     """Build retention plan from state without deleting anything.
+
+    Retention covers every date the app holds: proven pairs ("snapshots") and
+    tracked dates that exist only in the cache and/or backup or could not be
+    proven ("tracked_dates"). Tracked dates are kept or deleted by the same
+    rules; they never count as the newest synced snapshot or a common parent.
 
     On-demand cleanup is intentionally split into two independent decisions:
 
@@ -578,29 +767,48 @@ def build_prune_plan(config: AppConfig, state: dict, *, common_parent_name: str 
 
     This prevents normal manual Timeshift snapshots from being deleted merely
     because the app also has its own on-demand snapshot retention rule.
+
+    With ``retention.follow_autosnap_apt`` and ``timeshift_names`` (the dates
+    Timeshift lists now), a timeshift-autosnap-apt date that Timeshift no
+    longer lists is deleted whatever its tags: autosnap-apt retired it. Only
+    ``protected_snapshots``, the newest synced snapshot and the latest common
+    parent still keep it.
+
+    With ``retention.follow_removed_ondemand``, your own on-demand snapshot
+    that Timeshift no longer lists is deleted the same way, from the send cache
+    and the backup wherever its copies are (see ``removed_ondemand``).
     """
 
     snapshots = state.get("snapshots", {})
-    names = sorted(snapshots.keys())
+    records = retention_records(state)
+    names = sorted(records)
+    proven = sorted(snapshots)
     plan = PrunePlan()
     if not names:
         return plan
 
     marker = config.manual_snapshot.marker.lower().strip()
     app_created_ondemand = {
-        name for name in names if _is_app_created_ondemand(snapshots[name], marker)
+        name for name in names if _is_app_created_ondemand(records[name], marker)
     }
     normal_ondemand = {
         name
         for name in names
-        if "O" in snapshots[name].get("tags", []) and name not in app_created_ondemand
+        if "O" in records[name].get("tags", []) and name not in app_created_ondemand
     }
 
     for name in config.retention.protected_snapshots:
-        if name in snapshots:
+        if name in records:
             plan.add_keep(name, "protected")
-    if config.retention.keep_latest:
-        plan.add_keep(names[-1], "newest synced snapshot")
+    # A backup copy whose tags cannot be read is never deleted for lack of
+    # information. (A cache-only date that Timeshift no longer lists has no
+    # tag source at all, so no tag rule keeps it.)
+    for name in names:
+        record = records[name]
+        if record.get("tags_source") == "unknown" and record.get("in_backup"):
+            plan.add_keep(name, "tags unknown: backup info.json unreadable; kept until checked")
+    if config.retention.keep_latest and proven:
+        plan.add_keep(proven[-1], "newest synced snapshot")
 
     # App-created on-demand retention. This only affects snapshots with the
     # configured marker in the saved Timeshift comment.
@@ -625,32 +833,72 @@ def build_prune_plan(config: AppConfig, state: dict, *, common_parent_name: str 
 
     # Non-O Timeshift tag retention. Tag O is handled separately above so the
     # two on-demand cleanup switches stay independent.
+    reference = _retention_now(names, now)
+    commented = {
+        name for name in names
+        if config.retention.keep_commented
+        and str(records[name].get("comment") or "").strip()
+        and name not in app_created_ondemand
+    }
     for tag, count in config.retention.counts_by_tag().items():
-        if tag == "O" or count <= 0:
+        if tag == "O":
             continue
-        tagged = [name for name in names if tag in snapshots[name].get("tags", [])]
-        tagged.sort(reverse=True)
-        for name in tagged[:count]:
-            plan.add_keep(name, f"tag {tag} retention count {count}")
+        tagged = sorted(name for name in names if tag in records[name].get("tags", []))
+        if tag in _LEVEL_UNITS and config.retention.timeshift_age_rule:
+            unit = _LEVEL_UNITS[tag]
+            survivors = timeshift_level_survivors(tagged, max(count, 0), unit, now=reference, commented=commented)
+            by_rule = timeshift_level_survivors(tagged, max(count, 0), unit, now=reference, commented=set())
+            for name in sorted(survivors):
+                why = (f"newest {count} or younger than {count} {unit}" if name in by_rule
+                       else "has a comment (Timeshift never drops its tags)")
+                plan.add_keep(name, f"tag {tag}: {why}")
+            continue
+        if count > 0:
+            for name in sorted(tagged, reverse=True)[:count]:
+                plan.add_keep(name, f"tag {tag} retention count {count}")
+        if tag != "B":
+            for name in tagged:
+                if name in commented:
+                    plan.add_keep(name, f"tag {tag}: has a comment (Timeshift never drops its tags)")
 
-    if config.retention.keep_latest_common_parent:
+    if config.retention.keep_latest_common_parent and proven:
         # Metadata-only selection uses the newest name as a provisional seed.
         # Actual pruning supplies the newest live UUID-confirmed complete pair.
-        plan.add_keep(common_parent_name or names[-1], "latest common parent safety")
+        plan.add_keep(common_parent_name or proven[-1], "latest common parent safety")
+
+    # timeshift-autosnap-apt removed these from Timeshift (its own maxSnapshots);
+    # follow it in the backup and the send cache unless a safety keep applies.
+    safety = set(config.retention.protected_snapshots)
+    if config.retention.keep_latest and proven:
+        safety.add(proven[-1])
+    if config.retention.keep_latest_common_parent and proven:
+        safety.add(common_parent_name or proven[-1])
+    followed = {name: "timeshift-autosnap-apt removed it from Timeshift (retention.follow_autosnap_apt)"
+                for name in autosnap_apt_removed(config, records, timeshift_names)}
+    for name in removed_ondemand(config, state, timeshift_names):
+        followed[name] = "on-demand snapshot removed from Timeshift (retention.follow_removed_ondemand)"
+    for name in sorted(followed):
+        if name in safety:
+            continue
+        plan.keep.discard(name)
+        plan.reasons[name] = []
+        plan.add_delete(name, followed[name])
 
     for name in names:
-        if name not in plan.keep:
+        if name not in plan.keep and name not in plan.delete:
             plan.add_delete(
                 name,
                 _delete_reason_for_snapshot(
                     config,
-                    snapshots,
+                    records,
                     name,
                     app_created_ondemand=app_created_ondemand,
                     normal_ondemand=normal_ondemand,
                 ),
             )
     plan.delete -= plan.keep
+    plan.delete_tracked = {name for name in plan.delete if name not in snapshots}
+    plan.delete -= plan.delete_tracked
     return plan
 
 
@@ -691,8 +939,15 @@ def _delete_prune_item(
     *,
     source_cache_index: inventory.BtrfsIndex | None = None,
     cleanup_result: PruneResult | None = None,
+    source_timeshift_delete_candidates: set[str] | None = None,
 ) -> bool:
-    """Execute one prune item and remove state only after every required side is gone."""
+    """Execute one prune item and remove state only after every required side is gone.
+
+    The backup and send-cache copies follow the retention rules. The app's own
+    Timeshift original goes too only when it is beyond the app-snapshot count
+    (``source_timeshift_delete_candidates``); within the count it stays in
+    Timeshift and only the backup/cache copies are removed.
+    """
 
     snapshot_state = state.get("snapshots", {}).get(name, {})
     delete_source_timeshift = (
@@ -705,9 +960,17 @@ def _delete_prune_item(
         and config.source.cache_root
     )
 
+    timeshift_kept_by_count = False
     if delete_source_timeshift and source_timeshift_index is not None:
         current = source_timeshift_index.get(name)
-        if current is not None and name not in source_timeshift_delete_allowed:
+        if (
+            current is not None
+            and source_timeshift_delete_candidates is not None
+            and name not in source_timeshift_delete_candidates
+        ):
+            delete_source_timeshift = False
+            timeshift_kept_by_count = True
+        elif current is not None and name not in source_timeshift_delete_allowed:
             print()
             print("RETENTION DELETE")
             print(f"  snapshot: {name}")
@@ -721,6 +984,9 @@ def _delete_prune_item(
     print(f"  tags:     {tags_text(snapshot_state.get('tags', []))}")
     for reason in _delete_reasons(plan, name):
         print(f"  why:      {reason}")
+    if timeshift_kept_by_count:
+        print(f"  Timeshift: original kept (among the newest manual_snapshot.retention_count="
+              f"{config.manual_snapshot.retention_count} app snapshots)")
 
     workflow = plan_prune_snapshot(
         name,
@@ -804,6 +1070,7 @@ def print_prune_plan(config: AppConfig, plan: PrunePlan, state: dict, *, dry_run
     """Write an easy-to-read retention summary to terminal and .succes."""
 
     snapshots = state.get("snapshots", {})
+    tracked = state.get("tracked_dates", {})
     mode_text = "dry-run plan" if dry_run else "real deletion plan"
     lines = [
         "",
@@ -811,11 +1078,12 @@ def print_prune_plan(config: AppConfig, plan: PrunePlan, state: dict, *, dry_run
         "=================",
         f"  mode:              {mode_text}",
         f"  snapshots in state:{len(snapshots):>5}",
+        f"  tracked dates:     {len(tracked):>5}  (in cache/backup, not a proven pair)",
         f"  kept by rules:     {len(plan.keep):>5}",
-        f"  delete candidates: {len(plan.delete):>5}",
+        f"  delete candidates: {len(plan.delete) + len(plan.delete_tracked):>5}",
     ]
 
-    if not plan.delete:
+    if not plan.delete and not plan.delete_tracked:
         lines += ["  deletion:          none", ""]
         emit_success_summary("\n".join(lines))
         return
@@ -850,8 +1118,121 @@ def print_prune_plan(config: AppConfig, plan: PrunePlan, state: dict, *, dry_run
             )
         for reason in _delete_reasons(plan, name):
             lines.append(f"      why: {reason}")
+    for name in sorted(plan.delete_tracked):
+        record = tracked.get(name, {})
+        action = "WOULD DELETE" if dry_run else "DELETE"
+        lines.append(f"  [{action}] {name}  tags={tags_text(record.get('tags', []))}  (tracked date; tags from {record.get('tags_source', 'unknown')})")
+        if record.get("in_backup"):
+            lines.append(f"      backup date: {config.destination.target_root / 'snapshots' / name}")
+        if record.get("in_cache") and config.source.cache_root:
+            lines.append(f"      send-cache date: {cache_parent_path(config.source.cache_root, name)}")
+        lines.append(f"      not a proven pair: {record.get('reason', '')}")
+        for reason in _delete_reasons(plan, name):
+            lines.append(f"      why: {reason}")
     lines.append("")
     emit_success_summary("\n".join(lines))
+
+
+def _tracked_places(record: dict) -> str:
+    places = [label for label, present in (("in the backup", record.get("in_backup")), ("in the send cache", record.get("in_cache"))) if present]
+    return " and ".join(places) or "nowhere"
+
+
+def _delete_tracked_date(
+    config: AppConfig, state: dict, source_runner: SourceRunner | None, name: str,
+) -> bool:
+    """Delete one tracked date from the backup and the send cache; drop it from state only when both are gone.
+
+    The backup copy goes first (same checks as paired retention: only the
+    configured payloads and info.json, nothing unknown), then the cache copy
+    (below cache_root, never below snapshot_root). Timeshift originals are
+    never touched here.
+    """
+
+    tracked = state.setdefault("tracked_dates", {})
+    record = tracked.get(name)
+    if record is None:
+        return True
+    print()
+    print("RETENTION DELETE (tracked date)")
+    print(f"  snapshot: {name}")
+    print(f"  tags:     {tags_text(record.get('tags', []))} (from {record.get('tags_source')})")
+    print(f"  held:     {_tracked_places(record)}")
+    if record.get("in_backup"):
+        print("\nRetention Delete Destination")
+        if not _delete_destination_snapshot_for_prune(config, name):
+            return False
+        record["in_backup"] = False
+    if record.get("in_cache"):
+        print("\nRetention Delete Source send-cache")
+        if not config.source.cache_root or source_runner is None:
+            print("  warning: the send cache cannot be reached; keeping the tracked date for retry")
+            return False
+        ops = BtrfsOps(CommandEndpoint.for_source(source_runner), config.source.sudo, config.source.btrfs_command)
+        parent = cache_parent_path(config.source.cache_root, name)
+        result = delete_subvolume_tree(ops, parent, protected_roots=[config.source.snapshot_root], refuse_unknown_entries=True)
+        if not result.success:
+            print("  warning: source send-cache cleanup incomplete; keeping the tracked date for retry")
+            for error in result.errors:
+                print(f"    {error}")
+            for path in result.remaining:
+                print(f"    remaining: {path}")
+            return False
+        print(f"  source send-cache: confirmed gone {parent}")
+        record["in_cache"] = False
+    tracked.pop(name, None)
+    if not tracked:
+        state.pop("tracked_dates", None)
+    # The date is gone from both places, so a warning raised for it earlier in
+    # this run ("now tracked for retention", "tags cannot be read") is settled.
+    run_status.resolve(f"state-date:{name}")
+    run_status.resolve(f"unknown-tags:{name}")
+    print("\nState\n  tracked date removed; gone from the backup and the send cache")
+    return True
+
+
+def _report_autosnap_apt_follow(config: AppConfig, state: dict, timeshift_names: set[str] | None) -> None:
+    """Say when ``follow_autosnap_apt`` cannot be applied in this prune; never skip it silently."""
+
+    if not config.retention.follow_autosnap_apt:
+        return
+    marker = config.retention.autosnap_apt_marker
+    held = sorted(name for name, record in retention_records(state).items() if is_autosnap_apt(record, marker))
+    if not held:
+        return
+    if timeshift_names is None:
+        reason = "Timeshift's snapshot list was not read in this prune"
+    elif not timeshift_names:
+        reason = "Timeshift lists no snapshots, which proves nothing about what autosnap-apt removed"
+    else:
+        return
+    run_status.held_back(
+        f"retention: follow_autosnap_apt not applied to {len(held)} autosnap-apt date(s): {reason}; "
+        "they follow the ordinary retention rules in this run"
+    )
+
+
+def _report_removed_ondemand_follow(config: AppConfig, state: dict, timeshift_names: set[str] | None) -> None:
+    """Say when ``follow_removed_ondemand`` cannot be applied in this prune; never skip it silently."""
+
+    if not config.retention.follow_removed_ondemand or timeshift_names:
+        return
+    app_marker = config.manual_snapshot.marker.lower().strip()
+    apt_marker = config.retention.autosnap_apt_marker
+    own = [
+        name for name, record in retention_records(state).items()
+        if "O" in record.get("tags", [])
+        and not _is_app_created_ondemand(record, app_marker)
+        and not is_autosnap_apt(record, apt_marker)
+    ]
+    if not own:
+        return
+    reason = ("Timeshift's snapshot list was not read in this prune" if timeshift_names is None
+              else "Timeshift lists no snapshots, which proves nothing about what was removed")
+    run_status.held_back(
+        f"retention: follow_removed_ondemand not applied to {len(own)} on-demand date(s): {reason}; "
+        "they follow the ordinary retention rules in this run"
+    )
 
 
 def _confirmed_prune_parent(config: AppConfig, state: dict) -> str:
@@ -911,9 +1292,9 @@ def forecast_cleanup(config, state, source_by_name, cache_index, destination_ind
             meta = source_by_name.get(name)
             if meta is not None:
                 snapshots.setdefault(name, {}).update(tags=list(meta.tags), comment=meta.comment)
-        plan = prune_plan if prune_plan is not None else build_prune_plan(config, projected)
+        plan = prune_plan if prune_plan is not None else build_prune_plan(config, projected, timeshift_names=set(source_by_name))
         progress.plan("paired", plan.delete, estimated=True)
-        source_only = _source_app_retention_delete_names(config, source_by_name) - set(snapshots)
+        source_only = _source_app_retention_delete_names(config, source_by_name, state=projected) - plan.delete
         progress.plan("source", source_only, estimated=True)
         for name in plan.delete:
             snapshots.pop(name, None)
@@ -956,10 +1337,13 @@ def prune(
         context = prepare_reconciliation(config, state, dry_run=dry_run)
         source_timeshift_index = context.source_by_name
 
-    plan = build_prune_plan(config, state)
+    timeshift_names = set(source_timeshift_index) if source_timeshift_index is not None else None
+    _report_autosnap_apt_follow(config, state, timeshift_names)
+    _report_removed_ondemand_follow(config, state, timeshift_names)
+    plan = build_prune_plan(config, state, timeshift_names=timeshift_names)
     if plan.delete and config.retention.keep_latest_common_parent:
         common_parent_name = _confirmed_prune_parent(config, state)
-        plan = build_prune_plan(config, state, common_parent_name=common_parent_name)
+        plan = build_prune_plan(config, state, common_parent_name=common_parent_name, timeshift_names=timeshift_names)
     state_names_before_prune = set(state.get("snapshots", {}))
 
     source_runner: SourceRunner | None = None
@@ -980,7 +1364,7 @@ def prune(
             print()
             print("Refreshing current source Timeshift metadata for app-snapshot retention...")
             source_timeshift_index = _load_source_timeshift_index(config, source_runner)
-        source_delete_candidates = _source_app_retention_delete_names(config, source_timeshift_index)
+        source_delete_candidates = _source_app_retention_delete_names(config, source_timeshift_index, state=state)
 
         if source_delete_candidates:
             destination_index = inventory.build_local_btrfs_index(
@@ -998,18 +1382,28 @@ def prune(
             )
 
     print_prune_plan(config, plan, state, dry_run=dry_run)
+    for name, record in sorted(state.get("tracked_dates", {}).items()):
+        if record.get("tags_source") == "unknown" and record.get("in_backup"):
+            run_status.held_back(
+                f"retention: backup date {name} is kept because its info.json tags cannot be read; check it",
+                key=f"unknown-tags:{name}",
+            )
 
     if source_delete_candidates:
-        legacy_source_only_candidates = {
-            name for name in source_delete_candidates if name not in state_names_before_prune
-        }
-        legacy_candidates = sorted(legacy_source_only_candidates)
+        # Candidates the backup plan does not delete lose only their Timeshift
+        # original: their backup/cache copies stay while retention keeps them,
+        # and legacy source leftovers have no backup entry at all.
+        legacy_source_only_candidates = source_delete_candidates - plan.delete
+        legacy_candidates = sorted(name for name in legacy_source_only_candidates if name not in state_names_before_prune)
         print("SOURCE TIMESHIFT APP-SNAPSHOT RETENTION")
         print("=======================================")
         print(f"  current app-created O snapshots: {sum(1 for s in (source_timeshift_index or {}).values() if _is_current_source_app_created_ondemand(s, config.manual_snapshot.marker))}")
         print(f"  configured retention_count:      {config.manual_snapshot.retention_count}")
         print(f"  source delete candidates:        {len(source_delete_candidates)}")
         print(f"  safely authorized now:           {len(source_delete_allowed)}")
+        kept_in_backup = len(legacy_source_only_candidates) - len(legacy_candidates)
+        if kept_in_backup:
+            print(f"  Timeshift only (backup keeps):   {kept_in_backup}")
         if legacy_candidates:
             print(f"  legacy source-only candidates:   {len(legacy_candidates)}")
             print(f"  newest retained backup window:   {'proven' if retained_window_proven else 'NOT PROVEN'}")
@@ -1024,7 +1418,7 @@ def prune(
             forecast_cleanup(config, state, context.source_by_name,
                              context.source_inventory.cache_index, context.destination_index,
                              [], prune_plan=plan)
-        progress.plan("paired", plan.delete)
+        progress.plan("paired", plan.delete | plan.delete_tracked)
         progress.plan("source", legacy_source_only_candidates)
         if context is None or not successful_sync or not (config.source.delete_redundant_snapshots and config.source.cleanup_superseded_cache and config.source.cache_root):
             progress.plan("cache", [])
@@ -1057,13 +1451,14 @@ def prune(
         if logger:
             logger.success_text(side_summary + "\n")
         return cleanup_result
-    if (plan.delete or source_delete_candidates) and not yes_delete:
+    if (plan.delete or plan.delete_tracked or source_delete_candidates) and not yes_delete:
         raise RuntimeError("Refusing to delete without --yes-delete")
 
     needs_cache_cleanup = bool(
         plan.delete and config.source.cleanup_superseded_cache and config.source.cache_root
     )
-    if source_runner is None and needs_cache_cleanup:
+    needs_tracked_cache = any(state.get("tracked_dates", {}).get(name, {}).get("in_cache") for name in plan.delete_tracked)
+    if source_runner is None and (needs_cache_cleanup or needs_tracked_cache):
         source_runner = SourceRunner.from_config(config)
 
     source_cache_index = (
@@ -1082,6 +1477,7 @@ def prune(
         print(f"Source send-cache index: {len(source_cache_index.by_path)} indexed subvolume(s) below {source_cache_index.root}")
 
     deleted = 0
+    not_deleted: list[str] = []
     for name in sorted(plan.delete):
         if progress:
             progress.current("paired", name)
@@ -1095,42 +1491,70 @@ def prune(
             name,
             source_cache_index=source_cache_index,
             cleanup_result=cleanup_result,
+            source_timeshift_delete_candidates=source_delete_candidates,
         )
         if progress:
             progress.complete("paired", name, confirmed)
         if confirmed:
             deleted += 1
+        else:
+            not_deleted.append(name)
+
+    # Tracked dates (in the cache and/or backup, not proven pairs) outside the
+    # rules: removed from both places, then from state.json.
+    for name in sorted(plan.delete_tracked):
+        if progress:
+            progress.current("paired", name)
+        confirmed = _delete_tracked_date(config, state, source_runner, name)
+        if progress:
+            progress.complete("paired", name, confirmed)
+        if confirmed:
+            deleted += 1
+        else:
+            not_deleted.append(name)
 
     # Clean source-only leftovers created by the old one-sided retention
     # behavior.  Only candidates absent from state are eligible here; tracked
     # candidates are handled transactionally with destination/cache/state above.
     legacy_deleted = 0
+    legacy_not_deleted: list[str] = []
     if source_runner is not None and source_timeshift_index is not None:
         for name in sorted(legacy_source_only_candidates):
             if progress:
                 progress.current("source", name)
+            in_backup = name in state_names_before_prune
+            label = "SOURCE TIMESHIFT APP-SNAPSHOT" if in_backup else "SOURCE TIMESHIFT LEGACY"
             if name not in source_delete_allowed:
                 if progress:
                     progress.complete("source", name, False)
                 print()
-                print(f"SOURCE TIMESHIFT LEGACY RETENTION SKIP: {name}")
-                print("  reason: newest retained app-snapshot backup window is not fully proven")
+                print(f"{label} RETENTION SKIP: {name}")
+                if in_backup:
+                    print("  reason: the backup copy is not proven complete (state plus every live backup payload)")
+                else:
+                    print("  reason: newest retained app-snapshot backup window is not fully proven")
+                legacy_not_deleted.append(name)
                 continue
             print()
-            print(f"SOURCE TIMESHIFT LEGACY RETENTION DELETE: {name}")
+            print(f"{label} RETENTION DELETE: {name}")
+            if in_backup:
+                print(f"  beyond manual_snapshot.retention_count={config.manual_snapshot.retention_count}; "
+                      "the backup and send-cache copies stay while the retention rules keep them")
             confirmed = _delete_source_timeshift_snapshot_for_prune(
                 config,
                 state,
                 source_runner,
                 source_timeshift_index,
                 name,
-                require_synced_state=False,
+                require_synced_state=in_backup,
             )
             if progress:
                 progress.complete("source", name, confirmed)
             if confirmed:
                 legacy_deleted += 1
                 cleanup_result.source_timeshift_cleanup_completed += 1
+            else:
+                legacy_not_deleted.append(name)
 
     if context is not None:
         _apply_redundant_cache_cleanup(config, state, context, cleanup_result, yes_delete=yes_delete, successful_sync=successful_sync)
@@ -1138,6 +1562,25 @@ def prune(
     save_state(config.state_file, state)
     if progress:
         progress.finish()
+    if not dry_run:
+        # Everything outside the retention rules must be gone after a real
+        # prune; whatever is not is reported, so the run cannot look green.
+        if not_deleted:
+            run_status.held_back(
+                f"retention: {len(not_deleted)} date(s) outside the retention rules were not deleted and are kept "
+                f"for retry (see RETENTION DELETE above): {', '.join(not_deleted)}"
+            )
+        if legacy_not_deleted:
+            run_status.held_back(
+                f"retention: {len(legacy_not_deleted)} app-created source Timeshift snapshot(s) outside the rules "
+                f"were not deleted: {', '.join(legacy_not_deleted)}"
+            )
+        for label, blocked in (("source send-cache", cleanup_result.redundant_cache_blocked_items),
+                               ("backup repository", cleanup_result.redundant_destination_blocked_items)):
+            if blocked:
+                run_status.held_back(
+                    f"cleanup: {len(blocked)} untracked {label} date(s) could not be removed: " + "; ".join(blocked)
+                )
     cleanup_result.destination_state_deleted = deleted
     cleanup_result.legacy_source_deleted = legacy_deleted
     cleanup_result.remaining_state = len(state.get("snapshots", {}))
@@ -1146,9 +1589,9 @@ def prune(
             "",
             "RETENTION DELETE SUMMARY",
             "========================",
-            f"  destination/state candidates: {len(plan.delete)}",
+            f"  destination/state candidates: {len(plan.delete) + len(plan.delete_tracked)}",
             f"  completed paired/state items: {deleted}",
-            f"  retry paired/state items:     {len(plan.delete) - deleted}",
+            f"  retry paired/state items:     {len(plan.delete) + len(plan.delete_tracked) - deleted}",
             f"  legacy source-only deleted:   {legacy_deleted}",
             f"  remaining in state:{len(state.get('snapshots', {})):>5}",
             "",
@@ -1172,6 +1615,7 @@ def _apply_redundant_cache_cleanup(config: AppConfig, state: dict, context, resu
     result.redundant_cache_candidates = extra.candidates
     result.redundant_cache_completed = extra.completed
     result.redundant_cache_blocked = len(extra.blocked)
+    result.redundant_cache_blocked_items = list(extra.blocked)
     result.cache_delete_candidates += extra.candidates
     result.cache_cleanup_attempted += extra.attempted
     result.cache_cleanup_completed += extra.completed
@@ -1187,5 +1631,6 @@ def _apply_redundant_destination_cleanup(config: AppConfig, state: dict, context
     result.redundant_destination_candidates = extra.candidates
     result.redundant_destination_completed = extra.completed
     result.redundant_destination_blocked = len(extra.blocked)
+    result.redundant_destination_blocked_items = list(extra.blocked)
     result.destination_cleanup_attempted += extra.attempted
     result.destination_cleanup_completed += extra.completed

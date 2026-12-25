@@ -183,7 +183,10 @@ configure_source_ssh() {
     # Restore rights documented in README ("For an unprivileged restore ...").
     echo "$SYNC_USER ALL=(root) NOPASSWD: /usr/bin/test, /usr/bin/ls, /usr/bin/base64, /usr/bin/mkdir, /usr/bin/tee, /usr/bin/chmod, /usr/bin/mv, /usr/bin/rm, /usr/bin/rmdir" \
         > "$r/etc/sudoers.d/ts-btrfs-restore"
-    chmod 440 "$r/etc/sudoers.d/ts-btrfs-source" "$r/etc/sudoers.d/ts-btrfs-restore"
+    # Lab-only: log every sudo command in the virtual system (one line each),
+    # so run_timeshift_scenarios.sh can count what the app really runs there.
+    printf 'Defaults logfile=/var/log/ts-btrfs-lab-sudo.log\nDefaults loglinelen=0\n' > "$r/etc/sudoers.d/ts-btrfs-lab-log"
+    chmod 440 "$r/etc/sudoers.d/ts-btrfs-source" "$r/etc/sudoers.d/ts-btrfs-restore" "$r/etc/sudoers.d/ts-btrfs-lab-log"
     lab_chroot visudo -c >/dev/null
 
     ssh-keygen -q -t ed25519 -N '' -C ts-btrfs-lab-source -f "$LAB_KEYS/id_source"
@@ -286,7 +289,9 @@ lab_require_commands debootstrap mkfs.btrfs btrfs losetup blkid udevadm rsync ss
 lab_mark_dir
 mkdir -p "$LAB_IMG" "$LAB_MNT" "$LAB_KEYS" "$LAB_CFG" "$LAB_LOGS" "$LAB_OUT" "$LAB_RUN"
 chmod 700 "$LAB_DIR" "$LAB_KEYS"
-rm -f "$LAB_KEYS"/id_source* "$LAB_KEYS"/backup_* "$LAB_KEYS/known_hosts" "$LAB_RUN"/* "$LAB_CFG"/* "$LAB_OUT"/* "$LAB_LOGS"/*
+# Clear the previous run's generated files, including the scenario wrapper
+# folder in run/; these folders only hold lab-generated content.
+rm -rf --one-file-system -- "${LAB_KEYS:?}"/id_source* "${LAB_KEYS:?}"/backup_* "${LAB_KEYS:?}/known_hosts" "${LAB_RUN:?}"/* "${LAB_CFG:?}"/* "${LAB_OUT:?}"/* "${LAB_LOGS:?}"/*
 : > "$LAB_STATE"
 lab_record LAB_ROOT_RECORDED "$LAB_ROOT"
 

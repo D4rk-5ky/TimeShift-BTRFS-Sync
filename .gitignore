@@ -139,8 +139,15 @@ build/
 *.egg-info/
 .eggs/
 
-# Generated binaries (build them locally with scripts/build_pyinstaller.py)
-dist/
+# Generated binaries (build them locally with scripts/build_pyinstaller.py).
+# Everything under dist/ is ignored except the folder-mode launcher
+# dist/ts-btrfs/ts-btrfs, which is tracked so it can be committed and uploaded.
+# Git cannot re-include a file inside an ignored folder, so dist/ itself is
+# not ignored; its contents are, level by level, with exceptions.
+dist/*
+!dist/ts-btrfs/
+dist/ts-btrfs/*
+!dist/ts-btrfs/ts-btrfs
 *.exe
 *.bin
 *.so

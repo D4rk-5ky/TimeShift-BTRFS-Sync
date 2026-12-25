@@ -17,6 +17,7 @@ import time
 import uuid
 
 from . import __version__
+from . import run_status
 from .mqtt import MQTTConfig, publish_messages
 
 
@@ -390,7 +391,13 @@ class LiveMonitor:
             self._wake.set()
 
     def __enter__(self):
-        """Activate only after the real sync lock has been acquired."""
+        """Activate only after the real sync lock has been acquired.
+
+        A new run starts here, before the logging wrapper, so the held-back
+        list is cleared here as well; the monitor's final result reports only
+        this run's items.
+        """
+        run_status.reset()
         self._token = _ACTIVE.set(self)
         self.event("started")
         self._start_worker()
@@ -404,6 +411,7 @@ class LiveMonitor:
         except Exception as exc:
             self._thread = None
             print(f"WARNING: live MQTT worker could not start: {exc}", file=sys.stderr)
+            run_status.held_back(f"live MQTT monitoring could not start: {exc}")
 
     def __exit__(self, exc_type, exc, tb):
         """Publish the truthful terminal result and bound final drain to one second."""
@@ -416,14 +424,19 @@ class LiveMonitor:
             if exc is None and (self._metrics.get("remaining_snapshots") or
                                 self._metrics.get("cleanup_status") in {"incomplete", "unverified"}):
                 status = "incomplete"
+            held_back = run_status.collected() if exc is None else []
+            if held_back and status == "success":
+                status = "warning"
             self.update({"status": status, "phase": "finished", "ended_at": utc_now(),
                          "failed_snapshots": int(exc is not None and bool(self._metrics.get("current_snapshot"))),
                          "error": str(exc)[-2000:] if exc is not None else "",
-                         "exit_code": 130 if isinstance(exc, KeyboardInterrupt) else getattr(exc, "returncode", 1) if exc else 0})
+                         "warnings": held_back,
+                         "exit_code": (130 if isinstance(exc, KeyboardInterrupt) else getattr(exc, "returncode", 1) if exc
+                                       else run_status.WARNING_EXIT_CODE if held_back else 0)})
             result = self.payload()
             with self._lock:
                 self._result = result
-            self.event("completed" if status == "success" else "failed", status=status)
+            self.event("completed" if status == "success" else "completed_with_warnings" if status == "warning" else "failed", status=status)
             self._finished = True
             self._wake.set()
             if self._thread:
@@ -468,6 +481,7 @@ class LiveMonitor:
             except Exception as exc:
                 if not warned and not self._cancelled.is_set():
                     print(f"WARNING: live MQTT monitoring unavailable for {self.name} ({self.identity}): {exc}", file=sys.stderr)
+                    run_status.held_back(f"live MQTT monitoring unavailable: {exc}")
                     warned = True
             if finished or self.event_only:
                 return

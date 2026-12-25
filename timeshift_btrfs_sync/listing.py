@@ -12,10 +12,11 @@ import shlex
 from .btrfs_ops import BtrfsOps
 from .config import AppConfig
 from .commands import Completed, quote_join, sudo_prefix
-from .inventory import BtrfsIndex, parse_subvolume_list, parse_subvolume_paths
+from .inventory import BtrfsIndex, apply_tree_listing, parse_subvolume_list, parse_subvolume_paths
 from .models import SubvolumeMeta, send_stream_uuid
 from .endpoint import CommandEndpoint
-from .restore import BackupDirectoryRecord, BackupRepository, _scan_snapshot_directories
+from .filesystem_identity import FilesystemIdentity, filesystem_identity_command, parse_filesystem_identity, timeshift_filesystem_uuid
+from .restore import BackupDirectoryRecord, BackupRepository, _scan_snapshot_directories, parse_snapshot_scan, snapshot_scan_script
 from .source import SourceRunner
 from .timeshift import SNAPSHOT_RE, normalize_tags, parse_timeshift_list
 from .transfer_size import format_bytes, parse_btrfs_usage_free_bytes
@@ -117,16 +118,25 @@ def _snapshot_description(record: BackupDirectoryRecord | None) -> tuple[str, st
         return "?", "", f"Invalid Timeshift info.json: {_terminal_text(exc)}"
 
 
-def _filesystem_space(endpoint: CommandEndpoint, root: str) -> dict[str, str]:
-    """Read GNU df's available filesystem space without mounting or using sudo."""
+def _filesystem_space(endpoint: CommandEndpoint, root: str, *, result: Completed | None = None) -> dict[str, str]:
+    """Read GNU df's available filesystem space without mounting or using sudo.
 
-    result = endpoint.run_shell(
-        f"LC_ALL=C df -h -P -T -- {shlex.quote(root)}",
-        check=False, log_stderr=False, mirror_stderr=False,
-    )
+    ``result`` is a df read already taken in a combined session; without it df
+    runs here. Combined reads merge stderr, so only the header and the one
+    record after it are used.
+    """
+
+    if result is None:
+        result = endpoint.run_shell(
+            f"LC_ALL=C df -h -P -T -- {shlex.quote(root)}",
+            check=False, log_stderr=False, mirror_stderr=False,
+        )
     if result.returncode != 0:
         raise RuntimeError(result.stderr.strip() or result.stdout.strip() or f"df exited {result.returncode}")
-    lines = result.stdout.splitlines()
+    lines = [line for line in result.stdout.splitlines() if line.strip()]
+    headers = [i for i, line in enumerate(lines) if line.startswith("Filesystem")]
+    if len(headers) == 1:
+        lines = lines[headers[0]:]
     if len(lines) != 2:
         raise RuntimeError("df did not return one filesystem record")
     fields = lines[1].split(None, 6)
@@ -135,14 +145,35 @@ def _filesystem_space(endpoint: CommandEndpoint, root: str) -> dict[str, str]:
     return dict(zip(("device", "fstype", "size", "used", "available", "percent", "mount"), fields))
 
 
-def _scan_unprivileged(endpoint: CommandEndpoint, root: str, label: str, *, read_info: bool = True) -> dict[str, BackupDirectoryRecord]:
-    """Reuse ordinary physical discovery, optionally skipping JSON already supplied by Timeshift."""
+def _scan_unprivileged(
+    endpoint: CommandEndpoint, root: str, label: str, *, read_info: bool = True, result: Completed | None = None,
+) -> dict[str, BackupDirectoryRecord]:
+    """Reuse ordinary physical discovery, optionally skipping JSON already supplied by Timeshift.
 
+    ``result`` is the same scan already run inside a combined session.
+    """
+
+    if result is not None:
+        return parse_snapshot_scan(result, root, location_label=label)
     return _scan_snapshot_directories(endpoint, root, location_label=label, privilege_prefix=[], read_info=read_info)
 
 
-def _run_batched_commands(endpoint: CommandEndpoint, commands: list[list[str]]) -> dict[int, Completed]:
-    """Batch captured reads with bounded shell arguments and per-command failure framing."""
+# One list-snapshots session per endpoint holds every read of its sections.
+# The directory scans make it larger than a per-date batch; this stays far
+# below the 128 KiB single-argument limit after both quoting layers.
+COMBINED_READ_SCRIPT_BYTES = 32000
+
+
+def _run_batched_commands(
+    endpoint: CommandEndpoint, commands: list[list[str]], *,
+    max_script_bytes: int = 16000, partial: bool = False,
+) -> dict[int, Completed]:
+    """Batch captured reads with bounded shell arguments and per-command failure framing.
+
+    With ``partial`` a lost or broken session does not raise: every read
+    without a valid frame becomes a failed result carrying the session's
+    error, so each caller reports only its own missing reads.
+    """
 
     if not commands:
         return {}
@@ -156,7 +187,7 @@ def _run_batched_commands(endpoint: CommandEndpoint, commands: list[list[str]]) 
         size = len(command.encode("utf-8")) + 1
         # Leave room for shell quoting at both transport layers and avoid the
         # per-argument exec limit when a repository has hundreds of dates.
-        if batches[-1] and script_bytes + size > 16000:
+        if batches[-1] and script_bytes + size > max_script_bytes:
             batches.append([])
             script_bytes = 0
         batches[-1].append((index, command))
@@ -179,10 +210,66 @@ def _run_batched_commands(endpoint: CommandEndpoint, commands: list[list[str]]) 
                 received.add(index)
                 probes[index] = Completed(code, output, "")
             except (ValueError, UnicodeError) as exc:
-                raise RuntimeError(f"Invalid Btrfs probe response: {exc}") from exc
-        if result.returncode != 0 or received != expected:
+                if not partial:
+                    raise RuntimeError(f"Invalid Btrfs probe response: {exc}") from exc
+        if received == expected and (result.returncode == 0 or partial):
+            continue
+        if not partial:
             raise RuntimeError(result.stderr.strip() or "Incomplete batched Btrfs probe response")
+        detail = result.stderr.strip() or f"no response from the read session (exit {result.returncode})"
+        for index in expected - received:
+            probes[index] = Completed(result.returncode or 255, "", detail)
     return probes
+
+
+def _run_keyed(
+    endpoint: CommandEndpoint, commands: dict[str, list[str]], *, max_script_bytes: int = 16000,
+) -> dict[str, Completed]:
+    """Run named reads in as few sessions as the size limit allows; never raise for one missing read."""
+
+    keys = list(commands)
+    try:
+        results = _run_batched_commands(
+            endpoint, [commands[key] for key in keys], max_script_bytes=max_script_bytes, partial=True,
+        )
+    except Exception as exc:
+        results = {i: Completed(255, "", f"read session failed: {_terminal_text(exc)}") for i in range(len(keys))}
+    missing = Completed(255, "", "no response for this read")
+    return {key: results.get(i, missing) for i, key in enumerate(keys)}
+
+
+def _repository_commands(ops: BtrfsOps, root: str, *, whole_filesystem: bool = True) -> dict[str, list[str]]:
+    """The Btrfs reads for one repository root, however many dates it holds.
+
+    ``children``/``children_ro``: its direct child subvolumes and their
+    read-only flags. ``identity``: type, UUID, mountpoint and device via
+    findmnt, without sudo. ``tree``/``tree_ro``: the whole filesystem with
+    parent IDs, for payloads nested in date subvolumes. Two roots on one
+    filesystem need the whole-filesystem pair only once.
+    """
+
+    commands = {
+        "children": ops.argv(["subvolume", "list", "-u", "-q", "-R", "-o", root]),
+        "children_ro": ops.argv(["subvolume", "list", "-r", "-o", root]),
+        "identity": filesystem_identity_command(ops.argv(["filesystem", "show"]), root),
+    }
+    if whole_filesystem:
+        commands["tree"] = ops.argv(["subvolume", "list", "-p", "-u", "-q", "-R", root])
+        commands["tree_ro"] = ops.argv(["subvolume", "list", "-r", root])
+    return commands
+
+
+def _section_commands(ops: BtrfsOps, root: str, *, read_info: bool, whole_filesystem: bool = True) -> dict[str, list[str]]:
+    """Every read one listing section needs, for one combined session.
+
+    The Btrfs reads, then the ordinary directory scan (no sudo; info.json only
+    with ``read_info``), then df (no sudo).
+    """
+
+    commands = _repository_commands(ops, root, whole_filesystem=whole_filesystem)
+    commands["scan"] = ["sh", "-c", snapshot_scan_script(root, privilege_prefix=[], read_info=read_info)]
+    commands["df"] = ["df", "-h", "-P", "-T", "--", root]
+    return commands
 
 
 def _probe_payloads(ops: BtrfsOps, paths: list[str]) -> dict[str, Completed]:
@@ -190,14 +277,6 @@ def _probe_payloads(ops: BtrfsOps, paths: list[str]) -> dict[str, Completed]:
 
     results = _run_batched_commands(ops.endpoint, [ops.argv(["property", "get", "-ts", path, "ro"]) for path in paths])
     return {path: results[index] for index, path in enumerate(paths)}
-
-
-def _filesystem_identity(output: str) -> tuple[str | None, str]:
-    """Parse filesystem UUID and all device paths from Btrfs filesystem show output."""
-
-    match = re.search(r"\buuid:\s*([0-9a-fA-F-]{36})\b", output)
-    devices = re.findall(r"^\s*devid\s+\d+.*?\spath\s+(.+)$", output, re.MULTILINE)
-    return (match.group(1).lower() if match else None), ", ".join(devices) or "unavailable"
 
 
 def _add_listing_index(index: BtrfsIndex, root: str, full: Completed, readonly: Completed) -> list[str]:
@@ -213,50 +292,110 @@ def _add_listing_index(index: BtrfsIndex, root: str, full: Completed, readonly: 
     return [] if readonly_paths is not None else [f"Readonly list unavailable for {root}; exact property reads will be tried"]
 
 
-def _discover_repository(ops: BtrfsOps, root: str) -> tuple[BtrfsIndex, dict[str, BackupDirectoryRecord], list[str], str | None, str]:
-    """Discover protected dates and nested payloads using only sudo-authorized Btrfs reads."""
+def _read_section(ops: BtrfsOps, root: str, *, read_info: bool, whole_filesystem: bool = True) -> dict[str, Completed]:
+    """Take every read of one listing section in one session on its endpoint."""
+
+    return _run_keyed(ops.endpoint, _section_commands(ops, root, read_info=read_info, whole_filesystem=whole_filesystem))
+
+
+def _discover_repository(
+    ops: BtrfsOps, root: str, *,
+    reads: dict[str, Completed] | None = None,
+    shared_tree: tuple[Completed, Completed] | None = None,
+) -> tuple[BtrfsIndex, dict[str, BackupDirectoryRecord], list[str], str | None, str]:
+    """Discover protected dates and nested payloads using only sudo-authorized Btrfs reads.
+
+    ``reads`` holds the :func:`_repository_commands` results when a combined
+    session already took them; otherwise they run here in one batched shell.
+    ``shared_tree`` is the whole-filesystem ``tree``/``tree_ro`` pair read for
+    another root on the same filesystem. Entries are applied only where the
+    subvolume ID and UUID both match, so a pair from another filesystem cannot
+    be misapplied; this root then reads its own pair once.
+    """
 
     index = BtrfsIndex(root=root, location=ops.endpoint.location)
-    results = _run_batched_commands(ops.endpoint, [
-        ops.argv(["subvolume", "list", "-u", "-q", "-R", "-o", root]),
-        ops.argv(["subvolume", "list", "-r", "-o", root]),
-        ops.argv(["filesystem", "show", root]),
-    ])
-    notes = _add_listing_index(index, root, results[0], results[1])
-    uuid, device = _filesystem_identity(results[2].stdout) if results[2].returncode == 0 else (None, "unavailable")
-    # -o can stop at nested date containers. Query those containers explicitly
-    # rather than requiring ordinary ls permission or assuming the root list is recursive.
-    dates = []
-    for path in index.by_path:
-        relative = PurePosixPath(path).relative_to(root).parts
-        if len(relative) == 1 and SNAPSHOT_RE.fullmatch(relative[0]):
-            dates.append(path)
-    commands = [ops.argv(args) for date in sorted(dates) for args in (
+    if reads is None:
+        reads = _run_keyed(ops.endpoint, _repository_commands(ops, root, whole_filesystem=shared_tree is None))
+    missing = Completed(255, "", "not read")
+    notes = _add_listing_index(index, root, reads.get("children", missing), reads.get("children_ro", missing))
+    identity = parse_filesystem_identity(reads.get("identity"))
+    if identity.uuid is None and identity.note:
+        notes.append(f"Filesystem UUID unavailable: {identity.note}")
+    shared = "tree" not in reads and shared_tree is not None
+    if "tree" in reads:
+        tree, readonly = reads["tree"], reads.get("tree_ro", missing)
+    elif shared_tree is not None:
+        tree, readonly = shared_tree
+    else:
+        tree = readonly = missing
+    unexpanded = apply_tree_listing(
+        index, root,
+        tree.stdout if tree.returncode == 0 else None,
+        readonly.stdout if readonly.returncode == 0 else None,
+    )
+    if shared and tree.returncode == 0 and unexpanded:
+        # Not on the filesystem the shared pair came from: read this root's own.
+        own = _run_keyed(ops.endpoint, {key: argv for key, argv in _repository_commands(ops, root).items() if key in {"tree", "tree_ro"}})
+        tree, readonly = own["tree"], own["tree_ro"]
+        unexpanded = apply_tree_listing(
+            index, root,
+            tree.stdout if tree.returncode == 0 else None,
+            readonly.stdout if readonly.returncode == 0 else None,
+        )
+    dates = sorted(
+        path for path in unexpanded
+        if SNAPSHOT_RE.fullmatch(PurePosixPath(path).relative_to(root).parts[0])
+    ) if tree.returncode == 0 else sorted(
+        path for path in index.by_path
+        if len(PurePosixPath(path).relative_to(root).parts) == 1
+        and SNAPSHOT_RE.fullmatch(PurePosixPath(path).relative_to(root).parts[0])
+    )
+    # Fallback only for dates the single listing could not prove.
+    commands = [ops.argv(args) for date in dates for args in (
         ["subvolume", "list", "-u", "-q", "-R", "-o", date],
         ["subvolume", "list", "-r", "-o", date],
     )]
     nested = _run_batched_commands(ops.endpoint, commands)
-    for i, date in enumerate(sorted(dates)):
+    for i, date in enumerate(dates):
         try:
             notes.extend(_add_listing_index(index, date, nested[2 * i], nested[2 * i + 1]))
         except RuntimeError as exc:
             index.errors.append(f"Btrfs payload listing failed for {date}: {_terminal_text(exc)}")
     notes.extend(index.errors)
+    return index, records_from_index(index, root), notes, identity.uuid, identity.device or "unavailable"
+
+
+def records_from_index(index: BtrfsIndex, root: str) -> dict[str, BackupDirectoryRecord]:
+    """Derive date records and their payload entries from an index's subvolume paths."""
+
     records: dict[str, BackupDirectoryRecord] = {}
     for path in index.by_path:
-        parts = PurePosixPath(path).relative_to(root).parts
+        try:
+            parts = PurePosixPath(path).relative_to(root).parts
+        except ValueError:
+            continue
         if not parts or SNAPSHOT_RE.fullmatch(parts[0]) is None or len(parts) > 2:
             continue
         record = records.setdefault(parts[0], BackupDirectoryRecord(parts[0], "directory", {}, None))
         if len(parts) == 2:
             record.entries[parts[1]] = "directory"
-    return index, records, notes, uuid, device
+    return records
 
 
 def _read_listing_metadata(endpoint: CommandEndpoint, root: str, records: dict[str, BackupDirectoryRecord], *, skip_names: frozenset[str] = frozenset()) -> None:
-    """Read regular info.json as the login user, excluding dates already supplied by Timeshift; never sudo a file reader."""
+    """Read regular info.json as the login user, excluding dates already supplied by Timeshift; never sudo a file reader.
 
-    names = sorted(name for name, record in records.items() if name not in skip_names and SNAPSHOT_RE.fullmatch(name) and record.kind == "directory" and record.info_content is None)
+    A date whose info.json the directory scan already tried (it carries the
+    scan's ``info_error``) is not read again: the scan used the same rules as
+    the same user, so a second read could only fail the same way. App-created
+    send caches hold only payload subvolumes, so their dates need no read.
+    """
+
+    names = sorted(
+        name for name, record in records.items()
+        if name not in skip_names and SNAPSHOT_RE.fullmatch(name) and record.kind == "directory"
+        and record.info_content is None and record.info_error is None
+    )
     commands = []
     for name in names:
         path = shlex.quote(str(PurePosixPath(root) / name / "info.json"))
@@ -275,12 +414,29 @@ def _read_listing_metadata(endpoint: CommandEndpoint, root: str, records: dict[s
 
 def _space_with_btrfs_fallback(
     ops: BtrfsOps, root: str, *, device: str = "unavailable", filesystem_uuid: str | None = None,
+    identity: FilesystemIdentity | None = None, df_result: Completed | None = None,
 ) -> dict[str, str]:
-    """Keep ordinary df space; use native Btrfs evidence for denied reads or unknown types."""
+    """Keep ordinary df space; use findmnt or native Btrfs evidence for denied reads or unknown types.
 
+    df prints ``-`` as type and device for a Btrfs subvolume that is not itself
+    a mountpoint (the send cache, the backup ``snapshots`` root), while its size
+    figures are correct. findmnt's identity read supplies type, mountpoint and
+    device, so the sudo Btrfs usage reader is needed only when df itself fails
+    or neither identity source is available.
+    """
+
+    if identity is not None and identity.device:
+        device = identity.device
     try:
-        space = _filesystem_space(ops.endpoint, root)
+        space = _filesystem_space(ops.endpoint, root, result=df_result)
         if space["fstype"].lower() not in {"-", "", "unknown"}:
+            return space
+        if identity is not None and identity.fstype:
+            space = {**space, "fstype": identity.fstype, "provider": "df space; type and mountpoint from findmnt"}
+            if identity.mount:
+                space["mount"] = identity.mount
+            if space["device"] in {"-", ""} and identity.device:
+                space["device"] = identity.device
             return space
         if filesystem_uuid:
             return {**space, "fstype": "btrfs", "provider": "df space; type confirmed by Btrfs filesystem show"}
@@ -307,16 +463,35 @@ def _collect_section(
     scan_error: str | None = None,
     timeshift_names: frozenset[str] = frozenset(),
     timeshift_filesystem_uuid: str | None = None,
+    reads: dict[str, Completed] | None = None,
+    shared_tree: tuple[Completed, Completed] | None = None,
+    space_reads: dict[str, Completed] | None = None,
 ) -> SnapshotListingSection:
-    """Combine Btrfs-authorized discovery with ordinary JSON reads without requiring sudo ls/cat."""
+    """Combine Btrfs-authorized discovery with ordinary JSON reads without requiring sudo ls/cat.
+
+    ``reads`` are this section's :func:`_section_commands` results from a
+    combined session. Without them the section takes all of them in one
+    session of its own. Follow-up reads run only for what those could not
+    settle (info.json of dates neither Timeshift nor the scan covered,
+    payloads missing from the Btrfs listing, df failures). ``space_reads``
+    lets a disabled cache report the snapshot root's df/identity reads.
+    """
 
     section = SnapshotListingSection(title, location, root)
     ops = BtrfsOps(endpoint, sudo=sudo, command_name=btrfs_command)
     index = BtrfsIndex(root=root or "", location=endpoint.location)
     device = "unavailable"
+    if root is not None and records is None and reads is None:
+        reads = _read_section(ops, root, read_info=not timeshift_names, whole_filesystem=shared_tree is None)
+    if root is None and space_reads is not None:
+        reads = {key: value for key, value in space_reads.items() if key in {"df", "identity"}}
+    identity = parse_filesystem_identity(reads["identity"]) if reads and "identity" in reads else None
     if root is not None and records is None:
+        assert reads is not None
         try:
-            index, records, notes, section.filesystem_uuid, device = _discover_repository(ops, root)
+            index, records, notes, section.filesystem_uuid, device = _discover_repository(
+                ops, root, reads=reads, shared_tree=shared_tree,
+            )
             section.notes.extend(notes)
             section.failed = bool(index.errors)
             section.inventory_complete = not bool(index.errors)
@@ -330,8 +505,9 @@ def _collect_section(
             # Timeshift has already decoded these source control files. Keep
             # physical discovery, then read only omitted dates directly. A
             # known repository mismatch must still read its own JSON instead.
-            ordinary = (_scan_unprivileged(endpoint, root, location, read_info=False)
-                        if timeshift_names else _scan_unprivileged(endpoint, root, location))
+            ordinary = _scan_unprivileged(
+                endpoint, root, location, read_info=not timeshift_names, result=reads.get("scan"),
+            )
             for name, record in ordinary.items():
                 if name in records and record.kind == "directory":
                     for entry, kind in records[name].entries.items():
@@ -346,6 +522,7 @@ def _collect_section(
     try:
         section.space = _space_with_btrfs_fallback(
             ops, root or config.source.snapshot_root, device=device, filesystem_uuid=section.filesystem_uuid,
+            identity=identity, df_result=reads.get("df") if reads else None,
         )
         if root is not None and section.space["fstype"].lower() != "btrfs":
             section.failed = True
@@ -541,27 +718,48 @@ def collect_snapshot_listings(
         topology = describe_sync_topology(config)
         source_label, destination_label = topology.source_label, topology.destination_label
     source = CommandEndpoint.for_source(runner)
+    source_ops = BtrfsOps(source, sudo=config.source.sudo, command_name=config.source.btrfs_command)
+    # One session on the Timeshift machine for everything below, in this
+    # order: timeshift --list; the snapshot root's Btrfs reads (including the
+    # whole-filesystem pair), identity, directory scan and df; then the cache
+    # root's, which reuses that whole-filesystem pair (same filesystem).
+    commands = {"timeshift": sudo_prefix(config.source.sudo) + [config.source.timeshift_command, "--list"]}
+    for key, argv in _section_commands(source_ops, config.source.snapshot_root, read_info=False).items():
+        commands["snapshot:" + key] = argv
+    if config.source.cache_root:
+        for key, argv in _section_commands(
+            source_ops, config.source.cache_root, read_info=True, whole_filesystem=False,
+        ).items():
+            commands["cache:" + key] = argv
+    source_reads = _run_keyed(source, commands, max_script_bytes=COMBINED_READ_SCRIPT_BYTES)
+    snapshot_reads = {key[len("snapshot:"):]: value for key, value in source_reads.items() if key.startswith("snapshot:")}
+    cache_reads = {key[len("cache:"):]: value for key, value in source_reads.items() if key.startswith("cache:")}
     timeshift_rows = {}
     timeshift_uuid = None
     timeshift_error = None
     try:
-        result = _run_batched_commands(source, [sudo_prefix(config.source.sudo) + [config.source.timeshift_command, "--list"]])[0]
+        result = source_reads["timeshift"]
         if result.returncode != 0:
             raise RuntimeError(result.stderr.strip() or result.stdout.strip() or "Timeshift --list failed")
         timeshift_rows = {snap.name: snap for snap in parse_timeshift_list(result.stdout, config.source.snapshot_root)}
-        match = re.search(r"^\s*UUID\s*:\s*([0-9a-fA-F-]{36})", result.stdout, re.MULTILINE)
-        timeshift_uuid = match.group(1).lower() if match else None
+        timeshift_uuid = timeshift_filesystem_uuid(result.stdout)
+        if timeshift_uuid is None:
+            raise RuntimeError("Timeshift --list reported no valid snapshot device UUID (device not selected or unavailable)")
     except Exception as exc:
         timeshift_error = _terminal_text(exc)
     originals = _collect_section(
         config, source, title="TIMESHIFT SNAPSHOTS", location=source_label,
         root=config.source.snapshot_root, btrfs_command=config.source.btrfs_command, sudo=config.source.sudo,
         timeshift_names=frozenset(timeshift_rows), timeshift_filesystem_uuid=timeshift_uuid,
+        reads=snapshot_reads,
     )
     if timeshift_error:
         originals.failed = True
         originals.notes.append(f"Timeshift --list unavailable; physical snapshot-root inventory retained: {timeshift_error}")
     identity_mismatch = bool(timeshift_uuid and originals.filesystem_uuid and timeshift_uuid != originals.filesystem_uuid)
+    if timeshift_uuid and not originals.filesystem_uuid:
+        originals.failed = True
+        originals.notes.append("snapshot_root filesystem UUID unknown; it cannot be proven to be Timeshift's snapshot folder")
     if identity_mismatch:
         originals.failed = True
         originals.notes.append("Timeshift --list filesystem UUID differs from configured snapshot_root; its tags/rows were not applied")
@@ -576,9 +774,13 @@ def collect_snapshot_listings(
                 originals.failed = True
             _set_listing_metadata(row, " ".join(tag for tag in "OHDWMB" if tag in snapshot.tags) or "-", snapshot.comment or "", "Timeshift --list")
         originals.rows.sort(key=lambda row: row.name)
+    missing = Completed(255, "", "not read")
     cache = _collect_section(
         config, source, title="CACHE_ROOT SNAPSHOTS", location=source_label,
         root=config.source.cache_root, btrfs_command=config.source.btrfs_command, sudo=config.source.sudo,
+        reads=cache_reads if config.source.cache_root else None,
+        shared_tree=(snapshot_reads.get("tree", missing), snapshot_reads.get("tree_ro", missing)) if config.source.cache_root else None,
+        space_reads=None if config.source.cache_root else snapshot_reads,
     )
     backup = _collect_section(
         config, destination, title="TARGET_ROOT SNAPSHOTS", location=destination_label,

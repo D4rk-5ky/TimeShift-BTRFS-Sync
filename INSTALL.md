@@ -1,6 +1,6 @@
 # Installation
 
-Current source release: **0.2.15**. Run the direct Python launcher or install from the project root. The project ZIP contains no prebuilt executable; use `python3 -m timeshift_btrfs_sync`, install the package, or build an executable from this source with the dependencies below. The active package is timeshift_btrfs_sync/; project documentation and helpers live at the project root.
+Current source release: **0.2.27**. Run the direct Python launcher or install from the project root. The project ZIP contains no prebuilt executable; use `python3 -m timeshift_btrfs_sync`, install the package, or build an executable from this source with the dependencies below. The active package is timeshift_btrfs_sync/; project documentation and helpers live at the project root.
 
 Normal sync runs on the backup/destination machine. The Timeshift source is reached over SSH or selected locally. Restore may also run on the Timeshift machine and pull a backup repository over SSH when `[restore] mode = "ssh"` is selected. The selected endpoints need the commands and minimal permissions described in the README. `cat` and `id` are not run through sudo during normal discovery. The configured source account must have normal traversal/list/read permission for `<source.snapshot_root>/<date>/info.json`. When metadata access fails, the app reports the effective source account name and UID. Prefer a stable source Btrfs mount created by a privileged administrator in `/etc/fstab`, then grant that account narrow Unix mode or POSIX ACL access as documented in README.md.
 
@@ -182,11 +182,11 @@ The output always orders **Timeshift snapshots**, **cache_root snapshots**, then
 
 `--workflow auto` uses restore hosts for `restore.mode = "ssh"` or `"ssh-target"`, otherwise backup hosts. Explicit `backup` follows source.mode and a local target; explicit `restore` follows both restore hosts. All eight supplied config profiles support this listing without new config keys.
 
-Install configured Btrfs tools, Timeshift on the original-snapshot host, and GNU coreutils on each inspected host. The local/SSH service account may keep passwordless sudo limited to Btrfs and Timeshift, as in `sudoers/source-minimal.example`. Set the relevant source/destination `sudo = "sudo -n"`; these prefixes are honored only for Btrfs/Timeshift read commands. No sudo shell, cat, ls, base64, df or Python rule is required or used. The Btrfs inventory can enumerate protected payload paths even if ordinary directory scanning fails, and Timeshift --list supplies source tags/descriptions when direct JSON reads are denied. Timeshift listing can mount its normal repository and produce its own normal logs. The app creates no snapshots and does not write app locks/state/logs, transfer, prune or restore during listing.
+Install configured Btrfs tools, Timeshift on the original-snapshot host, GNU coreutils and util-linux `findmnt` on each inspected host (present on standard Linux installs; it runs without sudo). The local/SSH service account may keep passwordless sudo limited to Btrfs and Timeshift, as in `sudoers/source-minimal.example`. Set the relevant source/destination `sudo = "sudo -n"`; these prefixes are honored only for Btrfs/Timeshift read commands. No sudo shell, cat, ls, base64, df or Python rule is required or used. The Btrfs inventory can enumerate protected payload paths even if ordinary directory scanning fails, and Timeshift --list supplies source tags/descriptions when direct JSON reads are denied. Timeshift listing can mount its normal repository and produce its own normal logs. The app creates no snapshots and does not write app locks/state/logs, transfer, prune or restore during listing.
 
 For inventory, the Timeshift source table takes tags/descriptions from `timeshift --list`, which already reads Timeshift control files. The app skips redundant source JSON reads for reported dates. Physically discovered dates omitted by Timeshift, failed Timeshift listing, or a known filesystem mismatch still use ordinary source JSON reads. Cache and target tables always prefer their own readable regular `info.json` files, read as the login/SSH user without sudo; these preserve stored tags when source tags differ. No generic privileged file reader or additional permission is needed for readable files. App-created caches normally lack control files, so their fallback uses current same-date source data or, after original expiry, a target copy proven by all configured readonly send/received UUIDs. Missing/invalid/unreadable metadata stays visibly unknown when no supported fallback exists. The command changes no ACLs, ownership, modes or sudoers.
 
-Space prefers unprivileged df; protected paths fall back to configured sudo Btrfs filesystem usage, with statfs/estimated origin labeled. See README.md for exact flag, row/count, failure and metadata semantics. A denied or incomplete required reader returns 1 after still reporting all three tables.
+Space prefers unprivileged df, with filesystem type, mountpoint and UUID from unprivileged findmnt when df shows `-` for a subvolume; only when df fails or the filesystem cannot be named does it fall back to configured sudo Btrfs filesystem usage, with statfs/estimated origin labeled. See README.md for exact flag, row/count, failure and metadata semantics. A denied or incomplete required reader returns 1 after still reporting all three tables.
 
 ## Restore permissions
 
@@ -293,6 +293,8 @@ python3 scripts/build_pyinstaller.py --mode onedir
 
 Use this when you want easier inspection/debugging and usually faster startup. Copy the whole `dist/ts-btrfs/` folder to the destination machine.
 
+Git tracks only the launcher `dist/ts-btrfs/ts-btrfs`; `.gitignore` excludes everything else under `dist/`, including the `_internal/` runtime next to it. The launcher does not run without that folder, so a checkout that holds only the committed launcher has to be rebuilt (or have `_internal/` copied in) before use.
+
 ### One-file executable
 
 This creates one executable at `dist/ts-btrfs`.
@@ -302,7 +304,7 @@ python3 scripts/build_pyinstaller.py --mode onefile
 ./dist/ts-btrfs --version
 ```
 
-Use this when you want one file that is easy to copy. Startup can be slower because the executable extracts itself to a temporary directory when it starts.
+Use this when you want one file that is easy to copy. Startup can be slower because the executable extracts itself to a temporary directory when it starts. Git ignores this one-file build; only the folder-style launcher above is tracked.
 
 ### Build both formats
 
@@ -379,7 +381,7 @@ PyInstaller creates `build/`, `dist/`, and a `.spec` file. These are build artif
 
 ## Moving configured roots
 
-State schema version 3 stores source snapshot paths relative to `source.snapshot_root`, app-created send paths relative to `source.cache_root`, and destination paths relative to `destination.target_root`. After moving or remounting one of these roots, update the matching config value. The app resolves the saved suffix under the new root and still requires the same Btrfs UUID before it accepts an incremental parent. State files must already use the current relative schema.
+State schema version 4 (version 3 files are upgraded on the next save) stores source snapshot paths relative to `source.snapshot_root`, app-created send paths relative to `source.cache_root`, and destination paths relative to `destination.target_root`. After moving or remounting one of these roots, update the matching config value. The app resolves the saved suffix under the new root and still requires the same Btrfs UUID before it accepts an incremental parent. State files must already use the current relative schema. Version 4 adds `tracked_dates`: every cache/backup date that is not a proven pair, so retention covers it.
 
 When a writable Timeshift snapshot needs a read-only send-cache copy, the app first checks the root-scoped cache inventory. Btrfs list paths may include an on-disk prefix, may be relative as `<date>/@`, or may be bare `@` when the date parent itself is probed. If the bulk index missed the child, one authoritative parent-scoped UUID/read-only listing is performed before creation. A valid existing cache snapshot is reused after read-only and Parent UUID checks; an unavailable safety listing aborts instead of guessing. The exact target is therefore never blindly passed to `btrfs subvolume snapshot -r`, so an existing `<date>/@` cannot become a nested `<date>/@/@`.
 

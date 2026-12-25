@@ -30,8 +30,9 @@ class MailConfig:
 
     attach_logs attaches the run's split log files when file logging is enabled:
     .log, .err, .btrfs, .mbuffer, and .succes. Empty files are not attached.
-    max_attachment_bytes can optionally prevent very large verbose logs from
-    being attached. Set it to 0 for no cap.
+    max_attachment_bytes (default 5000000) leaves out a file larger than the cap
+    and names it in the body, so the message stays below mail-server size
+    limits. Set it to 0 for no cap.
     """
 
     enabled: bool = False
@@ -51,7 +52,7 @@ class MailConfig:
     notify_on_failure: bool = True
     include_json: bool = True
     attach_logs: bool = True
-    max_attachment_bytes: int = 0
+    max_attachment_bytes: int = 5_000_000
     use_mailx_util: bool = False
     to_addr: str = ""
 
@@ -71,12 +72,25 @@ class MailConfig:
 def _subject(config: MailConfig, payload: dict[str, Any]) -> str:
     """Create a short readable subject line."""
 
-    state = "SUCCESS" if payload.get("success") else "FAILURE"
+    state = "SUCCESS" if payload.get("success") else "WARNING" if payload.get("state") == "warning" else "FAILURE"
     job = payload.get("name") or payload.get("job") or "timeshift-btrfs-sync"
     prefix = config.subject_prefix.strip()
     if prefix:
         return f"{prefix} {state}: {job}"
     return f"{state}: {job}"
+
+
+def _held_back_lines(payload: dict[str, Any]) -> list[str]:
+    """Lines for held-back items and failed notification channels, if any."""
+
+    lines: list[str] = []
+    if payload.get("warnings"):
+        lines += ["Held back (completed with warnings):"] + [f"- {item}" for item in payload["warnings"]]
+    if payload.get("notification_errors"):
+        if lines:
+            lines.append("")
+        lines += ["Notification problems:"] + [f"- {item}" for item in payload["notification_errors"]]
+    return lines
 
 
 def _body(config: MailConfig, payload: dict[str, Any], *, attached: list[Path], skipped: list[str]) -> str:
@@ -94,6 +108,9 @@ def _body(config: MailConfig, payload: dict[str, Any], *, attached: list[Path], 
     ]
     if payload.get("error"):
         lines += ["", "Error:", str(payload.get("error"))]
+    held = _held_back_lines(payload)
+    if held:
+        lines += [""] + held
     if payload.get("stderr"):
         lines += ["", "Last stderr:", str(payload.get("stderr"))]
     if attached:
@@ -245,6 +262,10 @@ def send_status(config: MailConfig, payload: dict[str, Any], *, attachments: Ite
     attached, skipped = _filter_attachments(config, attachments)
     subject = _subject(config, payload)
     body = success_body or _body(config, payload, attached=attached, skipped=skipped)
+    if success_body and payload.get("notification_errors"):
+        # The summary file already lists held-back items; a channel failure
+        # happened after it was written, so it is put first.
+        body = "\n".join(_held_back_lines({"notification_errors": payload["notification_errors"]})) + "\n\n" + body
     if config.use_mailx_util:
         _send_mailx(config, subject, body, attached)
         return

@@ -272,8 +272,13 @@ exit 0
 """.strip()
 
 
-def _source_path_checks(config: AppConfig, source: SourceRunner, *, dry_run: bool) -> list[PathCheck]:
-    """Check/create both source roots with at most one SSH command."""
+def source_path_check_script(config: AppConfig, *, dry_run: bool) -> tuple[str, bool]:
+    """Return the source-root check script and whether cache_root is invalid by configuration.
+
+    The script is what ``_source_path_checks`` runs on its own; ``sync`` in SSH
+    mode embeds it in the single startup session (see
+    ``inventory.build_source_inventory_with_startup_checks``).
+    """
 
     snapshot_script = _source_snapshot_root_script(
         config.source.snapshot_root,
@@ -301,22 +306,30 @@ def _source_path_checks(config: AppConfig, source: SourceRunner, *, dry_run: boo
         cache_script,
         config.source.cache_root,
     )
-    result = source.run(
-        "sh -c " + shlex.quote(combined_script),
-        check=False,
-        log_stderr=False,
-        mirror_stderr=False,
-    )
-    parsed = _parse_path_check_output(result.stdout, location=source.location)
+    return combined_script, cache_path_invalid
+
+
+def parse_source_path_checks(
+    config: AppConfig,
+    location: str,
+    returncode: int,
+    stdout: str,
+    stderr: str,
+    *,
+    cache_path_invalid: bool,
+) -> list[PathCheck]:
+    """Turn the output of :func:`source_path_check_script` into path checks."""
+
+    parsed = _parse_path_check_output(stdout, location=location)
 
     snapshot_present = any(item.label == "source.snapshot_root" for item in parsed)
-    if result.returncode != 0 or not snapshot_present:
-        detail = (result.stderr.strip() or result.stdout.strip() or f"return code {result.returncode}").strip()
+    if returncode != 0 or not snapshot_present:
+        detail = (stderr.strip() or stdout.strip() or f"return code {returncode}").strip()
         parsed.append(
             PathCheck(
                 label="source.snapshot_root",
                 path=config.source.snapshot_root,
-                location=source.location,
+                location=location,
                 ok=False,
                 detail=detail,
             )
@@ -327,7 +340,7 @@ def _source_path_checks(config: AppConfig, source: SourceRunner, *, dry_run: boo
             PathCheck(
                 label="source.cache_root",
                 path=config.source.cache_root,
-                location=source.location,
+                location=location,
                 ok=False,
                 detail=(
                     "source.cache_root must be outside source.snapshot_root. "
@@ -338,17 +351,33 @@ def _source_path_checks(config: AppConfig, source: SourceRunner, *, dry_run: boo
             )
         )
     elif config.source.cache_root and not any(item.label == "source.cache_root" for item in parsed):
-        detail = (result.stderr.strip() or result.stdout.strip() or f"return code {result.returncode}").strip()
+        detail = (stderr.strip() or stdout.strip() or f"return code {returncode}").strip()
         parsed.append(
             PathCheck(
                 label="source.cache_root",
                 path=config.source.cache_root,
-                location=source.location,
+                location=location,
                 ok=False,
                 detail=detail,
             )
         )
     return parsed
+
+
+def _source_path_checks(config: AppConfig, source: SourceRunner, *, dry_run: bool) -> list[PathCheck]:
+    """Check/create both source roots with at most one SSH command."""
+
+    combined_script, cache_path_invalid = source_path_check_script(config, dry_run=dry_run)
+    result = source.run(
+        "sh -c " + shlex.quote(combined_script),
+        check=False,
+        log_stderr=False,
+        mirror_stderr=False,
+    )
+    return parse_source_path_checks(
+        config, source.location, result.returncode, result.stdout, result.stderr,
+        cache_path_invalid=cache_path_invalid,
+    )
 
 
 def _parent_of_path(path: Path) -> Path:
@@ -784,7 +813,13 @@ def _local_target_path_check(config: AppConfig, *, dry_run: bool) -> list[PathCh
     ]
 
 
-def check_required_sync_paths(config: AppConfig, source: SourceRunner, *, dry_run: bool) -> list[PathCheck]:
+def check_required_sync_paths(
+    config: AppConfig,
+    source: SourceRunner,
+    *,
+    dry_run: bool,
+    source_results: list[PathCheck] | None = None,
+) -> list[PathCheck]:
     """Verify/create required configured roots before manual snapshot creation or send.
 
     The check runs before automatic/manual on-demand creation and before
@@ -799,7 +834,9 @@ def check_required_sync_paths(config: AppConfig, source: SourceRunner, *, dry_ru
     through SSH in ssh mode and as local commands in local mode.
     """
 
-    results = _source_path_checks(config, source, dry_run=dry_run)
+    # ``source_results`` are the same source checks already run inside the
+    # single SSH startup session of ``sync``; otherwise run them here.
+    results = list(source_results) if source_results is not None else _source_path_checks(config, source, dry_run=dry_run)
     results.extend(_local_target_path_check(config, dry_run=dry_run))
 
     _print_check_block(

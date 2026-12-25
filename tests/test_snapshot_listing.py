@@ -126,7 +126,7 @@ class SnapshotListingTests(TestCase):
 
     def test_empty_repository_is_distinct_from_unavailable(self):
         # Every batched Btrfs read fails like an unreadable path; no real btrfs-progs needed.
-        def failed_reads(_endpoint, commands):
+        def failed_reads(_endpoint, commands, **_kwargs):
             return {index: Completed(1, "ERROR: cannot access '/cache'", "") for index in range(len(commands))}
 
         with mock.patch.object(listing, "_filesystem_space", return_value=SPACE), mock.patch.object(listing, "_probe_payloads", return_value={}), mock.patch.object(listing, "_run_batched_commands", side_effect=failed_reads):
@@ -183,13 +183,13 @@ class SnapshotListingTests(TestCase):
         self.assertTrue(all(section.location.startswith("local") for section in sections))
 
     def test_source_failure_does_not_hide_destination(self):
-        def scan(_endpoint, root, _label):
+        def scan(_endpoint, root, _label, **_kwargs):
             """Simulate inaccessible source and a readable backup date."""
             if root.startswith("/timeshift"):
                 raise RuntimeError("source denied")
             return {NAME: _record()}
         probes = {f"/backup/snapshots/{NAME}/{p}": Completed(0, SHOW, "") for p in ("@", "@home")}
-        with mock.patch.object(listing, "_scan_unprivileged", side_effect=scan), mock.patch.object(listing, "_filesystem_space", return_value=SPACE), mock.patch.object(listing, "_probe_payloads", return_value=probes), mock.patch.object(listing, "_discover_repository", return_value=(BtrfsIndex("/test", "local"), {}, [], None, "device")), mock.patch.object(listing, "_run_batched_commands", return_value={0: Completed(0,"","")}):
+        with mock.patch.object(listing, "_scan_unprivileged", side_effect=scan), mock.patch.object(listing, "_filesystem_space", return_value=SPACE), mock.patch.object(listing, "_probe_payloads", return_value=probes), mock.patch.object(listing, "_discover_repository", return_value=(BtrfsIndex("/test", "local"), {}, [], "5a5a5a5a-1111-4222-8333-444444444444", "device")), mock.patch.object(listing, "_run_batched_commands", return_value={0: Completed(0, "UUID   : 5a5a5a5a-1111-4222-8333-444444444444\n", "")}):
             workflow, sections = listing.collect_snapshot_listings(_config())
         self.assertFalse(sections[0].failed)
         self.assertFalse(sections[1].failed)
@@ -400,7 +400,7 @@ class SnapshotPairComparisonTests(TestCase):
     def test_partial_native_index_marks_comparison_incomplete(self):
         index = BtrfsIndex('/cache', 'local')
         index.errors.append('date disappeared')
-        with mock.patch.object(listing, '_discover_repository', return_value=(index, {}, [], None, 'unavailable')), mock.patch.object(listing, '_scan_unprivileged', return_value={}), mock.patch.object(listing, '_read_listing_metadata'), mock.patch.object(listing, '_filesystem_space', return_value=SPACE):
+        with mock.patch.object(listing, '_read_section', return_value={}), mock.patch.object(listing, '_discover_repository', return_value=(index, {}, [], None, 'unavailable')), mock.patch.object(listing, '_scan_unprivileged', return_value={}), mock.patch.object(listing, '_read_listing_metadata'), mock.patch.object(listing, '_filesystem_space', return_value=SPACE):
             section = listing._collect_section(_config(), CommandEndpoint.local(), title='CACHE', location='local', root='/cache', btrfs_command='btrfs')
         self.assertFalse(section.inventory_complete)
         self.assertTrue(section.failed)
